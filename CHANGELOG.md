@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Prebuilt CLI binaries for Linux, macOS and Windows, installable with `cargo binstall css-inline`.
+
 ## [0.25.0] - 2026-11-17
 
 ### Added
