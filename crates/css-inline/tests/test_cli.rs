@@ -16,6 +16,7 @@ pub mod tests {
     }
 
     #[test]
+    #[cfg(feature = "file")]
     fn success() {
         css_inline()
             .arg("tests/example.html")
@@ -33,12 +34,13 @@ pub mod tests {
         </head>\n\
         <body>\n\
         <a class=\"test-class\" href=\"https://example.com\" style=\"color: #ffffff;\">Test</a>\n\
-        <h1 style=\"text-decoration: none;\">Test</h1>\n\n\n\
+        <h1 style=\"text-decoration: none;color: blue;\">Test</h1>\n\n\n\
         </body></html>"
         )
     }
 
     #[test]
+    #[cfg(feature = "file")]
     fn keep_style_tags() {
         css_inline()
             .arg("tests/example.html")
@@ -56,12 +58,13 @@ pub mod tests {
         </head>\n\
         <body>\n\
         <a class=\"test-class\" href=\"https://example.com\" style=\"color: #ffffff;\">Test</a>\n\
-        <h1 style=\"text-decoration: none;\">Test</h1>\n\n\n\
+        <h1 style=\"text-decoration: none;color: blue;\">Test</h1>\n\n\n\
         </body></html>"
         )
     }
 
     #[test]
+    #[cfg(feature = "file")]
     fn keep_at_rules() {
         css_inline()
             .arg("tests/example.html")
@@ -77,12 +80,13 @@ pub mod tests {
         </head>\n\
         <body>\n\
         <a class=\"test-class\" href=\"https://example.com\" style=\"color: #ffffff;\">Test</a>\n\
-        <h1 style=\"text-decoration: none;\">Test</h1>\n\n\n\
+        <h1 style=\"text-decoration: none;color: blue;\">Test</h1>\n\n\n\
         </body></html>"
         )
     }
 
     #[test]
+    #[cfg(feature = "file")]
     fn minify_css() {
         css_inline()
             .arg("tests/example.html")
@@ -98,7 +102,7 @@ pub mod tests {
         </head>\n\
         <body>\n\
         <a class=\"test-class\" href=\"https://example.com\" style=\"color:#ffffff\">Test</a>\n\
-        <h1 style=\"text-decoration:none\">Test</h1>\n\n\n\
+        <h1 style=\"text-decoration:none;color:blue\">Test</h1>\n\n\n\
         </body></html>"
         )
     }
@@ -131,6 +135,7 @@ pub mod tests {
     }
 
     #[test]
+    #[cfg(feature = "file")]
     fn dont_inline_styles() {
         css_inline()
             .arg("tests/example.html")
@@ -146,7 +151,7 @@ pub mod tests {
         </head>\n\
         <body>\n\
         <a class=\"test-class\" href=\"https://example.com\">Test</a>\n\
-        <h1>Test</h1>\n\n\n\
+        <h1 style=\"color: blue;\">Test</h1>\n\n\n\
         </body></html>"
         )
     }
@@ -174,11 +179,12 @@ pub mod tests {
     }
 
     #[cfg(feature = "file")]
-    #[test_case("--load-remote-stylesheets"; "bare")]
-    #[test_case("--load-remote-stylesheets=true"; "explicit true")]
-    fn load_remote_stylesheets(flag: &str) {
+    #[test_case(&[]; "default")]
+    #[test_case(&["--load-remote-stylesheets"]; "bare")]
+    #[test_case(&["--load-remote-stylesheets=true"]; "explicit true")]
+    fn load_remote_stylesheets(flags: &[&str]) {
         css_inline()
-            .arg(flag)
+            .args(flags)
             .arg("--base-url=file://tests/")
             .write_stdin(r#"<html><head><link href="external.css" rel="stylesheet"></head><body><h1>Hello world!</h1></body></html>"#)
             .assert()
@@ -187,7 +193,19 @@ pub mod tests {
     }
 
     #[test]
-    #[cfg(feature = "stylesheet-cache")]
+    #[cfg(feature = "file")]
+    fn base_url_overrides_file_directory() {
+        css_inline()
+            .arg("tests/example.html")
+            .arg("--base-url=file://src/")
+            .arg("--output-filename-prefix=inlined.base-url-override.")
+            .assert()
+            .failure()
+            .stderr("Filename: tests/example.html\nStatus: ERROR\nDetails: Missing stylesheet file: src/external.css\n");
+    }
+
+    #[test]
+    #[cfg(all(feature = "file", feature = "stylesheet-cache"))]
     fn cache_valid() {
         css_inline()
             .arg("tests/example.html")
@@ -221,6 +239,7 @@ pub mod tests {
     }
 
     #[test]
+    #[cfg(feature = "file")]
     fn extra_css_file() {
         css_inline()
             .arg("tests/example.html")
@@ -252,6 +271,7 @@ pub mod tests {
     }
 
     #[test]
+    #[cfg(feature = "file")]
     fn multiple_files_with_one_missing() {
         let _ = fs::remove_file("tests/inlined.multiple.example.html");
         css_inline()
@@ -269,6 +289,7 @@ pub mod tests {
     }
 
     #[test]
+    #[cfg(feature = "file")]
     fn extra_css() {
         css_inline()
             .arg("tests/example.html")
@@ -377,6 +398,7 @@ pub mod tests {
     }
 
     #[test]
+    #[cfg(feature = "file")]
     fn end_of_options_marker() {
         css_inline()
             .arg("--output-filename-prefix=inlined.end-of-options.")
@@ -410,6 +432,7 @@ pub mod tests {
     }
 
     #[test]
+    #[cfg(feature = "file")]
     fn keep_link_tags_flag() {
         css_inline()
             .arg("tests/example.html")
