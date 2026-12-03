@@ -166,12 +166,7 @@ pub unsafe extern "C" fn css_inline_to(
     if let Err(e) = inliner.inline_to(html, &mut buffer) {
         return e.into();
     };
-    // Null terminate the pointer
-    unsafe {
-        let ptr: *mut c_char = buffer.buffer.add(buffer.pos);
-        *ptr = 0;
-    }
-    CssResult::Ok
+    buffer.terminate()
 }
 
 /// @brief Inline CSS @p fragment into @p input & write the result to @p output with @p options.
@@ -198,12 +193,7 @@ pub unsafe extern "C" fn css_inline_fragment_to(
     if let Err(e) = inliner.inline_fragment_to(html, css, &mut buffer) {
         return e.into();
     };
-    // Null terminate the pointer
-    unsafe {
-        let ptr: *mut c_char = buffer.buffer.add(buffer.pos);
-        *ptr = 0;
-    }
-    CssResult::Ok
+    buffer.terminate()
 }
 
 /// @brief Creates an instance of CssInlinerOptions with the default parameters.
@@ -323,13 +313,23 @@ impl CBuffer {
             pos: 0,
         }
     }
+
+    fn terminate(self) -> CssResult {
+        if self.pos >= self.size {
+            return CssResult::IoError;
+        }
+        unsafe {
+            *self.buffer.add(self.pos) = 0;
+        }
+        CssResult::Ok
+    }
 }
 
 impl Write for CBuffer {
     fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
         // Because write() attempts to write regardless of buf.len() being higher than self.size,
         // we are going to write all it's possible
-        let end = self.size - 1; // size-1 because the buffer needs to be null terminated
+        let end = self.size.saturating_sub(1); // size-1 because the buffer needs to be null terminated
         let num_bytes_to_write = cmp::min(end - self.pos, buf.len());
         if num_bytes_to_write != 0 {
             unsafe {
