@@ -187,11 +187,14 @@ impl TreeSink for Sink {
         let inlining_ignored = should_ignore(&attrs);
 
         // Determine if the element is a `style` element or a linked stylesheet (`link` with `rel="stylesheet"`).
+        // Browsers apply rules from SVG `style` elements to the whole document.
         let (is_style, is_stylesheet) = {
             // If inlining is ignored, we consider neither to be true.
             if inlining_ignored {
                 (false, false)
-            } else if name.expanded() == expanded_name!(html "style") {
+            } else if name.expanded() == expanded_name!(html "style")
+                || name.expanded() == expanded_name!(svg "style")
+            {
                 (true, false)
             } else if name.expanded() == expanded_name!(html "link") {
                 let mut rel_stylesheet = false;

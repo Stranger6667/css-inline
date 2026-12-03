@@ -1214,6 +1214,16 @@ h2 { color: red; }
     assert_eq!(inlined, "<html><head>\n<style>\n@media (max-width: 600px) { h1 { font-size: 18px; } }\nh2 { color: red; }\n</style>\n</head>\n<body>\n<h2 style=\"color: red;\"></h2>\n\n</body></html>");
 }
 
+#[test_case(false, r#"<html><head></head><body><svg><rect class="bar" style="fill: red;"></rect></svg><p class="bar" style="fill: red;"></p></body></html>"#; "removed")]
+#[test_case(true, r#"<html><head></head><body><svg><style>.bar { fill: red; }</style><rect class="bar" style="fill: red;"></rect></svg><p class="bar" style="fill: red;"></p></body></html>"#; "kept")]
+fn svg_style_tag(keep_style_tags: bool, expected: &str) {
+    let inliner = CSSInliner::options()
+        .keep_style_tags(keep_style_tags)
+        .build();
+    let html = r#"<html><head></head><body><svg><style>.bar { fill: red; }</style><rect class="bar"></rect></svg><p class="bar"></p></body></html>"#;
+    assert_eq!(inliner.inline(html).unwrap(), expected);
+}
+
 #[test]
 fn keep_link_tags() {
     let inliner = CSSInliner::options()

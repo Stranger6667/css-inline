@@ -5,6 +5,7 @@
 ### Fixed
 
 - Out-of-bounds write when `output_size` is `0` in `css_inline_to` and `css_inline_fragment_to`.
+- `style` tags inside `svg` removed without applying their rules.
 
 ## [0.25.0] - 2026-11-17
 
