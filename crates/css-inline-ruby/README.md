@@ -62,6 +62,8 @@ gem install css_inline
 RubyGems ships precompiled native gems for Ruby 3.2 to 4.0 on Linux (x86_64, aarch64, glibc and musl), macOS (x86_64, arm64) and Windows (x64 UCRT).
 On other platforms, `gem install` builds the extension from source and needs a Rust toolchain.
 
+For Rails mailers, use [`css_inline-rails`](https://github.com/Stranger6667/css-inline/tree/master/crates/css-inline-ruby/rails): it inlines every outgoing HTML email, including linked asset pipeline stylesheets.
+
 ## Usage
 
 Inline CSS in an HTML document:
