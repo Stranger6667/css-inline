@@ -1,5 +1,11 @@
 # css_inline-rails
 
+[<img alt="build status" src="https://img.shields.io/github/actions/workflow/status/Stranger6667/css-inline/build.yml?style=flat-square&labelColor=555555&logo=github" height="20">](https://github.com/Stranger6667/css-inline/actions/workflows/build.yml)
+[<img alt="ruby gems" src="https://img.shields.io/gem/v/css_inline-rails?logo=ruby&style=flat-square" height="20">](https://rubygems.org/gems/css_inline-rails)
+[<img alt="ruby" src="https://img.shields.io/badge/ruby-3.2%2B-CC342D?logo=ruby&style=flat-square" height="20">](https://www.ruby-lang.org/)
+[<img alt="rails" src="https://img.shields.io/badge/rails-7.1%2B-D30001?logo=rubyonrails&style=flat-square" height="20">](https://rubyonrails.org/)
+[<img alt="license" src="https://img.shields.io/github/license/Stranger6667/css-inline?style=flat-square" height="20">](https://github.com/Stranger6667/css-inline/blob/master/crates/css-inline-ruby/rails/LICENSE)
+
 Inlines CSS into your Rails emails with [`css_inline`](https://github.com/Stranger6667/css-inline),
 which runs 64x to 191x faster than `premailer` and 9.6x to 583x faster than `roadie` in
 [the benchmarks](https://github.com/Stranger6667/css-inline/tree/master/crates/css-inline-ruby#performance).
