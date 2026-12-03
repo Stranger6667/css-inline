@@ -62,3 +62,11 @@ tokio = { version = "1", features = ["macros", "rt"] }
 [[bench]]
 name = "inliner"
 harness = false
+
+[package.metadata.binstall]
+pkg-url = "{ repo }/releases/download/rust-v{ version }/{ name }-{ target }{ archive-suffix }"
+bin-dir = "{ bin }{ binary-ext }"
+pkg-fmt = "tgz"
+
+[package.metadata.binstall.overrides.x86_64-pc-windows-msvc]
+pkg-fmt = "zip"

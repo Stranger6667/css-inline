@@ -404,9 +404,11 @@ The harness is [`crates/css-inline/benches/inliner.rs`](https://github.com/Stran
 
 ### Installation
 
-Install with `cargo`:
+Download a prebuilt binary for Linux, macOS or Windows from [GitHub Releases](https://github.com/Stranger6667/css-inline/releases), or install it with `cargo`:
 
 ```text
+cargo binstall css-inline
+# or build from source
 cargo install css-inline
 ```
 
