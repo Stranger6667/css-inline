@@ -806,9 +806,13 @@ fn merge_styles<Wr: Write, V: VariableScope>(
     // We manually manage the length of our buffer. The buffer may contain slots used
     // in previous runs, and we want to access only the portion that we build in this iteration
     let mut parsed_declarations_count: usize = 0;
-    for (idx, declaration) in current_declarations.enumerate() {
+    for declaration in current_declarations {
+        // Browsers drop invalid declarations and keep the rest
+        let Ok((property, value)) = declaration else {
+            continue;
+        };
+        let idx = parsed_declarations_count;
         parsed_declarations_count = parsed_declarations_count.saturating_add(1);
-        let (property, value) = declaration?;
         let estimated_declaration_size = property
             .len()
             .saturating_add(STYLE_SEPARATOR.len())

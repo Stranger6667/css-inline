@@ -60,16 +60,6 @@ test("invalid href", (t) => {
   t.is(error.message, "builder error: http:");
 });
 
-test("invalid style", (t) => {
-  const error = t.throws(() => {
-    inline(
-      "<html><head><style>h1, h2 { color:red; }</style></head><body><h1 style='@wrong { color: --- }'>Hello world!</h1></body></html>",
-    );
-  });
-  t.is(error.code, "GenericFailure");
-  t.is(error.message, "Invalid @ rule: wrong");
-});
-
 const inlinedHtml = `<html><head>
 
 <link rel="alternate" type="application/rss+xml" title="RSS" href="/rss.xml">

@@ -309,25 +309,31 @@ pub mod tests {
     }
 
     #[test]
-    fn invalid_css() {
+    #[cfg(feature = "file")]
+    fn missing_stylesheet() {
         css_inline()
-            .write_stdin(r#"<html><head><style>h1 {background-color: blue;}</style></head><body><h1 style="@wrong { color: ---}">Hello world!</h1></body></html>"#)
+            .arg("--load-remote-stylesheets")
+            .arg("--base-url=file://tests/")
+            .write_stdin(r#"<html><head><link href="missing.css" rel="stylesheet"></head><body></body></html>"#)
             .assert()
             .failure()
-            .stderr("Status: ERROR\nDetails: Invalid @ rule: wrong\n");
+            .stderr("Status: ERROR\nDetails: Missing stylesheet file: tests/missing.css\n");
     }
 
     #[test]
-    fn invalid_css_in_file() {
-        let _ = fs::remove_file("tests/inlined.invalid-example.html");
+    #[cfg(feature = "file")]
+    fn missing_stylesheet_in_file() {
+        let _ = fs::remove_file("tests/inlined.missing-stylesheet.html");
         css_inline()
-            .arg("tests/invalid-example.html")
+            .arg("--load-remote-stylesheets")
+            .arg("--base-url=file://tests/")
+            .arg("tests/missing-stylesheet.html")
             .assert()
             .failure()
             .stderr(
-                "Filename: tests/invalid-example.html\nStatus: ERROR\nDetails: Invalid @ rule: wrong\n",
+                "Filename: tests/missing-stylesheet.html\nStatus: ERROR\nDetails: Missing stylesheet file: tests/missing.css\n",
             );
-        assert!(fs::metadata("tests/inlined.invalid-example.html").is_err());
+        assert!(fs::metadata("tests/inlined.missing-stylesheet.html").is_err());
     }
 
     #[test]

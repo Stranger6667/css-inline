@@ -69,18 +69,6 @@ test("invalid href", (t) => {
   t.is(error, "Loading remote stylesheets is not supported on WASM: http:");
 });
 
-test("invalid style", (t) => {
-  const error = t.throws(
-    () => {
-      inline(
-        "<html><head><style>h1, h2 { color:red; }</style></head><body><h1 style='@wrong { color: --- }'>Hello world!</h1></body></html>",
-      );
-    },
-    { any: true },
-  );
-  t.is(error, "Invalid @ rule: wrong");
-});
-
 test("unsupported network operation", (t) => {
   const error = t.throws(
     () => {

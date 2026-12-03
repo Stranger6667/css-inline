@@ -196,20 +196,6 @@ def test_invalid_href():
         )
 
 
-def test_invalid_style():
-    with pytest.raises(ValueError, match="Invalid @ rule: wrong"):
-        css_inline.inline(
-            """<html>
-    <head>
-    </head>
-    <style>h1, h2 { color:red; }</style>
-    <body>
-    <h1 style="@wrong { color: --- }">Hello world!</h1>
-    </body>
-    </html>"""
-        )
-
-
 def test_cache():
     inliner = css_inline.CSSInliner(cache=css_inline.StylesheetCache(size=3))
     html = """<html>

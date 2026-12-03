@@ -7,6 +7,7 @@
 - Out-of-bounds write when `output_size` is `0` in `css_inline_to` and `css_inline_fragment_to`.
 - `style` tags inside `svg` removed without applying their rules.
 - HTTP error pages (for example `404 Not Found`) inlined as CSS instead of failing with a network error.
+- Parse error on an invalid declaration in a `style` attribute when a stylesheet rule matches the element.
 
 ## [0.25.0] - 2026-11-17
 
