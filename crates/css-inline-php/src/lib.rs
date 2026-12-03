@@ -1,3 +1,4 @@
+#![cfg_attr(windows, feature(abi_vectorcall))]
 #![allow(non_snake_case)]
 
 use std::{fmt::Display, num::NonZeroUsize, sync::Mutex};

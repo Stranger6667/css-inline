@@ -532,7 +532,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, macos-15]
-        php-version: ["8.2", "8.3", "8.4"]
+        php-version: ["8.2", "8.3", "8.4", "8.5"]
         clang: ["20"]
     name: PHP ${{ matrix.php-version }} on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
@@ -579,6 +579,7 @@ jobs:
         run: |
           if [[ "${{ matrix.os }}" == "macos-15" ]]; then
             PHP_INI_DIR=$(php -i | grep "Scan this dir for additional .ini files" | cut -d' ' -f9 | tr -d ' ')
+            sudo mkdir -p "$PHP_INI_DIR"
             echo "extension=css_inline" | sudo tee "$PHP_INI_DIR/99-css_inline.ini"
           else
             echo "extension=css_inline" | sudo tee /etc/php/${{ matrix.php-version }}/cli/conf.d/99-css_inline.ini
