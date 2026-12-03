@@ -1,0 +1,20 @@
+{
+  "name": "css-inline/css-inline",
+  "description": "High-performance library for inlining CSS into HTML 'style' attributes",
+  "type": "php-ext",
+  "license": "MIT",
+  "require": {
+    "php": ">=8.2"
+  },
+  "php-ext": {
+    "extension-name": "css_inline",
+    "download-url-method": [
+      "pre-packaged-binary"
+    ],
+    "os-families": [
+      "linux",
+      "darwin",
+      "windows"
+    ]
+  }
+}

@@ -36,7 +36,7 @@ into:
 - Resolves external stylesheets (including local files)
 - Caches external stylesheets (opt-in)
 - Processes multiple documents in parallel
-- Works on Linux and macOS (Windows is not supported)
+- Works on Linux, macOS and Windows
 - Supports HTML5 & CSS3
 
 ## Playground
@@ -45,14 +45,30 @@ Try `css-inline` in the WebAssembly [playground](https://css-inline.org/).
 
 ## Installation
 
-`css_inline` ships as a PHP extension that you build from source.
+Install the extension with [PIE](https://github.com/php/pie):
+
+```shell
+pie install css-inline/css-inline
+```
+
+PIE downloads a prebuilt binary for PHP 8.2 - 8.5, thread-safe or not, on Linux (x86_64 and arm64, glibc), macOS (x86_64 and arm64) and Windows (x86_64), and enables the extension.
+
+Check that PHP loads it:
+
+```shell
+php -m | grep css_inline
+```
+
+### Building from source
+
+On other platforms, build the extension from source.
 
 Requirements:
 - PHP 8.2 or higher
 - Rust toolchain
 - PHP development headers and `php-config` (for example, the `php-dev` package on Debian/Ubuntu)
 - `libclang`, which `ext-php-rs` uses to generate PHP bindings
-- Linux or macOS (the underlying `ext-php-rs` library does not support Windows)
+- Linux or macOS
 
 Build the extension:
 
