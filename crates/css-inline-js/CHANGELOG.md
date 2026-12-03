@@ -5,6 +5,7 @@
 ### Fixed
 
 - `style` tags inside `svg` removed without applying their rules.
+- HTTP error pages (for example `404 Not Found`) inlined as CSS instead of failing with a network error.
 
 ## [0.25.0] - 2026-11-17
 

@@ -1,5 +1,5 @@
 #![cfg(feature = "async")]
-use css_inline::{CSSInliner, StylesheetResolver, Url};
+use css_inline::{CSSInliner, InlineError, StylesheetResolver, Url};
 use std::sync::{
     atomic::{AtomicUsize, Ordering},
     Arc,
@@ -188,6 +188,18 @@ async fn default_resolver_fetches_over_http() {
         .await
         .expect("Inlining failed");
     assert!(inlined.contains(r#"<h1 style="color: blue;">"#));
+}
+
+#[tokio::test]
+#[cfg(feature = "http")]
+async fn default_resolver_rejects_http_error_status() {
+    let html =
+        r#"<link href="http://127.0.0.1:1234/missing.css" rel="stylesheet"><h1>Big Text</h1>"#;
+    let error = CSSInliner::default()
+        .inline_async(html)
+        .await
+        .expect_err("Should fail");
+    assert!(matches!(error, InlineError::Network { .. }));
 }
 
 #[tokio::test]

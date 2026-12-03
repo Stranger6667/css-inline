@@ -1037,6 +1037,17 @@ fn remote_network_stylesheet_invalid_url() {
 }
 
 #[test]
+#[cfg(feature = "http")]
+fn remote_network_stylesheet_not_found() {
+    let html = r#"<html><head><link href="http://127.0.0.1:1234/missing.css" rel="stylesheet"></head><body></body></html>"#;
+    let error = inline(html).expect_err("Should fail");
+    assert_eq!(
+        error.to_string(),
+        "HTTP status client error (404 Not Found) for url (http://127.0.0.1:1234/missing.css): http://127.0.0.1:1234/missing.css"
+    );
+}
+
+#[test]
 fn remote_network_stylesheet_same_scheme() {
     let html = r#"
 <html>
