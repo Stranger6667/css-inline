@@ -6,6 +6,10 @@
 
 - Prebuilt CLI binaries for Linux, macOS and Windows, installable with `cargo binstall css-inline`.
 
+### Changed
+
+- **BREAKING**: the CLI to load stylesheets from `link` tags by default, with relative paths resolved against each input file's directory. Pass `--load-remote-stylesheets=false` to keep the previous behaviour.
+
 ### Fixed
 
 - `style` tags inside `svg` removed without applying their rules.

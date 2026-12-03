@@ -7,7 +7,7 @@ fn main() {
 #[cfg(feature = "cli")]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     use core::fmt;
-    use css_inline::{CSSInliner, DefaultStylesheetResolver, InlineOptions};
+    use css_inline::{CSSInliner, DefaultStylesheetResolver, InlineOptions, Url};
     use std::{
         borrow::Cow,
         error::Error,
@@ -85,7 +85,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 extra_css: None,
                 extra_css_files: Vec::new(),
                 output_filename_prefix: None,
-                load_remote_stylesheets: false,
+                load_remote_stylesheets: true,
                 #[cfg(feature = "stylesheet-cache")]
                 cache_size: None,
                 minify_css: false,
@@ -271,7 +271,8 @@ OPTIONS:
         Used for loading external stylesheets via relative URLs.
 
     --load-remote-stylesheets
-        Whether remote stylesheets should be loaded or not.
+        Whether to load stylesheets from "link" tags. The default value is `true`. To disable
+        loading use `--load-remote-stylesheets=false`.
 
     --cache-size
         Set the cache size for remote stylesheets.
@@ -312,17 +313,10 @@ OPTIONS:
             }
         };
         #[cfg(feature = "stylesheet-cache")]
-        let cache = if let Some(size) = args.cache_size {
-            if size == 0 {
-                eprintln!("ERROR: Cache size must be an integer greater than zero");
-                std::process::exit(1);
-            }
-            std::num::NonZeroUsize::new(size)
-                .map(css_inline::StylesheetCache::new)
-                .map(std::sync::Mutex::new)
-        } else {
-            None
-        };
+        if args.cache_size == Some(0) {
+            eprintln!("ERROR: Cache size must be an integer greater than zero");
+            std::process::exit(1);
+        }
         let extra_css = match combine_extra_css(args.extra_css, args.extra_css_files) {
             Ok(css) => css,
             Err(error) => {
@@ -330,33 +324,39 @@ OPTIONS:
                 std::process::exit(1);
             }
         };
-        let options = InlineOptions {
-            inline_style_tags: args.inline_style_tags,
-            keep_style_tags: args.keep_style_tags,
-            keep_link_tags: args.keep_link_tags,
-            keep_at_rules: args.keep_at_rules,
-            minify_css: args.minify_css,
-            base_url,
-            load_remote_stylesheets: args.load_remote_stylesheets,
-            #[cfg(feature = "stylesheet-cache")]
-            cache,
-            extra_css: extra_css.as_deref().map(Cow::Borrowed),
-            preallocate_node_capacity: 32,
-            resolver: Arc::new(DefaultStylesheetResolver),
-            remove_inlined_selectors: args.remove_inlined_selectors,
-            remove_unused_at_rules: args.remove_unused_at_rules,
-            apply_width_attributes: args.apply_width_attributes,
-            apply_height_attributes: args.apply_height_attributes,
-            resolve_css_variables: args.resolve_css_variables,
-            media_type: args.media_type,
-            keep_classes: args.keep_classes,
+        let new_inliner = |base_url: Option<Url>| {
+            CSSInliner::new(InlineOptions {
+                inline_style_tags: args.inline_style_tags,
+                keep_style_tags: args.keep_style_tags,
+                keep_link_tags: args.keep_link_tags,
+                keep_at_rules: args.keep_at_rules,
+                minify_css: args.minify_css,
+                base_url,
+                load_remote_stylesheets: args.load_remote_stylesheets,
+                #[cfg(feature = "stylesheet-cache")]
+                cache: args
+                    .cache_size
+                    .and_then(NonZeroUsize::new)
+                    .map(css_inline::StylesheetCache::new)
+                    .map(std::sync::Mutex::new),
+                extra_css: extra_css.as_deref().map(Cow::Borrowed),
+                preallocate_node_capacity: 32,
+                resolver: Arc::new(DefaultStylesheetResolver),
+                remove_inlined_selectors: args.remove_inlined_selectors,
+                remove_unused_at_rules: args.remove_unused_at_rules,
+                apply_width_attributes: args.apply_width_attributes,
+                apply_height_attributes: args.apply_height_attributes,
+                resolve_css_variables: args.resolve_css_variables,
+                media_type: args.media_type.clone(),
+                keep_classes: args.keep_classes,
+            })
         };
-        let inliner = CSSInliner::new(options);
+        let shared_inliner = new_inliner(base_url.clone());
         if args.files.is_empty() {
             let mut buffer = String::new();
             io::stdin().read_to_string(&mut buffer)?;
             let mut out = io::BufWriter::with_capacity(1 << 16, io::stdout().lock());
-            if let Err(error) = inliner
+            if let Err(error) = shared_inliner
                 .inline_to(&buffer, &mut out)
                 .and_then(|()| out.flush().map_err(Into::into))
             {
@@ -368,7 +368,15 @@ OPTIONS:
                 let inline = || -> Result<(), Box<dyn Error>> {
                     let contents = read_to_string(file_path)?;
                     // Inline into memory first, so a failure leaves no output file behind
-                    let inlined = inliner.inline(&contents)?;
+                    let inlined = if base_url.is_some() {
+                        shared_inliner.inline(&contents)?
+                    } else {
+                        // Relative `link` hrefs resolve against the document's own directory
+                        let directory = fs::canonicalize(file_path)?
+                            .parent()
+                            .and_then(|directory| Url::from_directory_path(directory).ok());
+                        new_inliner(directory).inline(&contents)?
+                    };
                     let mut new_filename = args
                         .output_filename_prefix
                         .clone()
