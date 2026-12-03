@@ -26,7 +26,7 @@ class NativeLibraryLoader {
 		try (InputStream is = NativeLibraryLoader.class.getResourceAsStream(libraryPath)) {
 			if (is == null) {
 				throw new UnsatisfiedLinkError("Native library not found: " + libraryPath
-						+ ". Available platforms: linux-x86_64, darwin-x86_64, darwin-aarch64, win32-x86_64");
+						+ ". Available platforms: linux-x86_64, linux-aarch64, darwin-x86_64, darwin-aarch64, win32-x86_64");
 			}
 
 			// Extract to temporary file

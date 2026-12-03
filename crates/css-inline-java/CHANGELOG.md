@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Added
+
+- Linux aarch64 support.
+
+### Changed
+
+- Publishing to Maven Central instead of GitHub Packages. Remove the GitHub Packages repository and its credentials from your build.
+
 ## [0.25.0] - 2026-11-17
 
 ### Added

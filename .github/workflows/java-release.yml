@@ -25,6 +25,10 @@ jobs:
             target: x86_64-unknown-linux-gnu
             lib: libcss_inline.so
             platform: linux-x86_64
+          - os: ubuntu-22.04-arm
+            target: aarch64-unknown-linux-gnu
+            lib: libcss_inline.so
+            platform: linux-aarch64
 
           - os: macos-15-intel
             target: x86_64-apple-darwin
@@ -68,6 +72,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Extract version
+        run: echo "VERSION=${GITHUB_REF#refs/tags/java-v}" >> $GITHUB_ENV
+
       - name: Set up Java
         uses: actions/setup-java@v6
         with:
@@ -82,13 +89,10 @@ jobs:
       - name: Assemble JAR with native libraries
         working-directory: crates/css-inline-java
         run: |
-          mkdir -p src/main/resources/org/cssinline/native/{linux-x86_64,darwin-x86_64,darwin-aarch64,win32-x86_64}
-
-          # Copy native libraries to their expected location
-          cp ../../native-libs/native-linux-x86_64/libcss_inline.so src/main/resources/org/cssinline/native/linux-x86_64/
-          cp ../../native-libs/native-darwin-x86_64/libcss_inline.dylib src/main/resources/org/cssinline/native/darwin-x86_64/
-          cp ../../native-libs/native-darwin-aarch64/libcss_inline.dylib src/main/resources/org/cssinline/native/darwin-aarch64/
-          cp ../../native-libs/native-win32-x86_64/css_inline.dll src/main/resources/org/cssinline/native/win32-x86_64/
+          for platform in linux-x86_64 linux-aarch64 darwin-x86_64 darwin-aarch64 win32-x86_64; do
+            mkdir -p src/main/resources/org/cssinline/native/$platform
+            cp ../../native-libs/native-$platform/* src/main/resources/org/cssinline/native/$platform/
+          done
 
           gradle build --info
 
@@ -97,7 +101,7 @@ jobs:
         with:
           name: java-jar
           if-no-files-found: error
-          path: crates/css-inline-java/build/libs/*.jar
+          path: crates/css-inline-java/build/libs/css-inline-${{ env.VERSION }}.jar
 
   test-jar:
     needs: build-jar
@@ -106,6 +110,8 @@ jobs:
         include:
           - os: ubuntu-22.04
             platform: linux-x86_64
+          - os: ubuntu-22.04-arm
+            platform: linux-aarch64
           - os: macos-15-intel
             platform: darwin-x86_64
           - os: macos-15
@@ -154,14 +160,11 @@ jobs:
           javac -cp "$JAR_FILE" Test.java
           java -cp "$JAR_FILE${CLASSPATH_SEP}." Test
 
-  publish-github-packages:
-    name: Publish to GitHub Packages
+  publish-maven-central:
+    name: Publish to Maven Central
     runs-on: ubuntu-22.04
     needs: [build-jar, test-jar]
     if: startsWith(github.ref, 'refs/tags/java-v')
-    permissions:
-      contents: read
-      packages: write
     steps:
       - uses: actions/checkout@v7
 
@@ -171,26 +174,34 @@ jobs:
           distribution: "temurin"
           java-version: ${{ env.JAVA_VERSION }}
 
-      - name: Download JAR artifact
+      - name: Download native libraries
         uses: actions/download-artifact@v8
         with:
-          name: java-jar
-          path: crates/css-inline-java/build/libs
+          pattern: native-*
+          path: native-libs
 
       - name: Extract version
-        run: echo "version=${GITHUB_REF#refs/tags/java-v}" >> $GITHUB_ENV
+        run: echo "VERSION=${GITHUB_REF#refs/tags/java-v}" >> $GITHUB_ENV
 
-      - name: Publish to GitHub Packages
+      - name: Publish to Maven Central
         working-directory: crates/css-inline-java
-        run: gradle publish -Pversion=${{ env.version }}
+        run: |
+          for platform in linux-x86_64 linux-aarch64 darwin-x86_64 darwin-aarch64 win32-x86_64; do
+            mkdir -p src/main/resources/org/cssinline/native/$platform
+            cp ../../native-libs/native-$platform/* src/main/resources/org/cssinline/native/$platform/
+          done
+
+          gradle publishAndReleaseToMavenCentral
         env:
-          GITHUB_ACTOR: ${{ github.actor }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.MAVEN_SIGNING_KEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.MAVEN_SIGNING_KEY_PASSWORD }}
 
   release:
     name: Create GitHub Release
     runs-on: ubuntu-22.04
-    needs: [build-jar, test-jar, publish-github-packages]
+    needs: [build-jar, test-jar, publish-maven-central]
     if: startsWith(github.ref, 'refs/tags/java-v')
     steps:
       - name: Download JAR
