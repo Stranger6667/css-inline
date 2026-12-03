@@ -747,21 +747,22 @@ fn media_query_ignore() {
     )
 }
 
-#[test_case("@wrong { color: --- }", "Invalid @ rule: wrong")]
-#[test_case("ttt { 123 }", "Unexpected token: CurlyBracketBlock")]
-#[test_case("@wrong;", "Invalid @ rule: wrong")]
-#[test_case("color: red; @foo {}", "Invalid @ rule: foo")]
-#[test_case("@-x-y{a:b}", "Invalid @ rule: -x-y")]
-#[test_case("a {{{{", "Unexpected token: CurlyBracketBlock")]
-#[test_case("----", "End of input")]
-fn invalid_rule(style: &str, expected: &str) {
-    let html = html!(
-        "h1 {background-color: blue;}",
-        format!(r#"<h1 style="{}">Hello world!</h1>"#, style)
-    );
-    let result = inline(&html);
-    assert!(result.is_err());
-    assert_eq!(result.unwrap_err().to_string(), expected);
+#[test_case("@wrong { color: --- }", "background-color: blue"; "at-rule block")]
+#[test_case("ttt { 123 }", "background-color: blue"; "rule block")]
+#[test_case("@wrong;", "background-color: blue"; "at-rule statement")]
+#[test_case("color: red; @foo {}", "background-color: blue;color: red"; "valid then at-rule")]
+#[test_case("@-x-y{a:b}", "background-color: blue"; "vendor at-rule")]
+#[test_case("a {{{{", "background-color: blue"; "unclosed blocks")]
+#[test_case("----", "background-color: blue"; "custom property without value")]
+#[test_case(": red", "background-color: blue"; "missing property name")]
+#[test_case("color:blue; red", "background-color: blue;color: blue"; "valid then missing colon")]
+#[test_case("red; color: green", "background-color: blue;color: green"; "missing colon then valid")]
+fn invalid_inline_declarations_skipped(style: &str, expected: &str) {
+    assert_inlined!(
+        style = "h1 {background-color: blue;}",
+        body = format!(r#"<h1 style="{style}">Hello world!</h1>"#),
+        expected = format!(r#"<h1 style="{expected}">Hello world!</h1>"#)
+    )
 }
 
 #[test]

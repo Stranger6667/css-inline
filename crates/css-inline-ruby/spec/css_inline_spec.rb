@@ -181,21 +181,6 @@ h2 { color: red; }
     }.to raise_error('builder error: http:')
   end
 
-  it 'Shows the CSS parsing errors' do
-    expect {
-        CSSInline::CSSInliner.new.inline('''
-        <html>
-    <head>
-    </head>
-    <style>h1, h2 { color:red; }</style>
-    <body>
-    <h1 style="@wrong { color: --- }">Hello world!</h1>
-    </body>
-    </html>
-        ''')
-    }.to raise_error('Invalid @ rule: wrong')
-  end
-
   it 'Removes inlined selectors' do
     html = '<html><head><style>h1 { color: blue; } h2 { color: red; }</style></head><body><h1>Test</h1></body></html>'
     inliner = CSSInline::CSSInliner.new(remove_inlined_selectors: true)
