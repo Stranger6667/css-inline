@@ -305,6 +305,57 @@ tree = html.fromstring(inlined)
 inlined = etree.tostring(tree).decode(encoding="utf-8")
 ```
 
+## Migrating from premailer
+
+```python
+# premailer
+from premailer import Premailer, transform
+
+transform(html)
+Premailer(html, keep_style_tags=True, remove_classes=True).transform()
+
+# css_inline
+import css_inline
+
+css_inline.inline(html)
+css_inline.CSSInliner(keep_style_tags=True, keep_classes=False).inline(html)
+```
+
+"Not needed" means `css_inline` already behaves that way. "No equivalent" means it has no such feature.
+
+| `premailer`                                                  | `css_inline`                                                                                    |
+|--------------------------------------------------------------|-------------------------------------------------------------------------------------------------|
+| `remove_classes=True`                                        | `keep_classes=False`                                                                            |
+| `base_url` for stylesheets                                   | `base_url`                                                                                      |
+| `base_url` for rewriting `href` and `src` to absolute URLs   | No equivalent                                                                                   |
+| `keep_style_tags`                                            | `keep_style_tags`                                                                               |
+| `cssutils_logging_level`, `cssutils_logging_handler`         | Not needed                                                                                      |
+| `disable_validation`                                         | Not needed                                                                                      |
+| `strip_important=False`                                      | Not needed: `!important` is always kept                                                         |
+| `strip_important=True` (default)                             | No equivalent                                                                                   |
+| `allow_network=False`                                        | `load_remote_stylesheets=False`                                                                 |
+| `allow_loading_external_files=True`                          | Not needed: `load_remote_stylesheets=True` (default) loads both files and URLs                  |
+| `external_styles`, `css_text`                                | `extra_css`, with the files' contents joined into one string                                    |
+| `disable_leftover_css=True`                                  | Not needed                                                                                      |
+| `include_star_selectors=True`                                | Not needed: `*` rules are always inlined                                                        |
+| `base_path`                                                  | `base_url="file:///path/to/styles/"`                                                            |
+| `disable_link_rewrites`, `preserve_internal_links`           | Not needed: links are never rewritten                                                           |
+| `capitalize_float_margin`                                    | No equivalent                                                                                   |
+| `align_floating_images` (default)                            | No equivalent                                                                                   |
+| `width` / `height` attributes from CSS (default)             | `apply_width_attributes=True`, `apply_height_attributes=True` (`table`, `td`, `th`, `img` only) |
+| `bgcolor`, `align`, `valign` attributes from CSS (default)   | No equivalent                                                                                   |
+| `remove_unset_properties` (default)                          | No equivalent                                                                                   |
+| `allow_insecure_ssl`                                         | No equivalent                                                                                   |
+| `pretty_print`                                               | No equivalent                                                                                   |
+| `data-premailer="ignore"`                                    | `data-css-inline="ignore"`                                                                      |
+
+Behaviour differences:
+
+- `css_inline` drops `@media` and `:hover` rules by default. `keep_at_rules=True` keeps `@media` in a `style` tag. `remove_inlined_selectors=True` keeps every rule it could not inline, `:hover` and `@media` included.
+- Stylesheet `!important` declarations override the `style` attribute and keep `!important` in the output.
+- `css_inline` loads local files from `link` tags by default. Set `load_remote_stylesheets=False` for untrusted HTML.
+- `css_inline` takes and returns strings. Serialize `lxml` trees before inlining.
+
 ## Performance
 
 `css-inline` is 18x to 1115x faster than the next fastest Python inliner, `premailer`, on the inputs below:
