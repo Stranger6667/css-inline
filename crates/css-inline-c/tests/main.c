@@ -66,6 +66,18 @@ static void test_output_size_too_small(void) {
          CSS_RESULT_IO_ERROR);
 }
 
+static void test_output_size_zero(void) {
+  char html[MAX_SIZE];
+  assert(make_html(html, SAMPLE_STYLE, SAMPLE_BODY));
+  CssInlinerOptions options = css_inliner_default_options();
+  char output[1] = {'X'};
+  assert(css_inline_to(&options, html, output, 0) == CSS_RESULT_IO_ERROR);
+  assert(output[0] == 'X');
+  assert(css_inline_fragment_to(&options, "", "", output, 0) ==
+         CSS_RESULT_IO_ERROR);
+  assert(output[0] == 'X');
+}
+
 static void test_missing_stylesheet(void) {
   CssInlinerOptions options = css_inliner_default_options();
   char html[] =
@@ -195,6 +207,7 @@ static void test_remove_unused_at_rules(void) {
 int main(void) {
   test_default_options();
   test_output_size_too_small();
+  test_output_size_zero();
   test_missing_stylesheet();
   test_invalid_base_url();
   test_file_scheme();
