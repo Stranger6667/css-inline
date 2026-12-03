@@ -31,4 +31,7 @@ features = ["stylesheet-cache"]
 path = "../css-inline"
 version = "*"
 default-features = false
-features = ["http", "file", "stylesheet-cache"]
+features = ["http", "file", "stylesheet-cache", "async"]
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+pyo3-async-runtimes = { version = "0.30", features = ["tokio-runtime"] }

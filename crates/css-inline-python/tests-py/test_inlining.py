@@ -1,3 +1,4 @@
+import asyncio
 from contextlib import suppress
 
 import pytest
@@ -123,6 +124,58 @@ h2 {{ color: red; }}
 
 </body></html>"""
     )
+
+
+@pytest.mark.parametrize(
+    "href, kwargs",
+    (
+        ("http://127.0.0.1:1234/external.css", {}),
+        ("../css-inline/tests/external.css", {}),
+        ("external.css", {"base_url": "http://127.0.0.1:1234"}),
+    ),
+)
+def test_inline_async(href, kwargs):
+    inliner = css_inline.CSSInliner(**kwargs)
+    html = f"""<html><head><link href="{href}" rel="stylesheet"></head><body><h1>Big Text</h1></body></html>"""
+
+    async def run():
+        return await inliner.inline_async(html)
+
+    assert asyncio.run(run()) == inliner.inline(html)
+
+
+def test_inline_async_concurrently():
+    inliner = css_inline.CSSInliner()
+    htmls = [
+        f"""<html><head><link href="http://127.0.0.1:1234/external.css" rel="stylesheet"></head><body><h1>{i}</h1></body></html>"""
+        for i in range(10)
+    ]
+
+    async def run():
+        return await asyncio.gather(*(inliner.inline_async(html) for html in htmls))
+
+    assert asyncio.run(run()) == inliner.inline_many(htmls)
+
+
+def test_inline_async_error():
+    inliner = css_inline.CSSInliner()
+
+    async def run():
+        return await inliner.inline_async('<html><head><link href="tests/missing.css" rel="stylesheet"></head></html>')
+
+    with pytest.raises(css_inline.InlineError, match="Missing stylesheet file: tests/missing.css"):
+        asyncio.run(run())
+
+
+def test_inline_fragment_async():
+    inliner = css_inline.CSSInliner()
+    html = "<main><h1>Hello</h1></main>"
+    css = "h1 { color: blue; }"
+
+    async def run():
+        return await inliner.inline_fragment_async(html, css)
+
+    assert asyncio.run(run()) == inliner.inline_fragment(html, css)
 
 
 def test_invalid_base_url():
