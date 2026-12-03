@@ -10,6 +10,10 @@
 
 - Publishing to Maven Central instead of GitHub Packages. Remove the GitHub Packages repository and its credentials from your build.
 
+### Fixed
+
+- `style` tags inside `svg` removed without applying their rules.
+
 ## [0.25.0] - 2026-11-17
 
 ### Added

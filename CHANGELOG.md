@@ -6,6 +6,10 @@
 
 - Prebuilt CLI binaries for Linux, macOS and Windows, installable with `cargo binstall css-inline`.
 
+### Fixed
+
+- `style` tags inside `svg` removed without applying their rules.
+
 ## [0.25.0] - 2026-11-17
 
 ### Added

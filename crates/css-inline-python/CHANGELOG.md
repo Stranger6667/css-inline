@@ -6,6 +6,10 @@
 
 - `CSSInliner.inline_async` and `CSSInliner.inline_fragment_async` for inlining without blocking the `asyncio` event loop.
 
+### Fixed
+
+- `style` tags inside `svg` removed without applying their rules.
+
 ## [0.25.0] - 2026-11-17
 
 ### Added
