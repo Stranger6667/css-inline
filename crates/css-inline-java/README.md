@@ -1,7 +1,7 @@
 # css-inline
 
 [<img alt="build status" src="https://img.shields.io/github/actions/workflow/status/Stranger6667/css-inline/build.yml?style=flat-square&labelColor=555555&logo=github" height="20">](https://github.com/Stranger6667/css-inline/actions/workflows/build.yml)
-[<img alt="github packages" src="https://img.shields.io/badge/github%20packages-css--inline-66c2a5?style=flat-square&labelColor=555555&logo=github" height="20">](https://github.com/Stranger6667/css-inline/packages)
+[<img alt="maven central" src="https://img.shields.io/maven-central/v/org.css-inline/css-inline?style=flat-square&labelColor=555555&logo=apachemaven" height="20">](https://central.sonatype.com/artifact/org.css-inline/css-inline)
 
 Java bindings for `css-inline`, a library that inlines CSS into HTML `style` attributes. Use it to prepare HTML emails or to embed HTML into third-party web pages.
 
@@ -41,31 +41,10 @@ into:
 
 ## Installation
 
-The package is published to [GitHub Packages](https://github.com/Stranger6667/css-inline/packages). It is not on Maven Central yet.
-
-### Setup
-
-GitHub Packages requires authentication, even for public packages. You need a GitHub username and a personal access token (PAT) with the `read:packages` scope. The Gradle snippet reads them from the `gpr.user` / `gpr.key` properties or the `GITHUB_ACTOR` / `GITHUB_TOKEN` environment variables. GitHub Actions sets `GITHUB_ACTOR` on its own. Map `GITHUB_TOKEN` yourself and grant the job read access to packages:
-
-```yaml
-permissions:
-  packages: read
-env:
-  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-``` See the [GitHub documentation](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-gradle-registry#authenticating-to-github-packages) for details.
+The package is published to Maven Central.
 
 **Gradle (Groovy DSL):**
 ```gradle
-repositories {
-    maven {
-        url = uri("https://maven.pkg.github.com/Stranger6667/css-inline")
-        credentials {
-            username = project.findProperty("gpr.user") ?: System.getenv("GITHUB_ACTOR")
-            password = project.findProperty("gpr.key") ?: System.getenv("GITHUB_TOKEN")
-        }
-    }
-}
-
 dependencies {
     implementation 'org.css-inline:css-inline:0.25.0'
 }
@@ -73,48 +52,24 @@ dependencies {
 
 **Maven:**
 ```xml
-<repositories>
-    <repository>
-        <id>github</id>
-        <url>https://maven.pkg.github.com/Stranger6667/css-inline</url>
-    </repository>
-</repositories>
-
-<dependencies>
-    <dependency>
-        <groupId>org.css-inline</groupId>
-        <artifactId>css-inline</artifactId>
-        <version>0.25.0</version>
-    </dependency>
-</dependencies>
+<dependency>
+    <groupId>org.css-inline</groupId>
+    <artifactId>css-inline</artifactId>
+    <version>0.25.0</version>
+</dependency>
 ```
-
-Maven reads the credentials from `~/.m2/settings.xml`. The server `<id>` must match the repository `<id>` above:
-
-```xml
-<settings>
-    <servers>
-        <server>
-            <id>github</id>
-            <username>YOUR_GITHUB_USERNAME</username>
-            <password>YOUR_PAT</password>
-        </server>
-    </servers>
-</settings>
-```
-
-See [GitHub's Maven documentation](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-apache-maven-registry).
 
 ### Platform Support
 
 The JAR bundles native libraries for:
 
 - **Linux** x86_64
+- **Linux** aarch64
 - **macOS** x86_64
 - **macOS** aarch64 (Apple Silicon)
 - **Windows** x86_64
 
-It requires Java 17+ on a 64-bit JVM. On other platforms, including Linux aarch64 and musl, the first use of `CssInline` throws `UnsatisfiedLinkError`, and later uses throw `NoClassDefFoundError`.
+It requires Java 17+ on a 64-bit JVM. On other platforms, including musl, the first use of `CssInline` throws `UnsatisfiedLinkError`, and later uses throw `NoClassDefFoundError`.
 
 ## Usage
 

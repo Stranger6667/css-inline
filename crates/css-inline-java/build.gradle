@@ -1,6 +1,6 @@
 plugins {
     id 'java-library'
-    id 'maven-publish'
+    id 'com.vanniktech.maven.publish' version '0.37.0'
     id 'me.champeau.jmh' version '0.7.3'
 }
 
@@ -29,50 +29,43 @@ dependencies {
     jmh 'com.fasterxml.jackson.core:jackson-databind:2.15.2'
 }
 
-publishing {
-    repositories {
-        maven {
-            name = "GitHubPackages"
-            url = uri("https://maven.pkg.github.com/Stranger6667/css-inline")
-            credentials {
-                username = System.getenv("GITHUB_ACTOR")
-                password = System.getenv("GITHUB_TOKEN")
-            }
-        }
+mavenPublishing {
+    publishToMavenCentral()
+    if (providers.gradleProperty('signingInMemoryKey').isPresent()) {
+        signAllPublications()
     }
 
-    publications {
-        maven(MavenPublication) {
-            from components.java
+    pom {
+        name = 'CSS Inline Java'
+        description = 'Java bindings for css-inline - a high-performance CSS inlining library'
+        url = 'https://css-inline.org'
 
-            pom {
-                name = 'CSS Inline Java'
-                description = 'Java bindings for css-inline - a high-performance CSS inlining library'
-                url = 'https://css-inline.org'
-
-                licenses {
-                    license {
-                        name = 'MIT License'
-                        url = 'https://opensource.org/licenses/MIT'
-                    }
-                }
-
-                developers {
-                    developer {
-                        id = 'stranger6667'
-                        name = 'Dmitry Dygalo'
-                        email = 'dmitry@dygalo.dev'
-                    }
-                }
-
-                scm {
-                    connection = 'scm:git:git://github.com/Stranger6667/css-inline.git'
-                    developerConnection = 'scm:git:ssh://github.com:Stranger6667/css-inline.git'
-                    url = 'https://github.com/Stranger6667/css-inline/tree/master'
-                }
+        licenses {
+            license {
+                name = 'MIT License'
+                url = 'https://opensource.org/licenses/MIT'
             }
         }
+
+        developers {
+            developer {
+                id = 'stranger6667'
+                name = 'Dmitry Dygalo'
+                email = 'dmitry@dygalo.dev'
+            }
+        }
+
+        scm {
+            connection = 'scm:git:git://github.com/Stranger6667/css-inline.git'
+            developerConnection = 'scm:git:ssh://github.com:Stranger6667/css-inline.git'
+            url = 'https://github.com/Stranger6667/css-inline/tree/master'
+        }
     }
+}
+
+// Native libraries ship in the main jar only.
+tasks.withType(Jar).matching { it.name == 'sourcesJar' }.configureEach {
+    exclude 'org/cssinline/native/**'
 }
 
 jmh {
