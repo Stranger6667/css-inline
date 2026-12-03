@@ -2,8 +2,11 @@
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-03
+
 ### Added
 
 - ActionMailer interceptor that inlines CSS into outgoing HTML mail with `css_inline`.
 
-[Unreleased]: https://github.com/Stranger6667/css-inline/compare/ruby-v0.25.0...HEAD
+[Unreleased]: https://github.com/Stranger6667/css-inline/compare/rails-v0.25.0...HEAD
+[0.25.0]: https://github.com/Stranger6667/css-inline/compare/ruby-v0.25.0...rails-v0.25.0
