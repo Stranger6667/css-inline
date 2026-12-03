@@ -23,7 +23,7 @@
     rust_2018_compatibility,
     rust_2021_compatibility
 )]
-use std::num::NonZeroUsize;
+use std::{num::NonZeroUsize, sync::Arc};
 
 use ::css_inline as rust_inline;
 use pyo3::{create_exception, exceptions, prelude::*, types::PyList, wrap_pyfunction};
@@ -105,7 +105,7 @@ impl StylesheetCache {
 /// Customizable CSS inliner.
 #[pyclass]
 struct CSSInliner {
-    inner: rust_inline::CSSInliner<'static>,
+    inner: Arc<rust_inline::CSSInliner<'static>>,
 }
 
 macro_rules! inliner {
@@ -187,7 +187,9 @@ impl CSSInliner {
             keep_classes,
             remove_unused_at_rules
         );
-        Ok(CSSInliner { inner })
+        Ok(CSSInliner {
+            inner: Arc::new(inner),
+        })
     }
 
     /// inline(html)
@@ -207,6 +209,43 @@ impl CSSInliner {
             .inner
             .inline_fragment(html, css)
             .map_err(InlineErrorWrapper)?)
+    }
+
+    /// `inline_async(html)`
+    ///
+    /// Inline CSS in the given HTML document without blocking the event loop.
+    /// External stylesheets are fetched concurrently.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[pyo3(text_signature = "(html)")]
+    fn inline_async<'py>(&self, py: Python<'py>, html: String) -> PyResult<Bound<'py, PyAny>> {
+        let inner = Arc::clone(&self.inner);
+        pyo3_async_runtimes::tokio::future_into_py(py, async move {
+            Ok(inner
+                .inline_async(&html)
+                .await
+                .map_err(InlineErrorWrapper)?)
+        })
+    }
+
+    /// `inline_fragment_async(html, css)`
+    ///
+    /// Inline CSS into the given HTML fragment without blocking the event loop.
+    /// External stylesheets are fetched concurrently.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[pyo3(text_signature = "(html, css)")]
+    fn inline_fragment_async<'py>(
+        &self,
+        py: Python<'py>,
+        html: String,
+        css: String,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        let inner = Arc::clone(&self.inner);
+        pyo3_async_runtimes::tokio::future_into_py(py, async move {
+            Ok(inner
+                .inline_fragment_async(&html, &css)
+                .await
+                .map_err(InlineErrorWrapper)?)
+        })
     }
 
     /// `inline_many(htmls)`

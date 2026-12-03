@@ -264,6 +264,19 @@ inliner.inline("...")
 
 `size` is the maximum number of stylesheets in the cache and must be greater than zero; otherwise `StylesheetCache` raises `InlineError`. When it is full, the least recently used entry is evicted. Caching is off by default.
 
+In `asyncio` code, `inline_async` and `inline_fragment_async` inline without blocking the event loop and fetch a document's external stylesheets concurrently:
+
+```python
+import css_inline
+
+inliner = css_inline.CSSInliner()
+
+async def render(html: str) -> str:
+    return await inliner.inline_async(html)
+```
+
+Call them from a running event loop. Pyodide builds do not include them.
+
 ### Errors
 
 Inlining raises `css_inline.InlineError`, a `ValueError` subclass, when a stylesheet fails to load (missing file, network error) or to parse.
