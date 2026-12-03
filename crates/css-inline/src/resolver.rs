@@ -163,6 +163,7 @@ impl StylesheetResolver for DefaultStylesheetResolver {
             .map_err(into_error)?
             .get(url)
             .send()
+            .and_then(reqwest::blocking::Response::error_for_status)
             .map_err(into_error)?
             .text()
             .map_err(into_error)
@@ -192,6 +193,7 @@ impl StylesheetResolver for DefaultStylesheetResolver {
                 .get(location)
                 .send()
                 .await
+                .and_then(reqwest::Response::error_for_status)
                 .map_err(into_error)?
                 .text()
                 .await
