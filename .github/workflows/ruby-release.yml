@@ -23,6 +23,8 @@ jobs:
     runs-on: ubuntu-22.04
     env:
       RUBY_VERSIONS: "3.2,3.3,3.4,4.0"
+      # Benchmark gems require Ruby 3.3+
+      BUNDLE_WITHOUT: bench
 
     strategy:
       fail-fast: false
@@ -97,6 +99,8 @@ jobs:
     needs: cross-gem
     runs-on: ubuntu-22.04
     env:
+      # Benchmark gems require Ruby 3.3+
+      BUNDLE_WITHOUT: bench
       # A manual run from a branch has no version to release.
       PUBLISH: ${{ !inputs.dry_run && startsWith(github.ref, 'refs/tags/') }}
 

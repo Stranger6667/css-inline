@@ -606,7 +606,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     env:
-      BUNDLE_WITHOUT: ${{ matrix.os == 'windows-2022' && 'bench' || '' }}
+      # Benchmark gems require Ruby 3.3+
+      BUNDLE_WITHOUT: ${{ (matrix.os == 'windows-2022' || matrix.ruby-version == '3.2') && 'bench' || '' }}
     steps:
       - uses: actions/checkout@v7
       - name: Set up Ruby & Rust
