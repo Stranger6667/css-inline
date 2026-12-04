@@ -5,6 +5,7 @@
 ### Added
 
 - Prebuilt CLI binaries for Linux, macOS and Windows, installable with `cargo binstall css-inline`.
+- `:is()`, `:where()` and `:nth-child(An+B of S)` selectors.
 
 ### Changed
 

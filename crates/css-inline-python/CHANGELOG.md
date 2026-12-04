@@ -5,6 +5,7 @@
 ### Added
 
 - `CSSInliner.inline_async` and `CSSInliner.inline_fragment_async` for inlining without blocking the `asyncio` event loop.
+- `:is()`, `:where()` and `:nth-child(An+B of S)` selectors.
 
 ### Fixed
 
