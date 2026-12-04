@@ -15,7 +15,7 @@ exclude = [
   ".gitignore",
   "tests",
 ]
-categories = ["web-programming"]
+categories = ["web-programming", "email"]
 rust-version.workspace = true
 
 [[bin]]
