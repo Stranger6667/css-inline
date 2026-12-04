@@ -5,6 +5,7 @@
 ### Added
 
 - Linux aarch64 support.
+- `:is()`, `:where()` and `:nth-child(An+B of S)` selectors.
 
 ### Changed
 

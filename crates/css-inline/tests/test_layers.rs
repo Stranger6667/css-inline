@@ -453,8 +453,7 @@ fn tailwind_v4_excerpt() {
     let inlined = inline(&html).unwrap();
     assert_eq!(
         inlined,
-        // `[hidden]:where(...)` is not inlined: `:where()` is unsupported.
-        r#"<html style="--spacing: 0.25rem;--color-blue-500: oklch(62.3% 0.214 259.815);"><head></head><body><h1 class="font-bold" style="font-size: inherit;font-weight: 700;">T</h1><div class="flex p-4" style="display: flex;padding: calc(var(--spacing) * 4);"><strong hidden="" style="font-weight: bolder;">S</strong></div></body></html>"#
+        r#"<html style="--spacing: 0.25rem;--color-blue-500: oklch(62.3% 0.214 259.815);"><head></head><body><h1 class="font-bold" style="font-size: inherit;font-weight: 700;">T</h1><div class="flex p-4" style="display: flex;padding: calc(var(--spacing) * 4);"><strong hidden="" style="font-weight: bolder;display: none !important;">S</strong></div></body></html>"#
     );
 
     let inliner = CSSInliner::options().keep_at_rules(true).build();

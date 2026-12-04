@@ -6,6 +6,7 @@
 
 - Installation with [PIE](https://github.com/php/pie) from prebuilt binaries: `pie install css-inline/css-inline`.
 - Prebuilt binaries for Windows x86_64, Linux arm64, PHP 8.5 and thread-safe PHP builds.
+- `:is()`, `:where()` and `:nth-child(An+B of S)` selectors.
 
 ### Changed
 

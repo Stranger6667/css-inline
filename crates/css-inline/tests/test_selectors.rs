@@ -456,6 +456,44 @@ fn has_specificity() {
 }
 
 #[test]
+fn is_selector_list() {
+    assert_inlined_any_size!(
+        style = ":is(h1, .title) { color: red; } p:is(.a, .b) span { margin: 0; }",
+        body = r#"<h1>A</h1><p class="title">B</p><p class="b"><span>C</span></p><p><span>D</span></p>"#,
+        expected = r#"<h1 style="color: red;">A</h1><p class="title" style="color: red;">B</p><p class="b"><span style="margin: 0;">C</span></p><p><span>D</span></p>"#
+    )
+}
+
+#[test]
+fn is_specificity() {
+    // `:is()` takes the specificity of its most specific argument
+    assert_inlined_any_size!(
+        style = ":is(.a, h1) { color: red; } h1 { color: blue; }",
+        body = r#"<h1>A</h1>"#,
+        expected = r#"<h1 style="color: red;">A</h1>"#
+    )
+}
+
+#[test]
+fn where_zero_specificity() {
+    assert_inlined_any_size!(
+        style = "h1 { color: blue; } :where(.a, h1) { color: red; margin: 0; }",
+        body = r#"<h1 class="a">A</h1>"#,
+        expected = r#"<h1 class="a" style="margin: 0;color: blue;">A</h1>"#
+    )
+}
+
+#[test]
+fn nth_child_of_selector() {
+    assert_inlined_any_size!(
+        style = "li:nth-child(2 of .x) { color: red; }",
+        body = r#"<ul><li class="x">A</li><li>B</li><li class="x">C</li></ul>"#,
+        expected =
+            r#"<ul><li class="x">A</li><li>B</li><li class="x" style="color: red;">C</li></ul>"#
+    )
+}
+
+#[test]
 fn has_nested_is_ignored() {
     // `:has()` inside `:has()` is invalid CSS, so only that rule is skipped
     assert_inlined_any_size!(

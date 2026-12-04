@@ -12,6 +12,14 @@ impl Parser<'_> for SelectorParser {
         true
     }
 
+    fn parse_is_and_where(&self) -> bool {
+        true
+    }
+
+    fn parse_nth_child_of(&self) -> bool {
+        true
+    }
+
     #[allow(clippy::enum_glob_use)]
     fn parse_non_ts_pseudo_class(&self, name: &str) -> Result<PseudoClass, ParseError> {
         use self::PseudoClass::*;

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- `:is()`, `:where()` and `:nth-child(An+B of S)` selectors.
+
 ### Fixed
 
 - `style` tags inside `svg` removed without applying their rules.
