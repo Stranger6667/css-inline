@@ -154,7 +154,7 @@ The module functions accept the same keyword arguments, for example `CSSInline.i
 - `keep_link_tags`. Keep `link` tags after inlining. Default: `false`
 - `keep_at_rules`. Keep at-rules (starting with `@`) after inlining. Errors in fragment inlining. Default: `false`
 - `minify_css`. Remove trailing semicolons and spaces between properties and values. Default: `false`
-- `base_url`. Base URL for resolving relative URLs. Use the `file://` scheme to load stylesheets from the filesystem. Default: `nil`
+- `base_url`. Base URL for relative stylesheet `link` hrefs. Use the `file://` scheme to load stylesheets from the filesystem. Default: `nil`
 - `load_remote_stylesheets`. Load stylesheets from `link` tags, over the network or from local files. A `link` tag can point to any URL the process can reach or any file it can read, so disable this for untrusted HTML. Default: `true`
 - `cache`. Cache for external stylesheets, for example `CSSInline::StylesheetCache.new(size: 5)`. Default: `nil`
 - `extra_css`. Extra CSS to inline. Default: `nil`

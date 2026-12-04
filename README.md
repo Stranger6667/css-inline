@@ -175,7 +175,7 @@ fn main() -> css_inline::Result<()> {
 - `keep_link_tags`. Keep `link` tags after inlining. Default: `false`
 - `keep_at_rules`. Keep at-rules (starting with `@`) after inlining. Errors in fragment inlining. Default: `false`
 - `minify_css`. Remove trailing semicolons and spaces between properties and values. Default: `false`
-- `base_url`. Base URL for resolving relative URLs. Use the `file://` scheme to load stylesheets from the filesystem. Default: `None`
+- `base_url`. Base URL for relative stylesheet `link` hrefs. Use the `file://` scheme to load stylesheets from the filesystem. Default: `None`
 - `load_remote_stylesheets`. Load stylesheets from `link` tags, over the network or from local files. A `link` tag can point to any URL the process can reach or any file it can read, so disable this for untrusted HTML or restrict it with a custom `StylesheetResolver`. Default: `true`
 - `cache`. Cache for external stylesheets. Default: `None`
 - `extra_css`. Extra CSS to inline. Default: `None`

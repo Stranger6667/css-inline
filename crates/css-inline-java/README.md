@@ -126,7 +126,7 @@ public class ConfigExample {
 - **`setKeepLinkTags(boolean)`** - Keep `<link>` tags after inlining (default: `false`)
 - **`setKeepAtRules(boolean)`** - Keep `at-rules` (starting with `@`) after inlining; errors in fragment inlining (default: `false`)
 - **`setMinifyCss(boolean)`** - Remove trailing semicolons and spaces between properties and values (default: `false`)
-- **`setBaseUrl(String)`** - Base URL for resolving relative URLs (default: `null`)
+- **`setBaseUrl(String)`** - Base URL for relative stylesheet `link` hrefs (default: `null`)
 - **`setLoadRemoteStylesheets(boolean)`** - Load stylesheets from `link` tags, over the network or from local files. A `link` tag can point to any URL the process can reach or any file it can read, so disable this for untrusted HTML (default: `true`)
 - **`setExtraCss(String)`** - Extra CSS to inline (default: `null`)
 - **`setCacheSize(int)`** - External stylesheet cache size, `0` disables the cache; the setter throws `IllegalArgumentException` on negative values (default: `0`)
