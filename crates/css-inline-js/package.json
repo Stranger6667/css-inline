@@ -98,5 +98,8 @@
     "universal": "napi universal",
     "version": "napi version"
   },
+  "resolutions": {
+    "minimatch@npm:9.0.3": "9.0.9"
+  },
   "packageManager": "yarn@4.9.2"
 }
