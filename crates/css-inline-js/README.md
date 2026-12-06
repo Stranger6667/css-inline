@@ -228,6 +228,86 @@ Set `loadRemoteStylesheets: false` to skip all `link` tags.
 
 **NOTE**: The WASM module loads remote stylesheets only through the async `inlineAsync` and `inlineFragmentAsync`, cannot read the filesystem, and has no `cache` option. See [its README](https://github.com/Stranger6667/css-inline/blob/master/crates/css-inline-js/wasm/README.md) for npm install, Node.js setup and `link` tag handling. The unpkg URLs above load the latest release; pin a version (`@css-inline/css-inline-wasm@0.25.0`) to match your installed package.
 
+## Migrating from juice
+
+```typescript
+// juice
+import juice from "juice";
+
+juice(html);
+juice.inlineContent(html, css);
+
+// css-inline
+import { inline, inlineFragment } from "@css-inline/css-inline";
+
+inline(html, {
+  removeInlinedSelectors: true,
+  applyWidthAttributes: true,
+  applyHeightAttributes: true,
+  resolveCssVariables: true,
+});
+inlineFragment(html, css, { inlineStyleTags: false, keepStyleTags: true });
+```
+
+"Not needed" means `css-inline` already behaves that way. "No equivalent" means it has no such feature.
+
+| `juice`                                                                    | `css-inline`                                                                   |
+|----------------------------------------------------------------------------|--------------------------------------------------------------------------------|
+| `extraCss`                                                                 | `extraCss`                                                                     |
+| `applyStyleTags: false`                                                    | `inlineStyleTags: false`                                                       |
+| `removeStyleTags: false`                                                   | `keepStyleTags: true`                                                          |
+| `removeInlinedSelectors: true`                                             | `removeInlinedSelectors: true`                                                 |
+| `preserveMediaQueries`, `preserveFontFaces`, `preserveKeyFrames` (default) | `keepAtRules: true`                                                            |
+| `preservePseudos` (default)                                                | `removeInlinedSelectors: true` keeps every rule it could not inline            |
+| `applyWidthAttributes`, `applyHeightAttributes` (default)                  | `applyWidthAttributes: true`, `applyHeightAttributes: true`                    |
+| `resolveCSSVariables` (default)                                            | `resolveCssVariables: true`                                                    |
+| `preserveImportant: true`                                                  | Not needed: `!important` is always kept                                        |
+| `preserveImportant: false` (default)                                       | No equivalent                                                                  |
+| `applyAttributesTableElements` (default): `bgcolor`, `align`, `valign`     | No equivalent                                                                  |
+| `juiceResources`, `juiceFile` with `webResources.relativeTo`               | `baseUrl: "file:///path/to/styles/"`; `inline` loads `link` stylesheets itself |
+| `juice.codeBlocks` (`{{ }}`, `<% %>`)                                      | No equivalent                                                                  |
+| `inlinePseudoElements`                                                     | No equivalent                                                                  |
+| `inlineDuplicateProperties`                                                | No equivalent                                                                  |
+| `xmlMode`                                                                  | No equivalent                                                                  |
+| `<style data-embed>`                                                       | No equivalent: `data-css-inline="keep"` keeps the tag but still inlines it     |
+
+Behaviour differences:
+
+- `inline` always returns a full document. Use `inlineFragment` for fragments.
+- Nested CSS rules (`.card { & .title { ... } }`) are not inlined.
+- `css-inline` loads stylesheets from `link` tags by default. Set `loadRemoteStylesheets: false` for untrusted HTML.
+
+## Migrating from inline-css
+
+```typescript
+// inline-css
+import inlineCss from "inline-css";
+
+const inlined = await inlineCss(html, { url: "file:///path/to/templates/" });
+
+// css-inline
+import { inline } from "@css-inline/css-inline";
+
+const inlined = inline(html, { baseUrl: "file:///path/to/templates/" });
+```
+
+| `inline-css`                 | `css-inline`                                                               |
+|------------------------------|----------------------------------------------------------------------------|
+| `url` (required)             | `baseUrl`, needed only for relative `link` hrefs                           |
+| `extraCss`                   | `extraCss`                                                                 |
+| `applyStyleTags: false`      | `inlineStyleTags: false`                                                   |
+| `applyLinkTags: false`       | `loadRemoteStylesheets: false`                                             |
+| `removeStyleTags: false`     | `keepStyleTags: true`                                                      |
+| `removeLinkTags: false`      | `keepLinkTags: true`                                                       |
+| `preserveMediaQueries: true` | `keepAtRules: true`                                                        |
+| `applyWidthAttributes: true` | `applyWidthAttributes: true` (`table`, `td`, `th`, `img` only)             |
+| `removeHtmlSelectors: true`  | `keepClasses: false`; `id` attributes stay                                 |
+| `applyTableAttributes: true` | No equivalent                                                              |
+| `codeBlocks`                 | No equivalent                                                              |
+| `<style data-embed>`         | No equivalent: `data-css-inline="keep"` keeps the tag but still inlines it |
+
+`inline` is synchronous. `inlineAsync` takes the same arguments and returns a `Promise`.
+
 ## Performance
 
 Native `css-inline` runs 4.74x to 110.85x faster than `juice` and `inline-css` on the cases below. The WASM build runs 1.47x to 1.57x slower than native.
