@@ -5,7 +5,7 @@ require_relative "lib/css_inline/rails/version"
 Gem::Specification.new do |spec|
   spec.name = "css_inline-rails"
   spec.version = CSSInline::Rails::VERSION
-  spec.summary = "Inline CSS into Rails emails with css_inline"
+  spec.summary = "Fast CSS inliner for Rails emails"
   spec.description = <<~DESC
     Hooks `css_inline` into ActionMailer so that stylesheets linked from your
     mailer views are inlined into "style" attributes on delivery.
