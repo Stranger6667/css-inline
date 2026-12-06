@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-06
+
 ### Added
 
 - `CSSInliner.inline_async` and `CSSInliner.inline_fragment_async` for inlining without blocking the `asyncio` event loop.
@@ -705,7 +707,8 @@
 
 - Initial public release
 
-[Unreleased]: https://github.com/Stranger6667/css-inline/compare/python-v0.25.0...HEAD
+[Unreleased]: https://github.com/Stranger6667/css-inline/compare/python-v0.26.0...HEAD
+[0.26.0]: https://github.com/Stranger6667/css-inline/compare/python-v0.25.0...python-v0.26.0
 [0.25.0]: https://github.com/Stranger6667/css-inline/compare/python-v0.24.0...python-v0.25.0
 [0.24.0]: https://github.com/Stranger6667/css-inline/compare/python-v0.23.1...python-v0.24.0
 [0.23.1]: https://github.com/Stranger6667/css-inline/compare/python-v0.23.0...python-v0.23.1
