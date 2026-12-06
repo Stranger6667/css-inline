@@ -117,6 +117,7 @@ fn build_inliner(env: &mut Env, cfg: &JObject) -> Result<CSSInliner<'static>, Er
     let resolve_css_variables = env.get_bool_field(cfg, jni_str!("resolveCssVariables"))?;
     let keep_classes = env.get_bool_field(cfg, jni_str!("keepClasses"))?;
     let remove_unused_at_rules = env.get_bool_field(cfg, jni_str!("removeUnusedAtRules"))?;
+    let keep_ids = env.get_bool_field(cfg, jni_str!("keepIds"))?;
 
     let extra_css = env.get_string_field_opt(cfg, jni_str!("extraCss"))?;
     let base_url = env.get_string_field_opt(cfg, jni_str!("baseUrl"))?;
@@ -135,7 +136,8 @@ fn build_inliner(env: &mut Env, cfg: &JObject) -> Result<CSSInliner<'static>, Er
         .apply_height_attributes(apply_height_attributes)
         .resolve_css_variables(resolve_css_variables)
         .keep_classes(keep_classes)
-        .remove_unused_at_rules(remove_unused_at_rules);
+        .remove_unused_at_rules(remove_unused_at_rules)
+        .keep_ids(keep_ids);
 
     if let Some(url) = base_url {
         match css_inline::Url::parse(&url) {

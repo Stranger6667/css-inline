@@ -141,6 +141,7 @@ const INLINE: &'static str = r#"export interface InlineOptions {
     mediaType?: string,
     keepClasses?: boolean,
     removeUnusedAtRules?: boolean,
+    keepIds?: boolean,
 }
 
 export function inline(html: string, options?: InlineOptions): string;

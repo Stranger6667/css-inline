@@ -470,6 +470,16 @@ pub mod tests {
     }
 
     #[test]
+    fn keep_ids() {
+        css_inline()
+            .write_stdin(r#"<html><head><style>#a { color: blue; }</style></head><body><h1 id="a">Test</h1></body></html>"#)
+            .arg("--keep-ids=false")
+            .assert()
+            .success()
+            .stdout("<html><head></head><body><h1 style=\"color: blue;\">Test</h1></body></html>");
+    }
+
+    #[test]
     fn remove_unused_at_rules() {
         css_inline()
             .write_stdin(r#"<html><head><style>@media print { h1 { color: blue; } h2 { color: red; } }</style></head><body><h1>Test</h1></body></html>"#)

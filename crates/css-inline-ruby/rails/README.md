@@ -54,6 +54,7 @@ inlined anyway.
 | `<link data-premailer="ignore">` | `<link data-css-inline="ignore">`, which removes the tag. `keep_link_tags: true` keeps every `<link>`, inlined ones included |
 | `Premailer::Rails::Hook.perform(mail)` | `CSSInline::Rails::Hook.perform(mail)` |
 | `Premailer::Rails.register_interceptors` | `CSSInline::Rails.register_interceptors` |
+| `remove_ids: true` | `config.css_inline.inline_options = { keep_ids: false }` |
 
 premailer leaves an ignored `<style>` in the output without inlining it.
 `data-css-inline="ignore"` skips inlining but deletes the block, and
@@ -86,7 +87,7 @@ override a more specific selector, or move it into a stylesheet linked later.
 - `-premailer-width`, `-premailer-cellpadding` and other `-premailer-*` properties: they
   stay in the `style` attribute instead of becoming HTML attributes. Write
   `width="100%"` and friends in the template.
-- `remove_comments` and `remove_ids`: comments and ids stay in the output.
+- `remove_comments`: comments stay in the output.
 - Rules `css_inline` cannot inline, such as `:hover` or `::after`, are dropped.
   premailer keeps them in a `<style>` block. Outside a kept block, only `@`-rules
   survive, through `keep_at_rules`. Put the rules you need in a `<style data-css-inline="keep">` block.

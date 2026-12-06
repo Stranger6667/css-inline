@@ -69,6 +69,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         resolve_css_variables: bool,
         media_type: Option<String>,
         keep_classes: bool,
+        keep_ids: bool,
     }
 
     impl Default for ParsedArgs {
@@ -96,6 +97,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 resolve_css_variables: false,
                 media_type: None,
                 keep_classes: true,
+                keep_ids: true,
             }
         }
     }
@@ -139,6 +141,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 Long("resolve-css-variables") => parsed.resolve_css_variables = true,
                 Long("keep-classes") => {
                     parsed.keep_classes = parse_value(parser.value()?, "keep-classes")?;
+                }
+                Long("keep-ids") => {
+                    parsed.keep_ids = parse_value(parser.value()?, "keep-ids")?;
                 }
                 Long("inline-style-tags") => {
                     parsed.inline_style_tags = parse_value(parser.value()?, "inline-style-tags")?;
@@ -267,6 +272,10 @@ OPTIONS:
         Whether to keep "class" attributes in the output. The default value is `true`. To remove
         them use `--keep-classes=false`.
 
+    --keep-ids
+        Whether to keep "id" attributes in the output. The default value is `true`. To remove
+        them use `--keep-ids=false`.
+
     --base-url
         Used for loading external stylesheets via relative URLs.
 
@@ -349,6 +358,7 @@ OPTIONS:
                 resolve_css_variables: args.resolve_css_variables,
                 media_type: args.media_type.clone(),
                 keep_classes: args.keep_classes,
+                keep_ids: args.keep_ids,
             })
         };
         let shared_inliner = new_inliner(base_url.clone());

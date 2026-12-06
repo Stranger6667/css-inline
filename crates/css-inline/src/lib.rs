@@ -115,6 +115,10 @@ pub struct InlineOptions<'a> {
     ///
     /// When disabled, class selectors in kept `<style>` blocks and at-rules match nothing.
     pub keep_classes: bool,
+    /// Keep `id` attributes in the output.
+    ///
+    /// When disabled, id selectors in kept `<style>` blocks and at-rules match nothing.
+    pub keep_ids: bool,
 }
 
 impl std::fmt::Debug for InlineOptions<'_> {
@@ -140,6 +144,7 @@ impl std::fmt::Debug for InlineOptions<'_> {
             .field("resolve_css_variables", &self.resolve_css_variables)
             .field("media_type", &self.media_type)
             .field("keep_classes", &self.keep_classes)
+            .field("keep_ids", &self.keep_ids)
             .finish_non_exhaustive()
     }
 }
@@ -706,6 +711,13 @@ impl<'a> InlineOptions<'a> {
         self
     }
 
+    /// Keep `id` attributes in the output.
+    #[must_use]
+    pub fn keep_ids(mut self, enabled: bool) -> Self {
+        self.keep_ids = enabled;
+        self
+    }
+
     /// Create a new `CSSInliner` instance from this options.
     #[must_use]
     pub const fn build(self) -> CSSInliner<'a> {
@@ -736,6 +748,7 @@ impl Default for InlineOptions<'_> {
             resolve_css_variables: false,
             media_type: None,
             keep_classes: true,
+            keep_ids: true,
         }
     }
 }
@@ -1347,6 +1360,7 @@ impl<'a> CSSInliner<'a> {
             self.options.apply_width_attributes,
             self.options.apply_height_attributes,
             self.options.keep_classes,
+            self.options.keep_ids,
             // Inlined values are slices of `raw_styles`; attributes are checked once decoded.
             if !self.options.resolve_css_variables {
                 CssVariables::Keep

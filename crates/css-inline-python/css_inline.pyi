@@ -21,6 +21,7 @@ class CSSInliner:
         media_type: str | None = None,
         keep_classes: bool = True,
         remove_unused_at_rules: bool = False,
+        keep_ids: bool = True,
     ) -> None: ...
     def inline(self, html: str) -> str: ...
     def inline_fragment(self, html: str, css: str) -> str: ...
@@ -48,6 +49,7 @@ def inline(
     media_type: str | None = None,
     keep_classes: bool = True,
     remove_unused_at_rules: bool = False,
+    keep_ids: bool = True,
 ) -> str: ...
 def inline_fragment(
     html: str,
@@ -69,6 +71,7 @@ def inline_fragment(
     media_type: str | None = None,
     keep_classes: bool = True,
     remove_unused_at_rules: bool = False,
+    keep_ids: bool = True,
 ) -> str: ...
 def inline_many(
     html: list[str],
@@ -89,6 +92,7 @@ def inline_many(
     media_type: str | None = None,
     keep_classes: bool = True,
     remove_unused_at_rules: bool = False,
+    keep_ids: bool = True,
 ) -> list[str]: ...
 def inline_many_fragments(
     html: list[str],
@@ -110,6 +114,7 @@ def inline_many_fragments(
     media_type: str | None = None,
     keep_classes: bool = True,
     remove_unused_at_rules: bool = False,
+    keep_ids: bool = True,
 ) -> list[str]: ...
 
 class InlineError(ValueError): ...

@@ -163,6 +163,7 @@ pub(crate) fn serialize_to<W: Write>(
     apply_width_attributes: bool,
     apply_height_attributes: bool,
     keep_classes: bool,
+    keep_ids: bool,
     variables: CssVariables,
 ) -> Result<(), InlineError> {
     let sink = Sink::new(
@@ -176,6 +177,7 @@ pub(crate) fn serialize_to<W: Write>(
         apply_width_attributes,
         apply_height_attributes,
         keep_classes,
+        keep_ids,
     );
     match variables {
         CssVariables::Keep => {
@@ -206,6 +208,7 @@ struct Sink<'a> {
     apply_width_attributes: bool,
     apply_height_attributes: bool,
     keep_classes: bool,
+    keep_ids: bool,
 }
 
 impl<'a> Sink<'a> {
@@ -221,6 +224,7 @@ impl<'a> Sink<'a> {
         apply_width_attributes: bool,
         apply_height_attributes: bool,
         keep_classes: bool,
+        keep_ids: bool,
     ) -> Sink<'a> {
         Sink {
             document,
@@ -233,6 +237,7 @@ impl<'a> Sink<'a> {
             apply_width_attributes,
             apply_height_attributes,
             keep_classes,
+            keep_ids,
         }
     }
     #[inline]
@@ -248,6 +253,7 @@ impl<'a> Sink<'a> {
             self.apply_width_attributes,
             self.apply_height_attributes,
             self.keep_classes,
+            self.keep_ids,
         )
     }
     #[inline]
@@ -306,6 +312,7 @@ impl<'a> Sink<'a> {
                     self.apply_width_attributes,
                     self.apply_height_attributes,
                     self.keep_classes,
+                    self.keep_ids,
                 )?;
 
                 if element.name.local == local_name!("head") {
@@ -451,6 +458,7 @@ impl<'a, W: Write, V: VariableScope> HtmlSerializer<'a, W, V> {
         apply_width_attributes: bool,
         apply_height_attributes: bool,
         keep_classes: bool,
+        keep_ids: bool,
     ) -> Result<(), InlineError> {
         let html_name = match name.ns {
             ns!(html) => Some(name.local.clone()),
@@ -521,6 +529,9 @@ impl<'a, W: Write, V: VariableScope> HtmlSerializer<'a, W, V> {
         }
 
         for attr in &attrs.attributes {
+            if !keep_ids && attr.name.local == local_name!("id") {
+                continue;
+            }
             self.writer.write_all(b" ")?;
 
             match attr.name.ns {
@@ -940,6 +951,7 @@ mod tests {
             false,
             false,
             true,
+            true,
             CssVariables::Keep,
         )
         .expect("Should not fail");
@@ -1023,6 +1035,7 @@ mod tests {
             false,
             false,
             true,
+            true,
             CssVariables::Keep,
         )
         .expect("Should not fail");
@@ -1047,6 +1060,7 @@ mod tests {
             InliningMode::Document,
             false,
             false,
+            true,
             true,
             CssVariables::Keep,
         )
@@ -1073,6 +1087,7 @@ mod tests {
             false,
             false,
             true,
+            true,
             CssVariables::Keep,
         )
         .expect("Should not fail");
@@ -1097,6 +1112,7 @@ mod tests {
             InliningMode::Document,
             false,
             false,
+            true,
             true,
             CssVariables::Keep,
         )
@@ -1126,6 +1142,7 @@ mod tests {
             false,
             false,
             true,
+            true,
             CssVariables::Keep,
         )
         .expect("Should not fail");
@@ -1150,6 +1167,7 @@ mod tests {
             InliningMode::Document,
             false,
             false,
+            true,
             true,
             CssVariables::Keep,
         )
@@ -1177,6 +1195,7 @@ mod tests {
             InliningMode::Document,
             false,
             false,
+            true,
             true,
             CssVariables::Keep,
         )

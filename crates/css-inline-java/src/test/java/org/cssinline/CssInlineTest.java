@@ -175,6 +175,17 @@ class CssInlineTest {
   }
 
   @Test
+  void removeIds() {
+      String html = "<html><head><style>#a { color: blue; }</style></head><body><h1 id=\"a\">Test</h1></body></html>";
+
+      CssInlineConfig cfg = new CssInlineConfig.Builder().setKeepIds(false).build();
+
+      String out = CssInline.inline(html, cfg);
+
+      assertEquals("<html><head></head><body><h1 style=\"color: blue;\">Test</h1></body></html>", out);
+  }
+
+  @Test
   void removeUnusedAtRules() {
       String html = "<html><head><style>@media print { h1 { color: blue; } h2 { color: red; } }</style></head><body><h1>Test</h1></body></html>";
 
