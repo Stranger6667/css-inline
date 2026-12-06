@@ -4,21 +4,112 @@ on:
   push:
     tags:
       - c-v*
+  # Builds and tests every library without publishing: `github-release` runs only for tags.
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/c-release.yml
+      - crates/css-inline-c/**
 
 jobs:
-  c-release:
-    runs-on: ubuntu-22.04
-
+  c-libraries:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+          - os: ubuntu-22.04-arm
+            target: aarch64-unknown-linux-gnu
+          - os: macos-15-intel
+            target: x86_64-apple-darwin
+          - os: macos-15
+            target: aarch64-apple-darwin
+          - os: windows-2022
+            target: x86_64-pc-windows-msvc
+    runs-on: ${{ matrix.os }}
+    env:
+      TARGET: ${{ matrix.target }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v7
 
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
 
+      - name: Build
+        run: cargo build --release -p css-inline-c --target "$TARGET"
+        env:
+          # Windows: no dependency on the Visual C++ runtime being installed.
+          # macOS: programs find the library through their rpath instead of the build directory.
+          RUSTFLAGS: >-
+            ${{ endsWith(matrix.target, '-msvc') && '-C target-feature=+crt-static' || '' }}
+            ${{ endsWith(matrix.target, '-darwin') && '-C link-arg=-Wl,-install_name,@rpath/libcss_inline.dylib' || '' }}
+
+      - name: Package
+        run: |
+          mkdir dist package
+          cp crates/css-inline-c/css_inline.h package/
+          case "$RUNNER_OS" in
+            Linux) cp "target/$TARGET/release/libcss_inline.so" package/ ;;
+            macOS) cp "target/$TARGET/release/libcss_inline.dylib" package/ ;;
+            Windows) cp "target/$TARGET/release/css_inline.dll" "target/$TARGET/release/css_inline.dll.lib" package/ ;;
+          esac
+          cd package
+          if [ "$RUNNER_OS" = Windows ]; then
+            ARCHIVE="css-inline-c-$TARGET.zip"
+            7z a "$GITHUB_WORKSPACE/dist/$ARCHIVE" *
+          else
+            ARCHIVE="css-inline-c-$TARGET.tar.gz"
+            tar -czf "$GITHUB_WORKSPACE/dist/$ARCHIVE" *
+          fi
+          cd "$GITHUB_WORKSPACE/dist"
+          if command -v sha256sum > /dev/null; then
+            sha256sum "$ARCHIVE" > "$ARCHIVE.sha256"
+          else
+            shasum -a 256 "$ARCHIVE" > "$ARCHIVE.sha256"
+          fi
+
+      - name: Test the packaged library
+        working-directory: crates/css-inline-c
+        run: |
+          mkdir pkg
+          if [ "$RUNNER_OS" = Windows ]; then
+            7z x -opkg "$GITHUB_WORKSPACE/dist/css-inline-c-$TARGET.zip"
+            clang -Ipkg tests/main.c pkg/css_inline.dll.lib -o pkg/main.exe
+            pkg/main.exe
+          elif [ "$RUNNER_OS" = macOS ]; then
+            tar -xzf "$GITHUB_WORKSPACE/dist/css-inline-c-$TARGET.tar.gz" -C pkg
+            cc -Ipkg tests/main.c -Lpkg -lcss_inline -Wl,-rpath,@executable_path -o pkg/main
+            pkg/main
+          else
+            tar -xzf "$GITHUB_WORKSPACE/dist/css-inline-c-$TARGET.tar.gz" -C pkg
+            cc -Ipkg tests/main.c -Lpkg -lcss_inline -Wl,-rpath,'$ORIGIN' -o pkg/main
+            pkg/main
+          fi
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: c-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+
+  github-release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: c-libraries
+    runs-on: ubuntu-22.04
+    steps:
       - name: Extract Version
         run: echo "version=${GITHUB_REF#refs/tags/c-v}" >> $GITHUB_ENV
 
-      - name: Build
-        run: cargo build -p css-inline-c --release
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: c-*
+          path: dist
+          merge-multiple: true
 
       - name: GitHub Release
         uses: softprops/action-gh-release@v3
@@ -26,6 +117,4 @@ jobs:
           make_latest: false
           draft: true
           name: "[C] Release ${{ env.version }}"
-          files: |
-            target/release/libcss_inline.so
-            crates/css-inline-c/css_inline.h
+          files: dist/*

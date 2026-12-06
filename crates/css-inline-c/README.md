@@ -41,26 +41,41 @@ Try `css-inline` in the WebAssembly [playground](https://css-inline.org/).
 
 ## Install
 
-The C bindings ship as a header (`css_inline.h`) and a dynamic library (`libcss_inline.so`, Linux x86_64).
-Download both from the latest [Releases](https://github.com/Stranger6667/css-inline/releases) entry titled _[C] Release_.
+Download the archive for your platform from the latest [Releases](https://github.com/Stranger6667/css-inline/releases) entry titled _[C] Release_. Each archive holds the header (`css_inline.h`) and the library:
 
-On other platforms, build the library from source with Rust installed, then copy the library and header next to your program:
+| Platform              | Archive                                         | Library                                   |
+|-----------------------|-------------------------------------------------|-------------------------------------------|
+| Linux x86_64          | `css-inline-c-x86_64-unknown-linux-gnu.tar.gz`  | `libcss_inline.so`                        |
+| Linux aarch64         | `css-inline-c-aarch64-unknown-linux-gnu.tar.gz` | `libcss_inline.so`                        |
+| macOS x86_64          | `css-inline-c-x86_64-apple-darwin.tar.gz`       | `libcss_inline.dylib`                     |
+| macOS arm64           | `css-inline-c-aarch64-apple-darwin.tar.gz`      | `libcss_inline.dylib`                     |
+| Windows x86_64 (MSVC) | `css-inline-c-x86_64-pc-windows-msvc.zip`       | `css_inline.dll`, `css_inline.dll.lib`    |
+
+Extract it next to your program, then compile and run:
+
+```shell
+# Linux
+gcc -I. main.c -L. -lcss_inline -Wl,-rpath,'$ORIGIN' -o main
+./main
+
+# macOS
+cc -I. main.c -L. -lcss_inline -Wl,-rpath,@executable_path -o main
+./main
+
+# Windows
+clang -I. main.c css_inline.dll.lib -o main.exe
+main.exe
+```
+
+On other platforms, build the library from source with Rust installed:
 
 ```shell
 git clone https://github.com/Stranger6667/css-inline
 cd css-inline/crates/css-inline-c
 cargo build --release
-cp ../../target/release/libcss_inline.so css_inline.h /path/to/your/project/
 ```
 
-Compile and run your program from that directory:
-
-```shell
-gcc -I. main.c libcss_inline.so -o main
-LD_LIBRARY_PATH=. ./main
-```
-
-CI builds and tests the C bindings on Linux only. On macOS, Cargo names the library `libcss_inline.dylib` and the loader reads `DYLD_LIBRARY_PATH`; on Windows, it produces `css_inline.dll` (with `css_inline.dll.lib` to link against) and the loader searches `PATH`.
+The library lands in `../../target/release/`.
 
 ## Usage
 
