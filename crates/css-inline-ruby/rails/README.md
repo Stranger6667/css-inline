@@ -55,6 +55,7 @@ inlined anyway.
 | `Premailer::Rails::Hook.perform(mail)` | `CSSInline::Rails::Hook.perform(mail)` |
 | `Premailer::Rails.register_interceptors` | `CSSInline::Rails.register_interceptors` |
 | `remove_ids: true` | `config.css_inline.inline_options = { keep_ids: false }` |
+| `base_url: "https://example.com/"` | `config.css_inline.inline_options = { rewrite_urls_against: "https://example.com/" }` |
 
 premailer leaves an ignored `<style>` in the output without inlining it.
 `data-css-inline="ignore"` skips inlining but deletes the block, and
@@ -91,6 +92,11 @@ override a more specific selector, or move it into a stylesheet linked later.
 - Rules `css_inline` cannot inline, such as `:hover` or `::after`, are dropped.
   premailer keeps them in a `<style>` block. Outside a kept block, only `@`-rules
   survive, through `keep_at_rules`. Put the rules you need in a `<style data-css-inline="keep">` block.
+
+## Migrating from roadie-rails
+
+`config.roadie.url_options = { host: "example.com", protocol: "https" }` becomes
+`config.css_inline.inline_options = { rewrite_urls_against: "https://example.com/" }`.
 
 ## How stylesheets are found
 

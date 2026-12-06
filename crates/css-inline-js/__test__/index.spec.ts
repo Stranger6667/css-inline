@@ -50,6 +50,29 @@ test("invalid baseURL", (t) => {
   t.is(error.message, "relative URL without a base: foo");
 });
 
+test("invalid rewriteUrlsAgainst", (t) => {
+  const error = t.throws(() => {
+    inline("<html><head></head><body></body></html>", {
+      rewriteUrlsAgainst: "mail/",
+    });
+  });
+  t.is(error.code, "InvalidArg");
+  t.is(error.message, "relative URL without a base: mail/");
+});
+
+test("rewriteUrlsAgainst that cannot be a base", (t) => {
+  const error = t.throws(() => {
+    inline("<html><head></head><body></body></html>", {
+      rewriteUrlsAgainst: "mailto:user@example.com",
+    });
+  });
+  t.is(error.code, "InvalidArg");
+  t.is(
+    error.message,
+    "relative URL with a cannot-be-a-base base: mailto:user@example.com",
+  );
+});
+
 test("invalid href", (t) => {
   const error = t.throws(() => {
     inline(
@@ -199,6 +222,16 @@ test("remove inlined selectors", (t) => {
       { removeInlinedSelectors: true },
     ),
     '<html><head><style>h2 { color: red; }</style></head><body><h1 style="color: blue;">Test</h1></body></html>',
+  );
+});
+
+test("rewriteUrlsAgainst", (t) => {
+  t.is(
+    inline(
+      '<html><head></head><body><a href="page.html"><img src="/logo.png"></a></body></html>',
+      { rewriteUrlsAgainst: "https://example.com/mail/" },
+    ),
+    '<html><head></head><body><a href="https://example.com/mail/page.html"><img src="https://example.com/logo.png"></a></body></html>',
   );
 });
 

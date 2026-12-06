@@ -75,6 +75,7 @@ class CssInliner
      * @param bool $keepClasses Keep class attributes in the output
      * @param bool $removeUnusedAtRules Remove rules that match no element from the conditional at-rules (@media, @supports, ...) kept in the output
      * @param bool $keepIds Keep id attributes in the output
+     * @param string|null $rewriteUrlsAgainst Rewrite relative URLs to absolute ones against this base
      */
     public function __construct(
         bool $inlineStyleTags = true,
@@ -95,6 +96,7 @@ class CssInliner
         bool $keepClasses = true,
         bool $removeUnusedAtRules = false,
         bool $keepIds = true,
+        ?string $rewriteUrlsAgainst = null,
     ) {}
 
     /**

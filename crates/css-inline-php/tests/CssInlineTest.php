@@ -249,6 +249,30 @@ class CssInlineTest extends TestCase
         );
     }
 
+    public function testRewriteUrlsAgainst(): void
+    {
+        $inliner = new CssInliner(
+            rewriteUrlsAgainst: 'https://example.com/mail/',
+        );
+
+        $html = '<html><head></head><body><a href="page.html"><img src="/logo.png"></a></body></html>';
+        $result = $inliner->inline($html);
+
+        $this->assertEquals(
+            '<html><head></head><body><a href="https://example.com/mail/page.html"><img src="https://example.com/logo.png"></a></body></html>',
+            $result
+        );
+    }
+
+    public function testInvalidRewriteUrlsAgainst(): void
+    {
+        $this->expectException(\CssInline\InlineError::class);
+
+        new CssInliner(
+            rewriteUrlsAgainst: 'mail/'
+        );
+    }
+
     public function testInvalidCacheSize(): void
     {
         $this->expectException(\Exception::class);

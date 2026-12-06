@@ -26,7 +26,7 @@ pub enum CssResult {
     InternalSelectorParseError,
     /// Options pointer is null.
     NullOptions,
-    /// Invalid base_url parameter.
+    /// Invalid base_url or rewrite_urls_against parameter.
     InvalidUrl,
     /// Invalid extra_css parameter.
     InvalidExtraCss,
@@ -56,7 +56,7 @@ impl From<InlineError> for CssResult {
 /// Error to convert to CssResult later
 /// cbindgen:ignore
 pub enum InlineOptionsError {
-    /// Invalid base_url parameter.
+    /// Invalid base_url or rewrite_urls_against parameter.
     InvalidUrl,
     /// Invalid extra_css parameter.
     InvalidExtraCss,
@@ -122,6 +122,8 @@ pub struct CssInlinerOptions {
     pub remove_unused_at_rules: bool,
     /// Keep `id` attributes in the output.
     pub keep_ids: bool,
+    /// Rewrite relative URLs to absolute ones against this base.
+    pub rewrite_urls_against: *const c_char,
 }
 
 macro_rules! inliner {
@@ -221,6 +223,7 @@ pub extern "C" fn css_inliner_default_options() -> CssInlinerOptions {
         keep_classes: true,
         remove_unused_at_rules: false,
         keep_ids: true,
+        rewrite_urls_against: ptr::null(),
     }
 }
 
@@ -237,6 +240,15 @@ impl TryFrom<&CssInlinerOptions> for InlineOptions<'_> {
         let base_url: Option<&str> = unsafe {
             // .as_ref() returns None when the pointer is null
             match value.base_url.as_ref() {
+                Some(val) => Some(match CStr::from_ptr(val).to_str() {
+                    Ok(val) => val,
+                    Err(_) => return Err(InlineOptionsError::InvalidUrl),
+                }),
+                None => None,
+            }
+        };
+        let rewrite_urls_against: Option<&str> = unsafe {
+            match value.rewrite_urls_against.as_ref() {
                 Some(val) => Some(match CStr::from_ptr(val).to_str() {
                     Ok(val) => val,
                     Err(_) => return Err(InlineOptionsError::InvalidUrl),
@@ -294,6 +306,15 @@ impl TryFrom<&CssInlinerOptions> for InlineOptions<'_> {
             keep_classes: value.keep_classes,
             remove_unused_at_rules: value.remove_unused_at_rules,
             keep_ids: value.keep_ids,
+            rewrite_urls_against: match rewrite_urls_against {
+                Some(url) => Some(
+                    Url::parse(url)
+                        .ok()
+                        .filter(|url| !url.cannot_be_a_base())
+                        .ok_or(InlineOptionsError::InvalidUrl)?,
+                ),
+                None => None,
+            },
         })
     }
 }

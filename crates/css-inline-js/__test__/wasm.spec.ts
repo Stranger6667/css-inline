@@ -121,6 +121,16 @@ h1 {
   );
 });
 
+test("rewriteUrlsAgainst", (t) => {
+  t.is(
+    inline(
+      '<html><head></head><body><a href="page.html"><img src="/logo.png"></a></body></html>',
+      { rewriteUrlsAgainst: "https://example.com/mail/" },
+    ),
+    '<html><head></head><body><a href="https://example.com/mail/page.html"><img src="https://example.com/logo.png"></a></body></html>',
+  );
+});
+
 test("remove classes", (t) => {
   t.is(
     inline(

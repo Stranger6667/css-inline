@@ -84,6 +84,8 @@ struct Options {
     remove_unused_at_rules: Option<bool>,
     /// Keep `id` attributes in the output.
     keep_ids: Option<bool>,
+    /// Rewrite relative URLs to absolute ones against this base.
+    rewrite_urls_against: Option<String>,
 }
 
 impl TryConvert for Options {
@@ -116,6 +118,8 @@ impl TryConvert for Options {
             remove_unused_at_rules: h
                 .aref::<_, Option<bool>>(ruby.to_symbol("remove_unused_at_rules"))?,
             keep_ids: h.aref::<_, Option<bool>>(ruby.to_symbol("keep_ids"))?,
+            rewrite_urls_against: h
+                .aref::<_, Option<String>>(ruby.to_symbol("rewrite_urls_against"))?,
         })
     }
 }
@@ -146,6 +150,7 @@ fn parse_options<Req>(
         keep_classes: kwargs.keep_classes.unwrap_or(true),
         remove_unused_at_rules: kwargs.remove_unused_at_rules.unwrap_or(false),
         keep_ids: kwargs.keep_ids.unwrap_or(true),
+        rewrite_urls_against: parse_base_url(kwargs.rewrite_urls_against)?,
     })
 }
 
@@ -219,6 +224,26 @@ impl From<UrlError> for magnus::Error {
 fn parse_url(url: Option<String>) -> RubyResult<Option<rust_inline::Url>> {
     Ok(if let Some(url) = url {
         Some(rust_inline::Url::parse(url.as_str()).map_err(|error| UrlError { error, url })?)
+    } else {
+        None
+    })
+}
+
+/// Parse a URL that relative URLs are resolved against.
+fn parse_base_url(url: Option<String>) -> RubyResult<Option<rust_inline::Url>> {
+    Ok(if let Some(url) = url {
+        let parsed = rust_inline::Url::parse(url.as_str()).map_err(|error| UrlError {
+            error,
+            url: url.clone(),
+        })?;
+        if parsed.cannot_be_a_base() {
+            return Err(UrlError {
+                error: rust_inline::ParseError::RelativeUrlWithCannotBeABaseBase,
+                url,
+            }
+            .into());
+        }
+        Some(parsed)
     } else {
         None
     })

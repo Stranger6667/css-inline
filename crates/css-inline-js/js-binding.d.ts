@@ -76,6 +76,8 @@ export interface Options {
   removeUnusedAtRules?: boolean
   /** Keep `id` attributes in the output. */
   keepIds?: boolean
+  /** Rewrite relative URLs to absolute ones against this base. */
+  rewriteUrlsAgainst?: string
 }
 
 export interface StylesheetCache {

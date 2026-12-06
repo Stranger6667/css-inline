@@ -186,6 +186,25 @@ class CssInlineTest {
   }
 
   @Test
+  void rewriteUrlsAgainst() {
+      String html = "<html><head></head><body><a href=\"page.html\"><img src=\"/logo.png\"></a></body></html>";
+
+      CssInlineConfig cfg = new CssInlineConfig.Builder().setRewriteUrlsAgainst("https://example.com/mail/").build();
+
+      String out = CssInline.inline(html, cfg);
+
+      assertEquals("<html><head></head><body><a href=\"https://example.com/mail/page.html\"><img src=\"https://example.com/logo.png\"></a></body></html>", out);
+  }
+
+  @Test
+  void invalidRewriteUrlsAgainstThrows() {
+      CssInlineConfig cfg = new CssInlineConfig.Builder().setRewriteUrlsAgainst("mail/").build();
+
+      CssInlineException ex = assertThrows(CssInlineException.class, () -> CssInline.inline("<p>Hi</p>", cfg));
+      assertEquals("relative URL without a base", ex.getMessage());
+  }
+
+  @Test
   void removeUnusedAtRules() {
       String html = "<html><head><style>@media print { h1 { color: blue; } h2 { color: red; } }</style></head><body><h1>Test</h1></body></html>";
 

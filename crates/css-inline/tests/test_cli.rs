@@ -480,6 +480,27 @@ pub mod tests {
     }
 
     #[test]
+    fn rewrite_urls_against() {
+        css_inline()
+            .write_stdin(r#"<html><head></head><body><a href="page.html"><img src="/logo.png"></a></body></html>"#)
+            .arg("--rewrite-urls-against=https://example.com/mail/")
+            .assert()
+            .success()
+            .stdout(r#"<html><head></head><body><a href="https://example.com/mail/page.html"><img src="https://example.com/logo.png"></a></body></html>"#);
+    }
+
+    #[test_case("mail/", "relative URL without a base"; "relative")]
+    #[test_case("mailto:user@example.com", "relative URL with a cannot-be-a-base base"; "cannot be a base")]
+    fn invalid_rewrite_urls_against(url: &str, message: &str) {
+        css_inline()
+            .write_stdin("<html><head></head><body></body></html>")
+            .arg(format!("--rewrite-urls-against={url}"))
+            .assert()
+            .failure()
+            .stderr(format!("Status: ERROR\nDetails: {message}\n"));
+    }
+
+    #[test]
     fn remove_unused_at_rules() {
         css_inline()
             .write_stdin(r#"<html><head><style>@media print { h1 { color: blue; } h2 { color: red; } }</style></head><body><h1>Test</h1></body></html>"#)

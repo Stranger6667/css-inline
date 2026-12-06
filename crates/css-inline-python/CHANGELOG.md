@@ -5,6 +5,7 @@
 ### Added
 
 - `keep_ids` option to remove `id` attributes from the output.
+- `rewrite_urls_against` option to rewrite relative URLs to absolute ones.
 
 ### Removed
 

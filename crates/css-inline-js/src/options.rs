@@ -13,6 +13,26 @@ fn parse_url(url: Option<String>) -> std::result::Result<Option<css_inline::Url>
     })
 }
 
+/// Parse a URL that relative URLs are resolved against.
+fn parse_base_url(url: Option<String>) -> std::result::Result<Option<css_inline::Url>, JsError> {
+    Ok(if let Some(url) = url {
+        let parsed = css_inline::Url::parse(url.as_str()).map_err(|error| UrlError {
+            error,
+            url: url.clone(),
+        })?;
+        if parsed.cannot_be_a_base() {
+            return Err(UrlError {
+                error: css_inline::ParseError::RelativeUrlWithCannotBeABaseBase,
+                url,
+            }
+            .into());
+        }
+        Some(parsed)
+    } else {
+        None
+    })
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 #[cfg_attr(not(target_arch = "wasm32"), napi(object))]
 #[allow(clippy::struct_excessive_bools)]
@@ -83,6 +103,8 @@ pub struct Options {
     pub remove_unused_at_rules: Option<bool>,
     /// Keep `id` attributes in the output.
     pub keep_ids: Option<bool>,
+    /// Rewrite relative URLs to absolute ones against this base.
+    pub rewrite_urls_against: Option<String>,
 }
 
 impl TryFrom<Options> for css_inline::InlineOptions<'_> {
@@ -177,6 +199,7 @@ impl TryFrom<Options> for css_inline::InlineOptions<'_> {
             keep_classes: value.keep_classes.unwrap_or(true),
             remove_unused_at_rules: value.remove_unused_at_rules.unwrap_or(false),
             keep_ids: value.keep_ids.unwrap_or(true),
+            rewrite_urls_against: parse_base_url(value.rewrite_urls_against)?,
         })
     }
 }

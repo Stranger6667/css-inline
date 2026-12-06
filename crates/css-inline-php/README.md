@@ -179,7 +179,7 @@ Both functions run on a Rust thread pool, so the speedup depends on the number o
 
 ### Errors
 
-Inlining functions and methods throw `CssInline\InlineError` (a subclass of `\Exception`) when inlining fails, for example when a stylesheet fails to load. The `CssInliner` constructor also throws `CssInline\InlineError` for an invalid `baseUrl`.
+Inlining functions and methods throw `CssInline\InlineError` (a subclass of `\Exception`) when inlining fails, for example when a stylesheet fails to load. The `CssInliner` constructor also throws `CssInline\InlineError` for an invalid `baseUrl` or `rewriteUrlsAgainst`.
 
 ```php
 <?php
@@ -212,6 +212,7 @@ $inliner->inline($html);
 - `keepAtRules`. Keep at-rules (rules starting with `@`) after inlining. Errors in fragment inlining. Default: `false`
 - `minifyCss`. Remove trailing semicolons and spaces between properties and values. Default: `false`
 - `baseUrl`. Base URL for relative stylesheet `link` hrefs. Use the `file://` scheme to load stylesheets from the filesystem. Default: `null`
+- `rewriteUrlsAgainst`. Rewrite relative URLs in `href`, `src`, `srcset`, `poster` and `background` attributes and in CSS `url()` values to absolute URLs against this base, e.g. `https://example.com/`. `url()` values from `link` stylesheets resolve against it too, not the stylesheet's own URL. Default: `null`
 - `loadRemoteStylesheets`. Load stylesheets from `link` tags, over the network or from local files. A `link` tag can point to any URL the process can reach or any file it can read, so disable this for untrusted HTML. Default: `true`
 - `cache`. Cache for external stylesheets, for example `new CssInline\StylesheetCache(size: 5)`. Default: `null`
 - `extraCss`. Extra CSS to inline. Default: `null`
@@ -225,7 +226,7 @@ $inliner->inline($html);
 - `keepIds`. Keep `id` attributes in the output. When disabled, id selectors in kept `<style>` blocks and at-rules match nothing. Default: `true`
 - `removeUnusedAtRules`. Remove rules that match no element from kept at-rules (`@media`, `@supports`, ...), along with blocks left empty. Needs `keepAtRules` or `removeInlinedSelectors`. Matching ignores `:hover`, `::before` and similar. This also removes rules that target markup injected by an email client (e.g. Gmail's `u ~ div .x`). Default: `false`
 
-To skip CSS inlining for an HTML tag, add the `data-css-inline="ignore"` attribute to it:
+To skip CSS inlining for an HTML tag and keep its URLs as written by `rewriteUrlsAgainst`, add the `data-css-inline="ignore"` attribute to it:
 
 ```html
 <head>

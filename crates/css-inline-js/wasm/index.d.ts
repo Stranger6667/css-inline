@@ -20,6 +20,7 @@ export interface InlineOptions {
 	keepClasses?: boolean;
 	removeUnusedAtRules?: boolean;
 	keepIds?: boolean;
+	rewriteUrlsAgainst?: string;
 }
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 /**

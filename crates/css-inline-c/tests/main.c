@@ -98,6 +98,33 @@ static void test_invalid_base_url(void) {
          CSS_RESULT_INVALID_URL);
 }
 
+static void test_rewrite_urls_against(void) {
+  char html[] = "<html><head></head><body><a href=\"page.html\"><img "
+                "src=\"/logo.png\"></a></body></html>";
+  CssInlinerOptions options = css_inliner_default_options();
+  options.rewrite_urls_against = "https://example.com/mail/";
+  char output[MAX_SIZE];
+  assert(css_inline_to(&options, html, output, sizeof(output)) ==
+         CSS_RESULT_OK);
+  assert(strcmp(output, "<html><head></head><body><a "
+                        "href=\"https://example.com/mail/page.html\"><img "
+                        "src=\"https://example.com/logo.png\"></a></body></html>") ==
+         0);
+}
+
+static void test_invalid_rewrite_urls_against(void) {
+  char html[MAX_SIZE];
+  assert(make_html(html, SAMPLE_STYLE, SAMPLE_BODY));
+  CssInlinerOptions options = css_inliner_default_options();
+  options.rewrite_urls_against = "mail/";
+  char output[MAX_SIZE];
+  assert(css_inline_to(&options, html, output, sizeof(output)) ==
+         CSS_RESULT_INVALID_URL);
+  options.rewrite_urls_against = "mailto:user@example.com";
+  assert(css_inline_to(&options, html, output, sizeof(output)) ==
+         CSS_RESULT_INVALID_URL);
+}
+
 static void test_file_scheme(void) {
   char html[] = "<html><head><link href=\"external.css\" rel=\"stylesheet\" "
                 "type=\"text/css\"></head><body><h1>Big Text</h1></body>";
@@ -219,6 +246,8 @@ int main(void) {
   test_output_size_zero();
   test_missing_stylesheet();
   test_invalid_base_url();
+  test_rewrite_urls_against();
+  test_invalid_rewrite_urls_against();
   test_file_scheme();
   test_cache_valid();
   test_cache_invalid();

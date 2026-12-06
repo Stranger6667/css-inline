@@ -9,7 +9,7 @@ use super::{
     variables::{contains_var, CssVariables},
     InliningMode,
 };
-use crate::{html::DocumentStyleMap, InlineError};
+use crate::{html::DocumentStyleMap, InlineError, Url};
 use html5ever::{local_name, tendril::StrTendril, LocalName};
 use rustc_hash::FxHashMap;
 use selectors::{context::SelectorCaches, parser::Component};
@@ -585,10 +585,10 @@ impl Document {
 
     /// Serialize the document to HTML string.
     #[allow(clippy::too_many_arguments, clippy::fn_params_excessive_bools)]
-    pub(crate) fn serialize<W: Write>(
+    pub(crate) fn serialize<'a, W: Write>(
         &self,
         writer: &mut W,
-        styles: DocumentStyleMap<'_>,
+        styles: DocumentStyleMap<'a>,
         keep_style_tags: bool,
         keep_link_tags: bool,
         minify_css: bool,
@@ -598,6 +598,7 @@ impl Document {
         apply_height_attributes: bool,
         keep_classes: bool,
         keep_ids: bool,
+        rewrite_urls_against: Option<&'a Url>,
         variables: CssVariables,
     ) -> Result<(), InlineError> {
         serialize_to(
@@ -613,6 +614,7 @@ impl Document {
             apply_height_attributes,
             keep_classes,
             keep_ids,
+            rewrite_urls_against,
             variables,
         )
     }
@@ -775,6 +777,7 @@ mod tests {
             false,
             true,
             true,
+            None,
             CssVariables::Keep,
         )
         .expect("Failed to serialize");

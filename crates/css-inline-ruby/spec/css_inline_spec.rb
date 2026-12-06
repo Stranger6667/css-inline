@@ -188,6 +188,17 @@ h2 { color: red; }
     expect(result).to eq('<html><head><style>h2 { color: red; }</style></head><body><h1 style="color: blue;">Test</h1></body></html>')
   end
 
+  it 'Rewrites relative URLs to absolute ones' do
+    html = '<html><head></head><body><a href="page.html"><img src="/logo.png"></a></body></html>'
+    inliner = CSSInline::CSSInliner.new(rewrite_urls_against: 'https://example.com/mail/')
+    result = inliner.inline(html)
+    expect(result).to eq('<html><head></head><body><a href="https://example.com/mail/page.html"><img src="https://example.com/logo.png"></a></body></html>')
+  end
+
+  it 'Errors on a relative rewrite_urls_against value' do
+    expect { CSSInline::CSSInliner.new(rewrite_urls_against: 'mail/') }.to raise_error('relative URL without a base: mail/')
+  end
+
   it 'Removes classes' do
     html = '<html><head><style>.a { color: blue; }</style></head><body><h1 class="a">Test</h1></body></html>'
     inliner = CSSInline::CSSInliner.new(keep_classes: false)
