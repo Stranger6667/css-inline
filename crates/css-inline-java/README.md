@@ -127,6 +127,7 @@ public class ConfigExample {
 - **`setKeepAtRules(boolean)`** - Keep `at-rules` (starting with `@`) after inlining; errors in fragment inlining (default: `false`)
 - **`setMinifyCss(boolean)`** - Remove trailing semicolons and spaces between properties and values (default: `false`)
 - **`setBaseUrl(String)`** - Base URL for relative stylesheet `link` hrefs (default: `null`)
+- **`setRewriteUrlsAgainst(String)`** - Rewrite relative URLs in `href`, `src`, `srcset`, `poster` and `background` attributes and in CSS `url()` values to absolute URLs against this base, e.g. `https://example.com/`. `url()` values from `link` stylesheets resolve against it too, not the stylesheet's own URL (default: `null`)
 - **`setLoadRemoteStylesheets(boolean)`** - Load stylesheets from `link` tags, over the network or from local files. A `link` tag can point to any URL the process can reach or any file it can read, so disable this for untrusted HTML (default: `true`)
 - **`setExtraCss(String)`** - Extra CSS to inline (default: `null`)
 - **`setCacheSize(int)`** - External stylesheet cache size, `0` disables the cache; the setter throws `IllegalArgumentException` on negative values (default: `0`)
@@ -140,7 +141,7 @@ public class ConfigExample {
 - **`setKeepIds(boolean)`** - Keep `id` attributes in the output; when disabled, id selectors in kept `<style>` blocks and at-rules match nothing (default: `true`)
 - **`setRemoveUnusedAtRules(boolean)`** - Remove rules that match no element from kept at-rules (`@media`, `@supports`, ...), along with blocks left empty. Needs `setKeepAtRules` or `setRemoveInlinedSelectors`. Matching ignores `:hover`, `::before` and similar. This also removes rules that target markup injected by an email client (e.g. Gmail's `u ~ div .x`) (default: `false`)
 
-`inline` and `inlineFragment` throw `org.cssinline.CssInlineException` (a `RuntimeException`) when inlining fails. A malformed `setBaseUrl` value passes `build()` and fails here, as does a stylesheet that cannot be loaded.
+`inline` and `inlineFragment` throw `org.cssinline.CssInlineException` (a `RuntimeException`) when inlining fails. A malformed `setBaseUrl` or `setRewriteUrlsAgainst` value passes `build()` and fails here, as does a stylesheet that cannot be loaded.
 
 ### HTML Fragments
 
@@ -183,7 +184,7 @@ public class FragmentExample {
 
 ### Special Attributes
 
-To skip inlining for a tag, add `data-css-inline="ignore"` to it:
+To skip inlining for a tag and keep its URLs as written by `setRewriteUrlsAgainst`, add `data-css-inline="ignore"` to it:
 
 ```html
 <head>

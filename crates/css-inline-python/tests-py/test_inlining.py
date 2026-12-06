@@ -337,6 +337,30 @@ def test_remove_ids_inliner():
     assert result == '<html><head></head><body><h1 style="color: blue;">Test</h1></body></html>'
 
 
+ABSOLUTE_URLS_HTML = '<html><head></head><body><a href="page.html"><img src="/logo.png"></a></body></html>'
+ABSOLUTE_URLS_EXPECTED = (
+    '<html><head></head><body><a href="https://example.com/mail/page.html">'
+    '<img src="https://example.com/logo.png"></a></body></html>'
+)
+
+
+def test_rewrite_urls_against():
+    inliner = css_inline.CSSInliner(rewrite_urls_against="https://example.com/mail/")
+    assert inliner.inline(ABSOLUTE_URLS_HTML) == ABSOLUTE_URLS_EXPECTED
+
+
+@pytest.mark.parametrize(
+    "url, message",
+    (
+        ("mail/", "relative URL without a base: mail/"),
+        ("data:text/html,x", "relative URL with a cannot-be-a-base base: data:text/html,x"),
+    ),
+)
+def test_invalid_rewrite_urls_against(url, message):
+    with pytest.raises(ValueError, match=message):
+        css_inline.CSSInliner(rewrite_urls_against=url)
+
+
 def test_resolve_css_variables_default():
     result = css_inline.inline(CSS_VARIABLES_HTML)
     assert result == '<html style="--c: red;"><head></head><body><h1 style="color: var(--c);">Test</h1></body></html>'

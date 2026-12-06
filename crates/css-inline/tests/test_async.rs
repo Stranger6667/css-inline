@@ -120,6 +120,24 @@ async fn falls_back_to_blocking_retrieve() {
 }
 
 #[tokio::test]
+async fn rewrite_urls_against() {
+    let inliner = CSSInliner::options()
+        .resolver(Arc::new(Counting::default()))
+        .rewrite_urls_against(Some(
+            Url::parse("https://example.com/mail/").expect("Invalid URL"),
+        ))
+        .build();
+    let html = r#"<link href="a.css" rel="stylesheet"><h1><img src="logo.png"></h1>"#;
+    assert_eq!(
+        inliner
+            .inline_fragment_async(html, "h1 { background: url(bg.png) }")
+            .await
+            .expect("Inlining failed"),
+        r#"<h1 style="color: blue;background: url(https://example.com/mail/bg.png);"><img src="https://example.com/mail/logo.png"></h1>"#
+    );
+}
+
+#[tokio::test]
 async fn fetches_each_full_url_once() {
     let html = r#"<link href="a.css" rel="stylesheet"><link href="./a.css" rel="stylesheet"><h1>Big Text</h1>"#;
     let resolver = Arc::new(Counting::default());

@@ -1432,7 +1432,7 @@ fn test_disable_cache() {
         .cache(None)
         .build();
     let debug = format!("{inliner:?}");
-    assert_eq!(debug, "CSSInliner { options: InlineOptions { inline_style_tags: true, keep_style_tags: false, keep_link_tags: false, base_url: None, load_remote_stylesheets: true, cache: None, extra_css: None, preallocate_node_capacity: 32, remove_inlined_selectors: false, remove_unused_at_rules: false, apply_width_attributes: false, apply_height_attributes: false, resolve_css_variables: false, media_type: None, keep_classes: true, keep_ids: true, .. } }");
+    assert_eq!(debug, "CSSInliner { options: InlineOptions { inline_style_tags: true, keep_style_tags: false, keep_link_tags: false, base_url: None, load_remote_stylesheets: true, cache: None, extra_css: None, preallocate_node_capacity: 32, remove_inlined_selectors: false, remove_unused_at_rules: false, apply_width_attributes: false, apply_height_attributes: false, resolve_css_variables: false, media_type: None, keep_classes: true, keep_ids: true, rewrite_urls_against: None, .. } }");
 }
 
 #[test]
@@ -1890,6 +1890,194 @@ fn keep_ids_fragment() {
         )
         .unwrap();
     assert_eq!(result, r#"<main><h1 style="color: blue;">Test</h1></main>"#);
+}
+
+fn absolute_urls_inliner() -> CSSInliner<'static> {
+    CSSInliner::options()
+        .rewrite_urls_against(Some(
+            Url::parse("https://example.com/mail/").expect("Invalid URL"),
+        ))
+        .build()
+}
+
+#[test_case(r#"<img src="images/a.png">"#, r#"<img src="https://example.com/mail/images/a.png">"#; "relative path")]
+#[test_case(r#"<a href="/about">A</a>"#, r#"<a href="https://example.com/about">A</a>"#; "root relative")]
+#[test_case(r#"<a href="../about">A</a>"#, r#"<a href="https://example.com/about">A</a>"#; "parent directory")]
+#[test_case(r#"<img src="//cdn.example.org/a.png">"#, r#"<img src="https://cdn.example.org/a.png">"#; "protocol relative")]
+#[test_case(r#"<a href="?page=2&amp;sort=asc">A</a>"#, r#"<a href="?page=2&amp;sort=asc">A</a>"#; "query only")]
+#[test_case(r#"<table><tbody><tr><td background="bg.png">A</td></tr></tbody></table>"#, r#"<table><tbody><tr><td background="https://example.com/mail/bg.png">A</td></tr></tbody></table>"#; "background attribute")]
+#[test_case(r#"<video poster="p.png" src="v.mp4"></video>"#, r#"<video poster="https://example.com/mail/p.png" src="https://example.com/mail/v.mp4"></video>"#; "poster attribute")]
+#[test_case(r#"<img srcset="a.png">"#, r#"<img srcset="https://example.com/mail/a.png">"#; "srcset single candidate")]
+#[test_case(r#"<img srcset="a.png 1x, /b.png 2x">"#, r#"<img srcset="https://example.com/mail/a.png 1x, https://example.com/b.png 2x">"#; "srcset density descriptors")]
+#[test_case(r#"<picture><source srcset=" a.png 480w,  https://cdn.org/b.png 800w "><img src="a.png"></picture>"#, r#"<picture><source srcset=" https://example.com/mail/a.png 480w,  https://cdn.org/b.png 800w "><img src="https://example.com/mail/a.png"></picture>"#; "srcset width descriptors with absolute candidate")]
+#[test_case(r#"<img srcset="a.png, b.png 2x">"#, r#"<img srcset="https://example.com/mail/a.png, https://example.com/mail/b.png 2x">"#; "srcset trailing comma separates")]
+#[test_case(r#"<img srcset="data:image/png;base64,AAAA 1x, b.png 2x">"#, r#"<img srcset="data:image/png;base64,AAAA 1x, https://example.com/mail/b.png 2x">"#; "srcset data candidate")]
+#[test_case(r#"<img srcset="{{ small }} 1x, b.png 2x">"#, r#"<img srcset="{{ small }} 1x, https://example.com/mail/b.png 2x">"#; "srcset template candidate")]
+#[test_case(r#"<img data-css-inline="ignore" src="a.png" srcset="a.png 1x">"#, r#"<img data-css-inline="ignore" src="a.png" srcset="a.png 1x">"#; "ignored element")]
+#[test_case(r#"<a data-css-inline="ignore" href="a.html" style="background: url(a.png)">A</a>"#, r#"<a data-css-inline="ignore" href="a.html" style="background: url(a.png)">A</a>"#; "ignored element style attribute")]
+#[test_case(r#"<a href="https://other.org/a">A</a>"#, r#"<a href="https://other.org/a">A</a>"#; "absolute https")]
+#[test_case(r#"<a href="mailto:user@example.com">A</a>"#, r#"<a href="mailto:user@example.com">A</a>"#; "mailto")]
+#[test_case(r#"<a href="tel:+123">A</a>"#, r#"<a href="tel:+123">A</a>"#; "tel")]
+#[test_case(r#"<img src="data:image/png;base64,AAAA">"#, r#"<img src="data:image/png;base64,AAAA">"#; "data")]
+#[test_case(r#"<img src="cid:logo">"#, r#"<img src="cid:logo">"#; "cid")]
+#[test_case(r##"<a href="#top">A</a>"##, r##"<a href="#top">A</a>"##; "fragment only")]
+#[test_case(r#"<a href="">A</a>"#, r#"<a href="">A</a>"#; "empty")]
+#[test_case(r#"<a href="{{ url }}">A</a>"#, r#"<a href="{{ url }}">A</a>"#; "double brace template")]
+#[test_case(r#"<a href="{% url 'home' %}">A</a>"#, r#"<a href="{% url 'home' %}">A</a>"#; "brace percent template")]
+#[test_case(r#"<a href="<%= root_path %>">A</a>"#, r#"<a href="<%= root_path %>">A</a>"#; "angle percent template")]
+#[test_case(r#"<a title="a.png" href="a.png">A</a>"#, r#"<a title="a.png" href="https://example.com/mail/a.png">A</a>"#; "other attributes untouched")]
+#[test_case(r#"<div style="background: url(a.png)">A</div>"#, r#"<div style="background: url(https://example.com/mail/a.png)">A</div>"#; "style attribute unquoted")]
+#[test_case(r#"<div style="background: url('a.png')">A</div>"#, r#"<div style="background: url('https://example.com/mail/a.png')">A</div>"#; "style attribute single quotes")]
+#[test_case(r#"<div style='background: url("a.png")'>A</div>"#, r#"<div style="background: url(&quot;https://example.com/mail/a.png&quot;)">A</div>"#; "style attribute double quotes")]
+#[test_case(r#"<div style="background: URL( a.png )">A</div>"#, r#"<div style="background: URL( https://example.com/mail/a.png )">A</div>"#; "style attribute uppercase with spaces")]
+#[test_case(r#"<div style="background: url(a.png), url(https://other.org/b.png), url(data:image/png;base64,AAAA)">A</div>"#, r#"<div style="background: url(https://example.com/mail/a.png), url(https://other.org/b.png), url(data:image/png;base64,AAAA)">A</div>"#; "style attribute several urls")]
+#[test_case(r#"<div style="background: url(a.png?x=1&amp;y=2)">A</div>"#, r#"<div style="background: url(https://example.com/mail/a.png?x=1&amp;y=2)">A</div>"#; "style attribute ampersand")]
+#[test_case(r#"<div style="background: url({{ image }})">A</div>"#, r#"<div style="background: url({{ image }})">A</div>"#; "style attribute template")]
+#[test_case(r#"<div style="background: myurl(a.png)">A</div>"#, r#"<div style="background: myurl(a.png)">A</div>"#; "style attribute other function")]
+#[test_case(r#"<div style="background: url(a\).png)">A</div>"#, r#"<div style="background: url(a\).png)">A</div>"#; "style attribute escaped parenthesis")]
+#[test_case(r#"<div style="background: url('a\'b.png'), url(c.png)">A</div>"#, r#"<div style="background: url('a\'b.png'), url(https://example.com/mail/c.png)">A</div>"#; "style attribute escaped quote")]
+#[test_case(r#"<div style="background: url(a\ b.png)">A</div>"#, r#"<div style="background: url(a\ b.png)">A</div>"#; "style attribute escaped space")]
+#[test_case(r#"<div style='content: "url(a.png)"; background: url(b.png)'>A</div>"#, r#"<div style="content: &quot;url(a.png)&quot;; background: url(https://example.com/mail/b.png)">A</div>"#; "style attribute url in double quoted string")]
+#[test_case(r#"<div style="content: 'url(a.png)'">A</div>"#, r#"<div style="content: 'url(a.png)'">A</div>"#; "style attribute url in single quoted string")]
+#[test_case(r#"<div style="/* url(a.png) */ background: url(b.png)">A</div>"#, r#"<div style="/* url(a.png) */ background: url(https://example.com/mail/b.png)">A</div>"#; "style attribute url in comment")]
+#[test_case(r#"<div style="background: url(a.png">A</div>"#, r#"<div style="background: url(a.png">A</div>"#; "style attribute unterminated")]
+#[test_case(r#"<div style="background: -webkit-image-set(url(a.png) 1x, url('b.png') 2x)">A</div>"#, r#"<div style="background: -webkit-image-set(url(https://example.com/mail/a.png) 1x, url('https://example.com/mail/b.png') 2x)">A</div>"#; "style attribute image set")]
+#[test_case(r#"<div style="background: url(#filter)">A</div>"#, r#"<div style="background: url(#filter)">A</div>"#; "style attribute fragment only")]
+#[test_case(r#"<a href="my file.png">A</a>"#, r#"<a href="https://example.com/mail/my%20file.png">A</a>"#; "space percent encoded")]
+#[test_case(r#"<a href="a%20b.png">A</a>"#, r#"<a href="https://example.com/mail/a%20b.png">A</a>"#; "percent encoded kept")]
+#[test_case(r#"<a href="ü.png">A</a>"#, r#"<a href="https://example.com/mail/%C3%BC.png">A</a>"#; "non ascii percent encoded")]
+#[test_case(r#"<a href="a\b.png">A</a>"#, r#"<a href="https://example.com/mail/a/b.png">A</a>"#; "backslash as slash")]
+#[test_case(r#"<a href="../../../x">A</a>"#, r#"<a href="https://example.com/x">A</a>"#; "parent beyond root")]
+#[test_case(r#"<a href="a?x=1&amp;y=&quot;2&quot;#f">A</a>"#, r#"<a href="https://example.com/mail/a?x=1&amp;y=%222%22#f">A</a>"#; "query and fragment escaped once")]
+#[test_case(r##"<a href="page#">A</a>"##, r##"<a href="https://example.com/mail/page#">A</a>"##; "empty fragment")]
+#[test_case(r#"<a href=" a.png
+">A</a>"#, r#"<a href="https://example.com/mail/a.png">A</a>"#; "surrounding whitespace")]
+#[test_case(r#"<a href="   ">A</a>"#, r#"<a href="   ">A</a>"#; "whitespace only")]
+#[test_case(r#"<a href="//münchen.de/a">A</a>"#, r#"<a href="https://xn--mnchen-3ya.de/a">A</a>"#; "protocol relative idn")]
+#[test_case(r#"<a href="HTTPS://Other.org/X">A</a>"#, r#"<a href="HTTPS://Other.org/X">A</a>"#; "uppercase scheme")]
+#[test_case(r#"<a href="javascript:void(0)">A</a>"#, r#"<a href="javascript:void(0)">A</a>"#; "javascript")]
+#[test_case(r#"<a href="myapp://open">A</a>"#, r#"<a href="myapp://open">A</a>"#; "custom scheme")]
+#[test_case(r#"<a href="C:\a.png">A</a>"#, r#"<a href="C:\a.png">A</a>"#; "single letter scheme")]
+#[test_case(r#"<img srcset="a,b.png 1x, c.png 2x">"#, r#"<img srcset="https://example.com/mail/a,b.png 1x, https://example.com/mail/c.png 2x">"#; "srcset comma inside url")]
+#[test_case(r#"<img srcset="data:image/png;base64,AAAA, b.png 2x">"#, r#"<img srcset="data:image/png;base64,AAAA, https://example.com/mail/b.png 2x">"#; "srcset data candidate without descriptor")]
+#[test_case("<img srcset=\"\n a.png\n 1x,,\n b.png 2x\n\">", "<img srcset=\"\n https://example.com/mail/a.png\n 1x,,\n https://example.com/mail/b.png 2x\n\">"; "srcset newlines and empty candidates")]
+#[test_case(r#"<form action="f"><input type="image" src="i.png"></form>"#, r#"<form action="f"><input type="image" src="https://example.com/mail/i.png"></form>"#; "form action untouched")]
+#[test_case(r#"<svg><image xlink:href="a.png" href="b.png"></image></svg>"#, r#"<svg><image xlink:href="https://example.com/mail/a.png" href="https://example.com/mail/b.png"></image></svg>"#; "svg xlink href")]
+#[test_case(r#"<a href="*|ARCHIVE|*">A</a>"#, r#"<a href="*|ARCHIVE|*">A</a>"#; "merge tag pipe")]
+#[test_case(r#"<a href="[unsubscribe]">A</a>"#, r#"<a href="[unsubscribe]">A</a>"#; "merge tag brackets")]
+#[test_case(r#"<a href="%%view_email_url%%">A</a>"#, r#"<a href="%%view_email_url%%">A</a>"#; "merge tag double percent")]
+#[test_case(r#"<a href="%recipient.unsub%">A</a>"#, r#"<a href="%recipient.unsub%">A</a>"#; "merge tag percent")]
+#[test_case(r#"<a href="${url}">A</a>"#, r#"<a href="${url}">A</a>"#; "merge tag dollar")]
+#[test_case(r#"<a href="<?php echo $url; ?>">A</a>"#, r#"<a href="<?php echo $url; ?>">A</a>"#; "merge tag angle")]
+#[test_case(r#"<img srcset="*|IMG|* 1x, b.png 2x">"#, r#"<img srcset="*|IMG|* 1x, https://example.com/mail/b.png 2x">"#; "srcset merge tag")]
+#[test_case(r#"<div style="background: url(*|IMG|*)">A</div>"#, r#"<div style="background: url(*|IMG|*)">A</div>"#; "style attribute merge tag")]
+#[test_case(r#"<div style="background: url('a&quot;b.png')">A</div>"#, r#"<div style="background: url('https://example.com/mail/a%22b.png')">A</div>"#; "style attribute escaped quote resolved unescaped")]
+#[test_case("<div style=\"background: url('a\u{a0}b.png')\">A</div>", r#"<div style="background: url('https://example.com/mail/a%C2%A0b.png')">A</div>"#; "style attribute non breaking space resolved unescaped")]
+#[test_case(r#"<base href="assets/">"#, r#"<base href="https://example.com/mail/assets/">"#; "base element")]
+#[test_case(r#"<v:image src="a.png"></v:image>"#, r#"<v:image src="https://example.com/mail/a.png"></v:image>"#; "vml element")]
+#[test_case(r#"<!--[if mso]><v:fill src="a.png"/><![endif]-->"#, r#"<!--[if mso]><v:fill src="a.png"/><![endif]-->"#; "conditional comment untouched")]
+fn rewrite_urls_against_attributes(fragment: &str, expected: &str) {
+    let result = absolute_urls_inliner()
+        .inline_fragment(fragment, "")
+        .expect("Inlining failed");
+    assert_eq!(result, expected);
+}
+
+#[test_case(r#"<div class="a">A</div>"#, ".a { background: url(img/a.png) }", r#"<div class="a" style="background: url(img/a.png);">A</div>"#; "inlined rule")]
+#[test_case(r#"<div class="a" style="color: red">A</div>"#, r#".a { background: url("img/a.png") }"#, r#"<div class="a" style="background: url('img/a.png');color: red">A</div>"#; "merged with existing style")]
+fn rewrite_urls_against_unset(fragment: &str, css: &str, expected: &str) {
+    let result = CSSInliner::default()
+        .inline_fragment(fragment, css)
+        .expect("Inlining failed");
+    assert_eq!(result, expected);
+}
+
+#[test_case(r#"<div class="a">A</div>"#, ".a { background: url(img/a.png) }", r#"<div class="a" style="background: url(https://example.com/mail/img/a.png);">A</div>"#; "inlined rule")]
+#[test_case(r#"<div class="a" style="color: red">A</div>"#, r#".a { background: url("img/a.png") }"#, r#"<div class="a" style="background: url('https://example.com/mail/img/a.png');color: red">A</div>"#; "merged with existing style")]
+fn rewrite_urls_against_inlined_styles(fragment: &str, css: &str, expected: &str) {
+    let result = absolute_urls_inliner()
+        .inline_fragment(fragment, css)
+        .expect("Inlining failed");
+    assert_eq!(result, expected);
+}
+
+#[test]
+fn rewrite_urls_against_document() {
+    let inliner = CSSInliner::options()
+        .keep_style_tags(true)
+        .rewrite_urls_against(Some(
+            Url::parse("https://example.com/mail/").expect("Invalid URL"),
+        ))
+        .build();
+    let html = r#"<html><head><style>h1 { background: url(bg.png) }</style></head><body><h1><a href="page.html"><img src="/logo.png"></a></h1></body></html>"#;
+    let result = inliner.inline(html).expect("Inlining failed");
+    assert_eq!(
+        result,
+        r#"<html><head><style>h1 { background: url(https://example.com/mail/bg.png) }</style></head><body><h1 style="background: url(https://example.com/mail/bg.png);"><a href="https://example.com/mail/page.html"><img src="https://example.com/logo.png"></a></h1></body></html>"#
+    );
+}
+
+#[test]
+fn rewrite_urls_against_ignored_style_tag() {
+    let inliner = CSSInliner::options()
+        .keep_style_tags(true)
+        .rewrite_urls_against(Some(
+            Url::parse("https://example.com/mail/").expect("Invalid URL"),
+        ))
+        .build();
+    let html = r#"<html><head><style data-css-inline="ignore">h1 { background: url(bg.png) }</style></head><body><h1>A</h1></body></html>"#;
+    let result = inliner.inline(html).expect("Inlining failed");
+    assert_eq!(
+        result,
+        r#"<html><head><style data-css-inline="ignore">h1 { background: url(bg.png) }</style></head><body><h1>A</h1></body></html>"#
+    );
+}
+
+#[test]
+fn rewrite_urls_against_kept_style_tag_strings_and_comments() {
+    let inliner = CSSInliner::options()
+        .keep_style_tags(true)
+        .rewrite_urls_against(Some(
+            Url::parse("https://example.com/mail/").expect("Invalid URL"),
+        ))
+        .build();
+    let html = r#"<html><head><style>@import "x.css"; @IMPORT 'y.css' screen; @import url(z.css); @font-face { src: url(a.woff) format("woff") } h1 { content: "url(x.png)"; background: url(a\).png) } /* url(c.png) */ h2 { background: url("&quot;.png") }</style></head><body></body></html>"#;
+    let result = inliner.inline(html).expect("Inlining failed");
+    assert_eq!(
+        result,
+        r#"<html><head><style>@import "https://example.com/mail/x.css"; @IMPORT 'https://example.com/mail/y.css' screen; @import url(https://example.com/mail/z.css); @font-face { src: url(https://example.com/mail/a.woff) format("woff") } h1 { content: "url(x.png)"; background: url(a\).png) } /* url(c.png) */ h2 { background: url("https://example.com/mail/&quot;.png") }</style></head><body></body></html>"#
+    );
+}
+
+#[test_case(r#"<div style="background: url(a.png)">A</div>"#, r#"<div style="background: url(https://example.com/it\'s\(1\)/a&amp;b/a.png)">A</div>"#; "unquoted")]
+#[test_case(r#"<div style="background: url('a.png')">A</div>"#, r#"<div style="background: url('https://example.com/it\'s(1)/a&amp;b/a.png')">A</div>"#; "single quotes")]
+#[test_case(r#"<div style='background: url("a.png")'>A</div>"#, r#"<div style="background: url(&quot;https://example.com/it's(1)/a&amp;b/a.png&quot;)">A</div>"#; "double quotes")]
+#[test_case(r#"<a href="a.png">A</a>"#, r#"<a href="https://example.com/it's(1)/a&amp;b/a.png">A</a>"#; "attribute")]
+fn rewrite_urls_against_base_with_css_delimiters(fragment: &str, expected: &str) {
+    let result = CSSInliner::options()
+        .rewrite_urls_against(Some(
+            Url::parse("https://example.com/it's(1)/a&b/").expect("Invalid URL"),
+        ))
+        .build()
+        .inline_fragment(fragment, "")
+        .expect("Inlining failed");
+    assert_eq!(result, expected);
+}
+
+#[test]
+fn rewrite_urls_against_at_rules() {
+    let inliner = CSSInliner::options()
+        .keep_at_rules(true)
+        .rewrite_urls_against(Some(
+            Url::parse("https://example.com/mail/").expect("Invalid URL"),
+        ))
+        .build();
+    let html = r#"<html><head><style>@media (max-width: 600px) { h1 { background: url('m.png') } }</style></head><body><h1>A</h1></body></html>"#;
+    let result = inliner.inline(html).expect("Inlining failed");
+    assert_eq!(
+        result,
+        r#"<html><head><style>@media (max-width: 600px) { h1 { background: url('https://example.com/mail/m.png') } } </style></head><body><h1>A</h1></body></html>"#
+    );
 }
 
 #[test]

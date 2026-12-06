@@ -119,6 +119,9 @@ pub struct InlineOptions<'a> {
     ///
     /// When disabled, id selectors in kept `<style>` blocks and at-rules match nothing.
     pub keep_ids: bool,
+    /// Rewrite relative URLs in `href`, `src`, `srcset`, `poster` and `background` attributes
+    /// and in CSS `url()` values to absolute URLs against this base.
+    pub rewrite_urls_against: Option<Url>,
 }
 
 impl std::fmt::Debug for InlineOptions<'_> {
@@ -145,6 +148,7 @@ impl std::fmt::Debug for InlineOptions<'_> {
             .field("media_type", &self.media_type)
             .field("keep_classes", &self.keep_classes)
             .field("keep_ids", &self.keep_ids)
+            .field("rewrite_urls_against", &self.rewrite_urls_against)
             .finish_non_exhaustive()
     }
 }
@@ -718,6 +722,16 @@ impl<'a> InlineOptions<'a> {
         self
     }
 
+    /// Rewrite relative URLs in `href`, `src`, `srcset`, `poster` and `background` attributes
+    /// and in CSS `url()` values to absolute URLs against this base.
+    ///
+    /// A base that cannot hold relative URLs, such as `mailto:` or `data:`, rewrites nothing.
+    #[must_use]
+    pub fn rewrite_urls_against(mut self, rewrite_urls_against: Option<Url>) -> Self {
+        self.rewrite_urls_against = rewrite_urls_against;
+        self
+    }
+
     /// Create a new `CSSInliner` instance from this options.
     #[must_use]
     pub const fn build(self) -> CSSInliner<'a> {
@@ -749,6 +763,7 @@ impl Default for InlineOptions<'_> {
             media_type: None,
             keep_classes: true,
             keep_ids: true,
+            rewrite_urls_against: None,
         }
     }
 }
@@ -1361,6 +1376,7 @@ impl<'a> CSSInliner<'a> {
             self.options.apply_height_attributes,
             self.options.keep_classes,
             self.options.keep_ids,
+            self.options.rewrite_urls_against.as_ref(),
             // Inlined values are slices of `raw_styles`; attributes are checked once decoded.
             if !self.options.resolve_css_variables {
                 CssVariables::Keep

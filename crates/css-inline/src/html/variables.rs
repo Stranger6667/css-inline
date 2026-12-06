@@ -739,7 +739,7 @@ fn unescape(name: &[u8], out: &mut Vec<u8>) {
 }
 
 #[allow(clippy::arithmetic_side_effects)]
-fn skip_comment(data: &[u8], pos: usize, end: usize) -> usize {
+pub(super) fn skip_comment(data: &[u8], pos: usize, end: usize) -> usize {
     let after = pos + 2;
     memchr::memmem::find(&data[after..end], b"*/").map_or(end, |idx| after + idx + 2)
 }

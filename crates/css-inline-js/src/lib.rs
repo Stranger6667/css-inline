@@ -142,6 +142,7 @@ const INLINE: &'static str = r#"export interface InlineOptions {
     keepClasses?: boolean,
     removeUnusedAtRules?: boolean,
     keepIds?: boolean,
+    rewriteUrlsAgainst?: string,
 }
 
 export function inline(html: string, options?: InlineOptions): string;

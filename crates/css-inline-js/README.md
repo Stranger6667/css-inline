@@ -85,6 +85,7 @@ Pass options as the second argument to `inline` or the third to `inlineFragment`
 - `keepAtRules`. Keep at-rules (`@media`, `@font-face`, ...) after inlining. Errors in fragment inlining. Default: `false`
 - `minifyCss`. Remove trailing semicolons and spaces between properties and values. Default: `false`
 - `baseUrl`. Base URL for relative stylesheet `link` hrefs. Use the `file://` scheme to load stylesheets from the filesystem; end directory URLs with `/` (`file:///path/to/styles/`), or `css-inline` resolves relative to the parent directory. Default: `null`
+- `rewriteUrlsAgainst`. Rewrite relative URLs in `href`, `src`, `srcset`, `poster` and `background` attributes and in CSS `url()` values to absolute URLs against this base, e.g. `https://example.com/`. `url()` values from `link` stylesheets resolve against it too, not the stylesheet's own URL. Default: `null`
 - `loadRemoteStylesheets`. Load stylesheets from `link` tags, over the network or from local files. A `link` tag can point to any URL the process can reach or any file it can read, so disable this for untrusted HTML. `false` skips every `link` tag. Default: `true`
 - `cache`. LRU cache for external stylesheets, keyed by resolved URL. `size` is the number of stylesheets to keep and must be greater than zero, e.g. `{ size: 5 }`. Default: `null`
 - `extraCss`. Extra CSS to inline. Default: `null`
@@ -98,7 +99,7 @@ Pass options as the second argument to `inline` or the third to `inlineFragment`
 - `keepIds`. Keep `id` attributes in the output. When disabled, id selectors in kept `<style>` blocks and at-rules match nothing. Default: `true`
 - `removeUnusedAtRules`. Remove rules that match no element from kept at-rules (`@media`, `@supports`, ...), along with blocks left empty. Needs `keepAtRules` or `removeInlinedSelectors`. Matching ignores `:hover`, `::before` and similar. This also removes rules that target markup injected by an email client (e.g. Gmail's `u ~ div .x`). Default: `false`
 
-To skip inlining for a tag, add the `data-css-inline="ignore"` attribute:
+To skip inlining for a tag and keep its URLs as written by `rewriteUrlsAgainst`, add the `data-css-inline="ignore"` attribute:
 
 ```html
 <html>

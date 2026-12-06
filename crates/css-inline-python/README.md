@@ -158,6 +158,7 @@ inliner.inline("...")
 - `keep_at_rules`. Keep at-rules (starting with `@`) after inlining. Errors in fragment inlining. Default: `False`
 - `minify_css`. Remove trailing semicolons and spaces between properties and values. Default: `False`
 - `base_url`. Base URL for relative stylesheet `link` hrefs. Use the `file://` scheme to load stylesheets from the filesystem. Default: `None`
+- `rewrite_urls_against`. Rewrite relative URLs in `href`, `src`, `srcset`, `poster` and `background` attributes and in CSS `url()` values to absolute URLs against this base, e.g. `https://example.com/`. `url()` values from `link` stylesheets resolve against it too, not the stylesheet's own URL. Default: `None`
 - `load_remote_stylesheets`. Load stylesheets from `link` tags, over the network or from local files. A `link` tag can point to any URL the process can reach or any file it can read, so disable this for untrusted HTML. Default: `True`
 - `cache`. Cache for external stylesheets, for example `StylesheetCache(size=5)`. Default: `None`
 - `extra_css`. Extra CSS to inline. Default: `None`
@@ -171,7 +172,7 @@ inliner.inline("...")
 - `keep_ids`. Keep `id` attributes in the output. When disabled, id selectors in kept `<style>` blocks and at-rules match nothing. Default: `True`
 - `remove_unused_at_rules`. Remove rules that match no element from kept at-rules (`@media`, `@supports`, ...), along with blocks left empty. Needs `keep_at_rules` or `remove_inlined_selectors`. Matching ignores `:hover`, `::before` and similar. This also removes rules that target markup injected by an email client (e.g. Gmail's `u ~ div .x`). Default: `False`
 
-To skip CSS inlining for an HTML tag, add the `data-css-inline="ignore"` attribute:
+To skip CSS inlining for an HTML tag and keep its URLs as written by `rewrite_urls_against`, add the `data-css-inline="ignore"` attribute:
 
 ```html
 <head>
@@ -328,7 +329,7 @@ css_inline.CSSInliner(keep_style_tags=True, keep_classes=False).inline(html)
 |--------------------------------------------------------------|-------------------------------------------------------------------------------------------------|
 | `remove_classes=True`                                        | `keep_classes=False`                                                                            |
 | `base_url` for stylesheets                                   | `base_url`                                                                                      |
-| `base_url` for rewriting `href` and `src` to absolute URLs   | No equivalent                                                                                   |
+| `base_url` for rewriting `href` and `src` to absolute URLs   | `rewrite_urls_against`                                                                          |
 | `keep_style_tags`                                            | `keep_style_tags`                                                                               |
 | `cssutils_logging_level`, `cssutils_logging_handler`         | Not needed                                                                                      |
 | `disable_validation`                                         | Not needed                                                                                      |
@@ -340,7 +341,7 @@ css_inline.CSSInliner(keep_style_tags=True, keep_classes=False).inline(html)
 | `disable_leftover_css=True`                                  | Not needed                                                                                      |
 | `include_star_selectors=True`                                | Not needed: `*` rules are always inlined                                                        |
 | `base_path`                                                  | `base_url="file:///path/to/styles/"`                                                            |
-| `disable_link_rewrites`, `preserve_internal_links`           | Not needed: links are never rewritten                                                           |
+| `disable_link_rewrites`, `preserve_internal_links`           | Not needed: links are rewritten only with `rewrite_urls_against`, and `#` links never           |
 | `capitalize_float_margin`                                    | No equivalent                                                                                   |
 | `align_floating_images` (default)                            | No equivalent                                                                                   |
 | `width` / `height` attributes from CSS (default)             | `apply_width_attributes=True`, `apply_height_attributes=True` (`table`, `td`, `th`, `img` only) |

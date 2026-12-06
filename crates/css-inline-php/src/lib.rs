@@ -64,6 +64,7 @@ impl CssInliner {
         keepClasses = true,
         removeUnusedAtRules = false,
         keepIds = true,
+        rewriteUrlsAgainst = None,
     ))]
     #[php(optional = inlineStyleTags)]
     #[allow(clippy::too_many_arguments)]
@@ -86,6 +87,7 @@ impl CssInliner {
         keepClasses: bool,
         removeUnusedAtRules: bool,
         keepIds: bool,
+        rewriteUrlsAgainst: Option<String>,
     ) -> PhpResult<CssInliner> {
         if preallocateNodeCapacity < 0 {
             return Err(PhpException::from_message(
@@ -95,6 +97,18 @@ impl CssInliner {
 
         let base_url = if let Some(url) = baseUrl {
             Some(css_inline::Url::parse(&url).map_err(from_error)?)
+        } else {
+            None
+        };
+
+        let rewrite_urls_against = if let Some(url) = rewriteUrlsAgainst {
+            let url = css_inline::Url::parse(&url).map_err(from_error)?;
+            if url.cannot_be_a_base() {
+                return Err(from_error(
+                    css_inline::ParseError::RelativeUrlWithCannotBeABaseBase,
+                ));
+            }
+            Some(url)
         } else {
             None
         };
@@ -122,6 +136,7 @@ impl CssInliner {
             keep_classes: keepClasses,
             remove_unused_at_rules: removeUnusedAtRules,
             keep_ids: keepIds,
+            rewrite_urls_against,
             ..Default::default()
         };
 

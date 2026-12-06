@@ -33,6 +33,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         })
     }
 
+    /// Parse a URL that relative URLs are resolved against.
+    fn parse_base_url(url: Option<&str>) -> Result<Option<url::Url>, url::ParseError> {
+        match parse_url(url)? {
+            Some(url) if url.cannot_be_a_base() => {
+                Err(url::ParseError::RelativeUrlWithCannotBeABaseBase)
+            }
+            url => Ok(url),
+        }
+    }
+
     #[derive(Debug)]
     struct ParseError {
         message: String,
@@ -70,6 +80,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         media_type: Option<String>,
         keep_classes: bool,
         keep_ids: bool,
+        rewrite_urls_against: Option<String>,
     }
 
     impl Default for ParsedArgs {
@@ -98,6 +109,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 media_type: None,
                 keep_classes: true,
                 keep_ids: true,
+                rewrite_urls_against: None,
             }
         }
     }
@@ -155,6 +167,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     };
                 }
                 Long("base-url") => parsed.base_url = Some(parser.value()?.string()?),
+                Long("rewrite-urls-against") => {
+                    parsed.rewrite_urls_against = Some(parser.value()?.string()?);
+                }
                 Long("extra-css") => parsed.extra_css = Some(parser.value()?.string()?),
                 Long("media-type") => parsed.media_type = Some(parser.value()?.string()?),
                 Long("extra-css-file") => parsed.extra_css_files.push(parser.value()?.into()),
@@ -279,6 +294,10 @@ OPTIONS:
     --base-url
         Used for loading external stylesheets via relative URLs.
 
+    --rewrite-urls-against
+        Rewrite relative URLs in "href", "src", "srcset", "poster" and "background" attributes
+        and in CSS url() values to absolute URLs against this base, e.g. `https://example.com/`.
+
     --load-remote-stylesheets
         Whether to load stylesheets from "link" tags. The default value is `true`. To disable
         loading use `--load-remote-stylesheets=false`.
@@ -316,6 +335,13 @@ OPTIONS:
     } else {
         let base_url = match parse_url(args.base_url.as_deref()) {
             Ok(base_url) => base_url,
+            Err(error) => {
+                format_error(None, error);
+                std::process::exit(1);
+            }
+        };
+        let rewrite_urls_against = match parse_base_url(args.rewrite_urls_against.as_deref()) {
+            Ok(rewrite_urls_against) => rewrite_urls_against,
             Err(error) => {
                 format_error(None, error);
                 std::process::exit(1);
@@ -359,6 +385,7 @@ OPTIONS:
                 media_type: args.media_type.clone(),
                 keep_classes: args.keep_classes,
                 keep_ids: args.keep_ids,
+                rewrite_urls_against: rewrite_urls_against.clone(),
             })
         };
         let shared_inliner = new_inliner(base_url.clone());

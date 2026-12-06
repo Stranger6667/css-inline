@@ -211,7 +211,7 @@ Both functions return a `CssResult`. `CSS_RESULT_OK` is `0`; any other value is 
 | `CSS_RESULT_IO_ERROR` | I/O failure, or the output buffer is too small |
 | `CSS_RESULT_INTERNAL_SELECTOR_PARSE_ERROR` | CSS failed to parse |
 | `CSS_RESULT_NULL_OPTIONS` | `options` is `NULL` |
-| `CSS_RESULT_INVALID_URL` | `base_url` is not a valid URL or not UTF-8 |
+| `CSS_RESULT_INVALID_URL` | `base_url` or `rewrite_urls_against` is not a valid URL or not UTF-8 |
 | `CSS_RESULT_INVALID_EXTRA_CSS` | `extra_css` is not UTF-8 |
 | `CSS_RESULT_INVALID_INPUT_STRING` | The HTML or CSS input is not UTF-8 |
 | `CSS_RESULT_INVALID_CACHE_SIZE` | The stylesheet cache size is `0` |
@@ -246,6 +246,7 @@ Fields:
 - `keep_at_rules`. Keep at-rules (starting with `@`) after inlining. Errors in fragment inlining. Default: `false`
 - `minify_css`. Remove trailing semicolons and spaces between properties and values. Default: `false`
 - `base_url` (`const char *`). Base URL for relative stylesheet `link` hrefs. Use the `file://` scheme to load stylesheets from your filesystem. Default: `NULL`
+- `rewrite_urls_against` (`const char *`). Rewrite relative URLs in `href`, `src`, `srcset`, `poster` and `background` attributes and in CSS `url()` values to absolute URLs against this base, e.g. `https://example.com/`. `url()` values from `link` stylesheets resolve against it too, not the stylesheet's own URL. Default: `NULL`
 - `load_remote_stylesheets`. Load stylesheets from `link` tags, over the network or from local files. A `link` tag can point to any URL the process can reach or any file it can read, so disable this for untrusted HTML. Default: `true`
 - `cache` (`const StylesheetCache *`). Cache for external stylesheets. Default: `NULL` (no caching)
 - `extra_css` (`const char *`). Extra CSS to inline. Default: `NULL`
@@ -261,9 +262,9 @@ Fields:
 
 With the defaults, the library loads every stylesheet that a `link` tag references, over the network or from local files. Set `load_remote_stylesheets` to `false` to block both network and file access for `link` tags.
 
-The library reads `base_url`, `extra_css`, `media_type` and `cache` during each call and keeps no reference afterwards. Keep them valid until the call returns.
+The library reads `base_url`, `rewrite_urls_against`, `extra_css`, `media_type` and `cache` during each call and keeps no reference afterwards. Keep them valid until the call returns.
 
-To skip inlining for an HTML tag, add the `data-css-inline="ignore"` attribute:
+To skip inlining for an HTML tag and keep its URLs as written by `rewrite_urls_against`, add the `data-css-inline="ignore"` attribute:
 
 ```html
 <html>
