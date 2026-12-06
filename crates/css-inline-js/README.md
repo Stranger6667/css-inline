@@ -27,7 +27,7 @@ into:
 - Optionally caches external stylesheets
 - Works on Linux, Windows, macOS and Android
 - Supports HTML5 & CSS3
-- Tested on Node.js 20 & 22
+- Tested on Node.js 22 & 24
 
 ## Playground
 

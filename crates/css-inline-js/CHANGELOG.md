@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Removed
+
+- Support for Node.js 20.
+
 ## [0.26.0] - 2026-12-06
 
 ### Added

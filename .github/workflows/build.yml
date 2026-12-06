@@ -48,7 +48,7 @@ jobs:
       - name: Setup node
         uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Cache NPM dependencies
         uses: actions/cache@v6
@@ -242,8 +242,13 @@ jobs:
               yarn build --target armv7-linux-androideabi
               ${ANDROID_NDK_LATEST_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip *.node
         node:
-          - "20"
           - "22"
+          - "24"
+        exclude:
+          # No armv7 Node.js 24 images
+          - settings:
+              target: armv7-unknown-linux-gnueabihf
+            node: "24"
 
     name: NodeJS ${{ matrix.node }} on ${{ matrix.settings.target }}
     runs-on: ${{ matrix.settings.host }}
@@ -806,7 +811,7 @@ jobs:
       - name: Setup node
         uses: actions/setup-node@v7
         with:
-          node-version: "20"
+          node-version: "22"
           cache: yarn
           cache-dependency-path: crates/css-inline-js/yarn.lock
 
