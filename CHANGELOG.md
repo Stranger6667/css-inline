@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-06
+
 ### Added
 
 - Prebuilt CLI binaries for Linux, macOS and Windows, installable with `cargo binstall css-inline`.
@@ -681,7 +683,8 @@
 
 - Initial public release
 
-[Unreleased]: https://github.com/Stranger6667/css-inline/compare/rust-v0.25.0...HEAD
+[Unreleased]: https://github.com/Stranger6667/css-inline/compare/rust-v0.26.0...HEAD
+[0.26.0]: https://github.com/Stranger6667/css-inline/compare/rust-v0.25.0...rust-v0.26.0
 [0.25.0]: https://github.com/Stranger6667/css-inline/compare/rust-v0.24.0...rust-v0.25.0
 [0.24.0]: https://github.com/Stranger6667/css-inline/compare/rust-v0.23.1...rust-v0.24.0
 [0.23.1]: https://github.com/Stranger6667/css-inline/compare/rust-v0.23.0...rust-v0.23.1
