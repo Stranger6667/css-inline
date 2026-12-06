@@ -5,13 +5,21 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="CSS inlining tool that embeds styles into HTML element style attributes. WebAssembly-powered browser playground."
+      content="Free online CSS inliner for HTML emails. Moves CSS from style tags into style attributes, optionally keeps media queries, and runs in your browser."
     />
     <meta
       name="keywords"
-      content="CSS inlining, WebAssembly, browser playground, Rust, Python, Ruby, JavaScript, Java, PHP, style attribute, HTML, CSS"
+      content="CSS inliner, inline CSS, HTML email, email CSS, style attribute, premailer, juice, WebAssembly"
     />
-    <title>CSS Inline | High-performance CSS inlining</title>
+    <link rel="canonical" href="https://css-inline.org/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://css-inline.org/" />
+    <meta property="og:title" content="Online CSS Inliner for HTML Email" />
+    <meta
+      property="og:description"
+      content="Move CSS from style tags into style attributes for HTML emails. Runs in your browser."
+    />
+    <title>Online CSS Inliner for HTML Email | css-inline</title>
     <link
       rel="preload"
       as="fetch"
@@ -44,6 +52,14 @@
           resolveCssVariables: document.getElementById(
             "css-inline-opt-resolve-css-variables",
           ),
+          removeInlinedSelectors: document.getElementById(
+            "css-inline-opt-remove-inlined-selectors",
+          ),
+          removeUnusedAtRules: document.getElementById(
+            "css-inline-opt-remove-unused-at-rules",
+          ),
+          keepClasses: document.getElementById("css-inline-opt-keep-classes"),
+          mediaType: document.getElementById("css-inline-opt-media-type"),
           extraCss: document.getElementById("css-inline-opt-extra-css"),
         };
 
@@ -73,7 +89,23 @@
             resolveCssVariables: optionControls.resolveCssVariables
               ? optionControls.resolveCssVariables.checked
               : false,
+            removeInlinedSelectors: optionControls.removeInlinedSelectors
+              ? optionControls.removeInlinedSelectors.checked
+              : false,
+            removeUnusedAtRules: optionControls.removeUnusedAtRules
+              ? optionControls.removeUnusedAtRules.checked
+              : false,
+            keepClasses: optionControls.keepClasses
+              ? optionControls.keepClasses.checked
+              : true,
           };
+
+          const mediaType = optionControls.mediaType
+            ? optionControls.mediaType.value.trim()
+            : "";
+          if (mediaType.length > 0) {
+            options.mediaType = mediaType;
+          }
 
           const extraCss = optionControls.extraCss
             ? optionControls.extraCss.value
@@ -179,14 +211,11 @@
     <main class="mx-auto w-full px-4 sm:px-6 lg:px-12 2xl:px-20">
       <section class="mt-6">
         <p class="text-2xl leading-8 text-gray-800">
-          High-performance library for inlining CSS into HTML 'style' attributes
+          Online CSS inliner for HTML emails
         </p>
         <p class="mt-2 text-base leading-7 text-gray-900">
-          css-inline uses components from Mozilla's Servo project and provides
-          bindings for Rust, Python, Ruby, JavaScript, Java, C, and PHP. The
-          playground runs the library compiled to WebAssembly in the browser.
-          Paste HTML with CSS into the text area and click "Inline" to process
-          the output.
+          Paste HTML with CSS and click "Inline". The page runs css-inline
+          compiled to WebAssembly, so your HTML never leaves the browser.
         </p>
       </section>
 
@@ -353,6 +382,63 @@
                   >
                 </span>
               </label>
+              <label class="flex items-start gap-3 text-sm text-gray-900">
+                <input
+                  id="css-inline-opt-remove-inlined-selectors"
+                  type="checkbox"
+                  class="mt-1 h-4 w-4 shrink-0 rounded border-gray-300 accent-indigo-600 focus:ring-indigo-600"
+                />
+                <span>
+                  <strong>Remove inlined selectors</strong>
+                  <span class="block text-xs text-gray-500"
+                    >Keep style tags, but only with the rules that could not be inlined, such as :hover and media queries.</span
+                  >
+                </span>
+              </label>
+              <label class="flex items-start gap-3 text-sm text-gray-900">
+                <input
+                  id="css-inline-opt-remove-unused-at-rules"
+                  type="checkbox"
+                  class="mt-1 h-4 w-4 shrink-0 rounded border-gray-300 accent-indigo-600 focus:ring-indigo-600"
+                />
+                <span>
+                  <strong>Remove unused at-rules</strong>
+                  <span class="block text-xs text-gray-500"
+                    >Drop rules inside kept at-rules that match no element.</span
+                  >
+                </span>
+              </label>
+              <label class="flex items-start gap-3 text-sm text-gray-900">
+                <input
+                  id="css-inline-opt-keep-classes"
+                  type="checkbox"
+                  class="mt-1 h-4 w-4 shrink-0 rounded border-gray-300 accent-indigo-600 focus:ring-indigo-600"
+                  checked
+                />
+                <span>
+                  <strong>Keep classes</strong>
+                  <span class="block text-xs text-gray-500"
+                    >Keep class attributes in the output.</span
+                  >
+                </span>
+              </label>
+            </div>
+            <div class="mt-6 flex flex-col gap-1">
+              <label
+                class="block text-sm text-gray-900"
+                for="css-inline-opt-media-type"
+                ><strong>Media type</strong>
+                <span class="mt-1 block text-xs text-gray-500"
+                  >Also inline rules from @media blocks for this media type, e.g.
+                  screen.</span
+                >
+                <input
+                  id="css-inline-opt-media-type"
+                  type="text"
+                  class="mt-2 w-full rounded-md border border-gray-200 bg-gray-50 p-2 font-mono text-gray-900 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 sm:text-sm"
+                  placeholder="screen"
+                />
+              </label>
             </div>
             <div class="mt-6 flex flex-col gap-1">
               <label
@@ -414,6 +500,31 @@
           </p>
         </div>
       </div>
+
+      <section class="my-10 max-w-3xl text-base leading-7 text-gray-900">
+        <h2 class="text-xl font-semibold">Why inline CSS for email?</h2>
+        <p class="mt-2">
+          Some email clients ignore style tags or strip them, for example when an
+          email is forwarded. Inlining copies each CSS rule into the style
+          attribute of every element it matches, so the email keeps its look.
+        </p>
+        <h2 class="mt-6 text-xl font-semibold">Keeping media queries</h2>
+        <p class="mt-2">
+          Media queries and :hover rules cannot be inlined. Turn on "Keep
+          media/@rules" to keep media queries in a style tag, or "Remove inlined
+          selectors" to keep every rule that could not be inlined.
+        </p>
+        <h2 class="mt-6 text-xl font-semibold">Use it in your code</h2>
+        <ul class="mt-2 list-disc pl-6">
+          <li><a class="text-blue-600 hover:underline" href="https://github.com/Stranger6667/css-inline/tree/master/crates/css-inline-python">Python</a>: <code>pip install css_inline</code></li>
+          <li><a class="text-blue-600 hover:underline" href="https://github.com/Stranger6667/css-inline/tree/master/crates/css-inline-js">JavaScript</a>: <code>npm i @css-inline/css-inline</code></li>
+          <li><a class="text-blue-600 hover:underline" href="https://github.com/Stranger6667/css-inline/tree/master/crates/css-inline-ruby">Ruby</a>: <code>gem install css_inline</code></li>
+          <li><a class="text-blue-600 hover:underline" href="https://github.com/Stranger6667/css-inline/tree/master/crates/css-inline-php">PHP</a>: <code>pie install css-inline/css-inline</code></li>
+          <li><a class="text-blue-600 hover:underline" href="https://github.com/Stranger6667/css-inline/tree/master/crates/css-inline-java">Java</a>: <code>org.css-inline:css-inline</code> on Maven Central</li>
+          <li><a class="text-blue-600 hover:underline" href="https://github.com/Stranger6667/css-inline">Rust</a>: <code>cargo add css-inline</code></li>
+          <li><a class="text-blue-600 hover:underline" href="https://github.com/Stranger6667/css-inline/tree/master/crates/css-inline-c">C</a></li>
+        </ul>
+      </section>
     </main>
 
     <footer class="bg-white">
