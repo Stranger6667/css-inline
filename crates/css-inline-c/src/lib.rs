@@ -120,6 +120,8 @@ pub struct CssInlinerOptions {
     pub keep_classes: bool,
     /// Remove rules that match no element from the conditional at-rules (`@media`, `@supports`, ...) kept in the output.
     pub remove_unused_at_rules: bool,
+    /// Keep `id` attributes in the output.
+    pub keep_ids: bool,
 }
 
 macro_rules! inliner {
@@ -218,6 +220,7 @@ pub extern "C" fn css_inliner_default_options() -> CssInlinerOptions {
         media_type: ptr::null(),
         keep_classes: true,
         remove_unused_at_rules: false,
+        keep_ids: true,
     }
 }
 
@@ -290,6 +293,7 @@ impl TryFrom<&CssInlinerOptions> for InlineOptions<'_> {
             media_type,
             keep_classes: value.keep_classes,
             remove_unused_at_rules: value.remove_unused_at_rules,
+            keep_ids: value.keep_ids,
         })
     }
 }

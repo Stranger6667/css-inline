@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- `keep_ids` option to remove `id` attributes from the output.
+
 ### Removed
 
 - Support for Python 3.10.

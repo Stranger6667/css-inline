@@ -131,6 +131,16 @@ test("remove classes", (t) => {
   );
 });
 
+test("remove ids", (t) => {
+  t.is(
+    inline(
+      '<html><head><style>#a { color: blue; }</style></head><body><h1 id="a">Test</h1></body></html>',
+      { keepIds: false },
+    ),
+    '<html><head></head><body><h1 style="color: blue;">Test</h1></body></html>',
+  );
+});
+
 const cssVariablesHtml =
   "<html><head><style>:root{--c:red} h1{color:var(--c)}</style></head><body><h1>Test</h1></body></html>";
 

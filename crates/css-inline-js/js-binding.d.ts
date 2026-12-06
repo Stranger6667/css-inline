@@ -74,6 +74,8 @@ export interface Options {
   keepClasses?: boolean
   /** Remove rules that match no element from the conditional at-rules (`@media`, `@supports`, ...) kept in the output. */
   removeUnusedAtRules?: boolean
+  /** Keep `id` attributes in the output. */
+  keepIds?: boolean
 }
 
 export interface StylesheetCache {

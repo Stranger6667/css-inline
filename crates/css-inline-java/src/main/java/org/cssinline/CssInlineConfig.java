@@ -50,12 +50,14 @@ public class CssInlineConfig {
 	public final boolean keepClasses;
 	/** Remove rules that match no element from the conditional at-rules (@media, @supports, ...) kept in the output. */
 	public final boolean removeUnusedAtRules;
+	/** Keep id attributes in the output. */
+	public final boolean keepIds;
 
 	private CssInlineConfig(boolean inlineStyleTags, boolean keepStyleTags, boolean keepLinkTags,
 			boolean keepAtRules, boolean minifyCss, boolean loadRemoteStylesheets, String baseUrl, String extraCss,
 			int cacheSize, int preallocateNodeCapacity, boolean removeInlinedSelectors,
 			boolean applyWidthAttributes, boolean applyHeightAttributes, boolean resolveCssVariables,
-			String mediaType, boolean keepClasses, boolean removeUnusedAtRules) {
+			String mediaType, boolean keepClasses, boolean removeUnusedAtRules, boolean keepIds) {
 		this.inlineStyleTags = inlineStyleTags;
 		this.keepStyleTags = keepStyleTags;
 		this.keepLinkTags = keepLinkTags;
@@ -73,6 +75,7 @@ public class CssInlineConfig {
 		this.mediaType = mediaType;
 		this.keepClasses = keepClasses;
 		this.removeUnusedAtRules = removeUnusedAtRules;
+		this.keepIds = keepIds;
 	}
 
 	/**
@@ -96,6 +99,7 @@ public class CssInlineConfig {
 		private String mediaType = null;
 		private boolean keepClasses = true;
 		private boolean removeUnusedAtRules = false;
+		private boolean keepIds = true;
 
 		/**
 		 * Creates a new builder with default configuration values.
@@ -314,6 +318,17 @@ public class CssInlineConfig {
 		}
 
 		/**
+		 * Keep id attributes in the output.
+		 *
+		 * @param b true to keep id attributes, false to remove them
+		 * @return this builder instance for method chaining
+		 */
+		public Builder setKeepIds(boolean b) {
+			this.keepIds = b;
+			return this;
+		}
+
+		/**
 		 * Creates a new {@link CssInlineConfig} instance with the current builder settings.
 		 *
 		 * @return a new immutable configuration instance
@@ -321,7 +336,7 @@ public class CssInlineConfig {
 		public CssInlineConfig build() {
 			return new CssInlineConfig(inlineStyleTags, keepStyleTags, keepLinkTags, keepAtRules, minifyCss, loadRemoteStylesheets, baseUrl,
 					extraCss, cacheSize, preallocateNodeCapacity, removeInlinedSelectors, applyWidthAttributes, applyHeightAttributes,
-					resolveCssVariables, mediaType, keepClasses, removeUnusedAtRules);
+					resolveCssVariables, mediaType, keepClasses, removeUnusedAtRules, keepIds);
 		}
 	}
 }

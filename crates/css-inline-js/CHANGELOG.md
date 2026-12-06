@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- `keepIds` option to remove `id` attributes from the output.
+
 ### Removed
 
 - Support for Node.js 20.

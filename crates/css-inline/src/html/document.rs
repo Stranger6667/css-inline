@@ -597,6 +597,7 @@ impl Document {
         apply_width_attributes: bool,
         apply_height_attributes: bool,
         keep_classes: bool,
+        keep_ids: bool,
         variables: CssVariables,
     ) -> Result<(), InlineError> {
         serialize_to(
@@ -611,6 +612,7 @@ impl Document {
             apply_width_attributes,
             apply_height_attributes,
             keep_classes,
+            keep_ids,
             variables,
         )
     }
@@ -771,6 +773,7 @@ mod tests {
             InliningMode::Document,
             false,
             false,
+            true,
             true,
             CssVariables::Keep,
         )

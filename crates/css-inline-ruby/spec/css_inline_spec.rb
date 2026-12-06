@@ -195,6 +195,13 @@ h2 { color: red; }
     expect(result).to eq('<html><head></head><body><h1 style="color: blue;">Test</h1></body></html>')
   end
 
+  it 'Removes ids' do
+    html = '<html><head><style>#a { color: blue; }</style></head><body><h1 id="a">Test</h1></body></html>'
+    inliner = CSSInline::CSSInliner.new(keep_ids: false)
+    result = inliner.inline(html)
+    expect(result).to eq('<html><head></head><body><h1 style="color: blue;">Test</h1></body></html>')
+  end
+
   it 'Removes unused rules from kept at-rules' do
     html = '<html><head><style>@media print { h1 { color: blue; } h2 { color: red; } }</style></head><body><h1>Test</h1></body></html>'
     inliner = CSSInline::CSSInliner.new(keep_at_rules: true, remove_unused_at_rules: true)

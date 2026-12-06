@@ -81,6 +81,8 @@ pub struct Options {
     pub keep_classes: Option<bool>,
     /// Remove rules that match no element from the conditional at-rules (`@media`, `@supports`, ...) kept in the output.
     pub remove_unused_at_rules: Option<bool>,
+    /// Keep `id` attributes in the output.
+    pub keep_ids: Option<bool>,
 }
 
 impl TryFrom<Options> for css_inline::InlineOptions<'_> {
@@ -174,6 +176,7 @@ impl TryFrom<Options> for css_inline::InlineOptions<'_> {
             media_type: value.media_type,
             keep_classes: value.keep_classes.unwrap_or(true),
             remove_unused_at_rules: value.remove_unused_at_rules.unwrap_or(false),
+            keep_ids: value.keep_ids.unwrap_or(true),
         })
     }
 }

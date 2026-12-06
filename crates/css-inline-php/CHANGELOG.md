@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- `keepIds` option to remove `id` attributes from the output.
+
 ## [0.26.0] - 2026-12-06
 
 ### Added

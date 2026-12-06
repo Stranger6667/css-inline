@@ -74,6 +74,7 @@ class CssInliner
      * @param string|null $mediaType Inline rules from @media blocks that apply to this media type
      * @param bool $keepClasses Keep class attributes in the output
      * @param bool $removeUnusedAtRules Remove rules that match no element from the conditional at-rules (@media, @supports, ...) kept in the output
+     * @param bool $keepIds Keep id attributes in the output
      */
     public function __construct(
         bool $inlineStyleTags = true,
@@ -93,6 +94,7 @@ class CssInliner
         ?string $mediaType = null,
         bool $keepClasses = true,
         bool $removeUnusedAtRules = false,
+        bool $keepIds = true,
     ) {}
 
     /**

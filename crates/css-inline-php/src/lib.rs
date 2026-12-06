@@ -63,6 +63,7 @@ impl CssInliner {
         mediaType = None,
         keepClasses = true,
         removeUnusedAtRules = false,
+        keepIds = true,
     ))]
     #[php(optional = inlineStyleTags)]
     #[allow(clippy::too_many_arguments)]
@@ -84,6 +85,7 @@ impl CssInliner {
         mediaType: Option<String>,
         keepClasses: bool,
         removeUnusedAtRules: bool,
+        keepIds: bool,
     ) -> PhpResult<CssInliner> {
         if preallocateNodeCapacity < 0 {
             return Err(PhpException::from_message(
@@ -119,6 +121,7 @@ impl CssInliner {
             media_type: mediaType,
             keep_classes: keepClasses,
             remove_unused_at_rules: removeUnusedAtRules,
+            keep_ids: keepIds,
             ..Default::default()
         };
 

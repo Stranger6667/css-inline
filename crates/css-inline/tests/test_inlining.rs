@@ -1432,7 +1432,7 @@ fn test_disable_cache() {
         .cache(None)
         .build();
     let debug = format!("{inliner:?}");
-    assert_eq!(debug, "CSSInliner { options: InlineOptions { inline_style_tags: true, keep_style_tags: false, keep_link_tags: false, base_url: None, load_remote_stylesheets: true, cache: None, extra_css: None, preallocate_node_capacity: 32, remove_inlined_selectors: false, remove_unused_at_rules: false, apply_width_attributes: false, apply_height_attributes: false, resolve_css_variables: false, media_type: None, keep_classes: true, .. } }");
+    assert_eq!(debug, "CSSInliner { options: InlineOptions { inline_style_tags: true, keep_style_tags: false, keep_link_tags: false, base_url: None, load_remote_stylesheets: true, cache: None, extra_css: None, preallocate_node_capacity: 32, remove_inlined_selectors: false, remove_unused_at_rules: false, apply_width_attributes: false, apply_height_attributes: false, resolve_css_variables: false, media_type: None, keep_classes: true, keep_ids: true, .. } }");
 }
 
 #[test]
@@ -1860,6 +1860,33 @@ fn keep_classes_fragment() {
         .inline_fragment(
             r#"<main class="m"><h1 class="a">Test</h1></main>"#,
             ".m .a { color: blue; }",
+        )
+        .unwrap();
+    assert_eq!(result, r#"<main><h1 style="color: blue;">Test</h1></main>"#);
+}
+
+#[test_case(
+    r#"<html><head><style>#a { color: blue; }</style></head><body><h1 id="a" class="b">Test</h1></body></html>"#,
+    r#"<html><head></head><body><h1 class="b" style="color: blue;">Test</h1></body></html>"#;
+    "id selector"
+)]
+#[test_case(
+    r#"<html><head></head><body><p title="t" id="b" style="margin: 0">Text</p></body></html>"#,
+    r#"<html><head></head><body><p title="t" style="margin: 0">Text</p></body></html>"#;
+    "between attributes"
+)]
+fn keep_ids_document(html: &str, expected: &str) {
+    let inliner = CSSInliner::options().keep_ids(false).build();
+    assert_eq!(inliner.inline(html).unwrap(), expected);
+}
+
+#[test]
+fn keep_ids_fragment() {
+    let inliner = CSSInliner::options().keep_ids(false).build();
+    let result = inliner
+        .inline_fragment(
+            r#"<main id="m"><h1 id="a">Test</h1></main>"#,
+            "#m #a { color: blue; }",
         )
         .unwrap();
     assert_eq!(result, r#"<main><h1 style="color: blue;">Test</h1></main>"#);

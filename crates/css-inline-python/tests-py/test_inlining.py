@@ -324,6 +324,19 @@ def test_remove_classes_inliner():
     assert result == '<html><head></head><body><h1 style="color: blue;">Test</h1></body></html>'
 
 
+def test_remove_ids():
+    html = '<html><head><style>#a { color: blue; }</style></head><body><h1 id="a">Test</h1></body></html>'
+    result = css_inline.inline(html, keep_ids=False)
+    assert result == '<html><head></head><body><h1 style="color: blue;">Test</h1></body></html>'
+
+
+def test_remove_ids_inliner():
+    inliner = css_inline.CSSInliner(keep_ids=False)
+    html = '<html><head><style>#a { color: blue; }</style></head><body><h1 id="a">Test</h1></body></html>'
+    result = inliner.inline(html)
+    assert result == '<html><head></head><body><h1 style="color: blue;">Test</h1></body></html>'
+
+
 def test_resolve_css_variables_default():
     result = css_inline.inline(CSS_VARIABLES_HTML)
     assert result == '<html style="--c: red;"><head></head><body><h1 style="color: var(--c);">Test</h1></body></html>'

@@ -19,6 +19,7 @@ export interface InlineOptions {
 	mediaType?: string;
 	keepClasses?: boolean;
 	removeUnusedAtRules?: boolean;
+	keepIds?: boolean;
 }
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 /**
