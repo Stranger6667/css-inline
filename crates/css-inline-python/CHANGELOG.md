@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Removed
+
+- Support for Python 3.10.
+
 ## [0.26.0] - 2026-12-06
 
 ### Added
