@@ -324,20 +324,20 @@ Caching is disabled by default.
 
 ## Performance
 
-`css_inline` is 4-748x faster than `css-to-inline-styles` and `emogrifier` on the inputs below:
+`css_inline` is 4-740x faster than `css-to-inline-styles` and `emogrifier` on the inputs below:
 
-|                   | Size    | `css_inline 0.23.1` | `css-to-inline-styles 2.4.0` | `emogrifier 8.3.0`     |
+|                   | Size    | `css_inline 0.26.0` | `css-to-inline-styles 2.4.0` | `emogrifier 8.3.0`     |
 |-------------------|---------|---------------------|------------------------------|------------------------|
-| Simple            | 230 B   | 5.50 µs             | 26.13 µs (**4.75x**)         | 157.20 µs (**28.58x**) |
-| Realistic email 1 | 8.58 KB | 76.14 µs            | 278.62 µs (**3.66x**)        | 673.20 µs (**8.84x**)  |
-| Realistic email 2 | 4.30 KB | 42.52 µs            | 597.70 µs (**14.06x**)       | 2.42 ms (**57.00x**)   |
-| GitHub Page       | 1.81 MB | 11.18 ms            | 6.17 s (**552.15x**)†        | 8.36 s (**747.51x**)†  |
+| Simple            | 230 B   | 4.46 µs             | 28.27 µs (**6.34x**)         | 158.28 µs (**35.49x**) |
+| Realistic email 1 | 8.58 KB | 75.86 µs            | 284.38 µs (**3.75x**)        | 654.27 µs (**8.62x**)  |
+| Realistic email 2 | 4.30 KB | 43.09 µs            | 596.56 µs (**13.84x**)       | 2.49 ms (**57.72x**)   |
+| GitHub Page       | 1.81 MB | 11.51 ms            | 6.09 s (**529.13x**)†        | 8.52 s (**740.15x**)†  |
 
-† Timed outside phpbench: median of 5 runs. At 10 iterations of 100 revolutions, `composer bench` would spend hours on these cells, so it skips them.
+† Timed outside phpbench: median of 5 runs. `css-to-inline-styles` needs a higher `pcre.backtrack_limit` on this page; with the default it applies no styles. At 10 iterations of 100 revolutions, `composer bench` would spend hours on these cells, so it skips them.
 
 The benchmark code lives in [`crates/css-inline-php/benchmarks/InlineBench.php`](https://github.com/Stranger6667/css-inline/blob/master/crates/css-inline-php/benchmarks/InlineBench.php). It reads the `simple`, `big_email_1`, `big_email_2` and `big_page` inputs from [`benchmarks/benchmarks.json`](https://github.com/Stranger6667/css-inline/blob/master/benchmarks/benchmarks.json).
 To reproduce, build the extension, then run `composer install` and `composer bench` in `crates/css-inline-php` (phpbench, 10 iterations of 100 revolutions each; the table shows the median iteration).
-Measured with stable `rustc 1.99` on PHP `8.5.6`, Ryzen 9 9950X.
+Measured with stable `rustc 1.100` on PHP `8.5.12`, Ryzen 9 9950X.
 
 ## Further reading
 

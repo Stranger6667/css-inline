@@ -275,20 +275,20 @@ end
 
 ## Performance
 
-`css_inline` runs 9.6x to 583x faster than `roadie` and 64x to 191x faster than `premailer` on these documents:
+`css_inline` runs 10x to 533x faster than `roadie` and 55x to 153x faster than `premailer` on these documents:
 
-|                   | Size    | `css_inline 0.23.1` | `roadie 5.2.1`          | `premailer 1.27.0`      |
+|                   | Size    | `css_inline 0.26.0` | `roadie 5.3.1`          | `premailer 1.34.0`      |
 |-------------------|---------|---------------------|-------------------------|-------------------------|
-| Basic usage       | 230 B   | 5.21 µs             | 169.05 µs (**32.44x**)  | 333.58 µs (**64.01x**)  |
-| Realistic email 1 | 8.58 KB | 74.13 µs            | 711.24 µs (**9.59x**)   | 7.00 ms (**94.44x**)    |
-| Realistic email 2 | 4.30 KB | 42.57 µs            | 1.90 ms (**44.70x**)    | ERROR                   |
-| GitHub Page       | 1.81 MB | 12.01 ms            | 7.00 s (**582.78x**)    | 2.30 s (**191.36x**)    |
+| Basic usage       | 230 B   | 5.87 µs             | 177.53 µs (**30.24x**)  | 322.82 µs (**54.99x**)  |
+| Realistic email 1 | 8.58 KB | 75.96 µs            | 780.82 µs (**10.28x**)  | 5.07 ms (**66.75x**)    |
+| Realistic email 2 | 4.30 KB | 44.17 µs            | 2.08 ms (**47.09x**)    | ERROR                   |
+| GitHub Page       | 1.81 MB | 12.26 ms            | 6.53 s (**532.63x**)    | 1.87 s (**152.53x**)    |
 
 `premailer` fails on "Realistic email 2" with `ArgumentError: Cannot parse 0 calc((100% - 500px) / 2)`.
 
 Inputs come from [`benchmarks/benchmarks.json`](https://github.com/Stranger6667/css-inline/blob/master/benchmarks/benchmarks.json): Basic usage is `simple`, Realistic email 1 and 2 are `big_email_1` and `big_email_2`, GitHub Page is `big_page`.
 The benchmark code is in [`test/bench.rb`](https://github.com/Stranger6667/css-inline/blob/master/crates/css-inline-ruby/test/bench.rb) and uses [`benchmark-ips`](https://github.com/evanphx/benchmark-ips) (5 s per case; `roadie` completes one run on the GitHub page in that time).
-We measured these results with stable `rustc 1.99` on Ruby `3.4.8`, Ryzen 9 9950X.
+We measured these results with stable `rustc 1.100` on Ruby `3.4.10`, Ryzen 9 9950X.
 
 ## Further reading
 

@@ -387,16 +387,16 @@ The `cache` option defaults to `None`, so `css-inline` fetches stylesheets on ev
 
 The table shows absolute timings of the Rust crate. The [Python](https://github.com/Stranger6667/css-inline/tree/master/crates/css-inline-python#performance), [Ruby](https://github.com/Stranger6667/css-inline/tree/master/crates/css-inline-ruby#performance) and [JavaScript](https://github.com/Stranger6667/css-inline/tree/master/crates/css-inline-js#performance) READMEs compare `css-inline` with other inliners.
 
-Benchmarks for `css-inline==0.23.1`:
+Benchmarks for `css-inline==0.26.0`:
 
 | Case | Bench ID | Time | Size |
 |------|----------|------|------|
-| Basic | `simple` | **3.86 µs** | 230 bytes |
-| Realistic-1 | `big_email_1` | **71.12 µs** | 8.58 KB |
-| Realistic-2 | `big_email_2` | **40.26 µs** | 4.30 KB |
-| GitHub page | `big_page` | **11.31 ms** | 1.81 MB |
+| Basic | `simple` | **3.77 µs** | 230 bytes |
+| Realistic-1 | `big_email_1` | **72.42 µs** | 8.58 KB |
+| Realistic-2 | `big_email_2` | **40.11 µs** | 4.30 KB |
+| GitHub page | `big_page` | **11.55 ms** | 1.81 MB |
 
-Criterion mean time, measured with `rustc 1.99` on a Ryzen 9 9950X.
+Criterion mean time, measured with `rustc 1.100` on a Ryzen 9 9950X.
 
 The harness is [`crates/css-inline/benches/inliner.rs`](https://github.com/Stranger6667/css-inline/blob/master/crates/css-inline/benches/inliner.rs) (Criterion); inputs are in [`benchmarks/benchmarks.json`](https://github.com/Stranger6667/css-inline/blob/master/benchmarks/benchmarks.json). Run it with `cargo bench -p css-inline`.
 
