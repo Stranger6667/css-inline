@@ -23,8 +23,8 @@ dependencies {
     jmh 'org.openjdk.jmh:jmh-core:1.37'
     jmh 'org.openjdk.jmh:jmh-generator-annprocess:1.37'
 
-    jmh 'net.sf.cssbox:cssbox:5.0.0'
-    jmh 'net.sf.cssbox:jstyleparser:3.5.0'
+    jmh 'net.sf.cssbox:cssbox:5.0.2'
+    jmh 'net.sf.cssbox:jstyleparser:4.0.1'
     jmh 'com.fasterxml.jackson.core:jackson-core:2.15.2'
     jmh 'com.fasterxml.jackson.core:jackson-databind:2.15.2'
 }
