@@ -46,7 +46,7 @@ The package is published to Maven Central.
 **Gradle (Groovy DSL):**
 ```gradle
 dependencies {
-    implementation 'org.css-inline:css-inline:0.25.0'
+    implementation 'org.css-inline:css-inline:0.26.0'
 }
 ```
 
@@ -55,7 +55,7 @@ dependencies {
 <dependency>
     <groupId>org.css-inline</groupId>
     <artifactId>css-inline</artifactId>
-    <version>0.25.0</version>
+    <version>0.26.0</version>
 </dependency>
 ```
 
