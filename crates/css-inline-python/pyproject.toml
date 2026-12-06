@@ -3,7 +3,7 @@ name = "css-inline"
 dynamic = ["version"]
 description = "High-performance library for inlining CSS into HTML 'style' attributes"
 readme = "README.md"
-keywords = ["css", "html", "email", "stylesheet", "inlining"]
+keywords = ["css", "html", "email", "stylesheet", "inlining", "inliner", "inline-css", "premailer"]
 authors = [
     { name = "Dmitry Dygalo", email = "dmitry@dygalo.dev" }
 ]
@@ -25,6 +25,8 @@ classifiers=[
     "Programming Language :: Python :: Implementation :: CPython",
     "Programming Language :: Python :: Implementation :: PyPy",
     "Programming Language :: Rust",
+    "Topic :: Communications :: Email",
+    "Topic :: Text Processing :: Markup :: HTML",
 ]
 dependencies = []
 requires-python = ">=3.10"

@@ -9,7 +9,13 @@
     "html",
     "email",
     "stylesheet",
-    "inlining"
+    "inlining",
+    "inline",
+    "inline-css",
+    "inliner",
+    "css-inliner",
+    "juice",
+    "premailer"
   ],
   "files": [
     "index.d.ts",
