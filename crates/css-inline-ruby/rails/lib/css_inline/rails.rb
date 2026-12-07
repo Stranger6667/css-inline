@@ -3,6 +3,7 @@
 require "css_inline"
 require "action_mailer"
 require "active_support/ordered_options"
+require "action_dispatch/http/url"
 # `action_mailer` only autoloads it; `Hook` needs `Mail::Part`.
 require "mail"
 
@@ -27,21 +28,40 @@ module CSSInline
     # Called by the Railtie. Apps that order interceptors themselves can call
     # it earlier; Mail ignores a second registration.
     def self.register_interceptors
+      ActionMailer::Base.include(MailerURLOptions)
       ActionMailer::Base.register_interceptor(Hook)
       ActionMailer::Base.register_preview_interceptor(Hook)
     end
 
     # `keep_at_rules` by default: media queries cannot be inlined, and dropping
     # them breaks responsive and dark-mode mail.
-    def self.inline(html)
+    #
+    # `url_options` are a mailer's `url_options`; the URL they build is the
+    # default `rewrite_urls_against`, so relative links work in mail clients.
+    def self.inline(html, url_options: nil)
       options = {keep_at_rules: true}
         .merge(config.fetch(:inline_options, {}).to_h.symbolize_keys)
         .merge(load_remote_stylesheets: false)
+      unless options.key?(:rewrite_urls_against)
+        base_url = base_url_for(url_options)
+        options[:rewrite_urls_against] = base_url if base_url
+      end
       # Configured `extra_css` is kept, not replaced by what the links resolved to.
       extra_css = [options[:extra_css], CSSHelper.css_for_html(html)].compact.join("\n")
       options[:extra_css] = extra_css unless extra_css.empty?
       CSSInline.inline(html, **options)
     end
+
+    # The root URL that `*_url` helpers build from the same options. A
+    # protocol-relative one is skipped: css_inline needs a scheme.
+    def self.base_url_for(url_options)
+      url_options = url_options.to_h.symbolize_keys
+      return if url_options[:host].blank?
+
+      base_url = ActionDispatch::Http::URL.full_url_for(url_options.except(:params, :anchor).merge(path: "/"))
+      base_url unless base_url.start_with?("//")
+    end
+    private_class_method :base_url_for
   end
 end
 
@@ -49,4 +69,5 @@ require "css_inline/rails/version"
 require "css_inline/rails/css_loaders"
 require "css_inline/rails/css_helper"
 require "css_inline/rails/hook"
+require "css_inline/rails/mailer_url_options"
 require "css_inline/rails/railtie" if defined?(::Rails::Railtie)

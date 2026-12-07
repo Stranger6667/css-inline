@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Absolute URLs in emails from `action_mailer.default_url_options` by default.
+
 ## [0.26.0] - 2026-12-06
 
 ## [0.25.0] - 2026-12-03
