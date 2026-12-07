@@ -2,6 +2,7 @@ use super::{
     attributes::{should_ignore, Class},
     document::Document,
     node::{ElementData, Node, NodeData, NodeId, Text},
+    templates::{self, TemplateDelimiters, Templates},
 };
 use html5ever::{
     expanded_name, local_name, ns,
@@ -23,15 +24,22 @@ pub(crate) enum InliningMode {
 }
 
 /// Parse input HTML into a document.
-pub(crate) fn parse_with_options(
-    html: &str,
+pub(crate) fn parse_with_options<'i>(
+    html: &'i str,
     preallocate_node_capacity: usize,
     mode: InliningMode,
-) -> Document<'_> {
-    let input = StrTendril::from_slice(html);
+    delimiters: Option<&TemplateDelimiters>,
+) -> Document<'i> {
+    // Template code is parsed as placeholders, so the parser cannot move or escape it
+    let (input, templates) =
+        match delimiters.and_then(|delimiters| templates::mask(html, delimiters)) {
+            Some(masked) => (StrTendril::from(masked.html), Some(masked.templates)),
+            None => (StrTendril::from_slice(html), None),
+        };
     let sink = Sink {
         document: RefCell::new(Document::with_capacity(html, preallocate_node_capacity)),
         input: input.clone(),
+        templates,
     };
     let options = html5ever::ParseOpts::default();
     // The input is already a `str`, so it skips html5ever's UTF-8 decoder
@@ -72,6 +80,8 @@ struct Sink<'i> {
     document: RefCell<Document<'i>>,
     /// The parser's input. Text chunks are slices of it unless the parser rewrote them.
     input: StrTendril,
+    /// Template blocks the input holds as placeholders.
+    templates: Option<Templates>,
 }
 
 impl<'i> Sink<'i> {
@@ -98,10 +108,20 @@ impl<'i> Sink<'i> {
         } else {
             return None;
         };
-        Some(Text::Input {
-            start: u32::try_from(start).ok()?,
-            len: u32::try_from(existing.len().checked_add(text.len())?).ok()?,
-        })
+        Some(self.input_text(
+            u32::try_from(start).ok()?,
+            u32::try_from(existing.len().checked_add(text.len())?).ok()?,
+        ))
+    }
+
+    /// Bytes `start..start + len` of the parser's input.
+    fn input_text(&self, start: u32, len: u32) -> Text {
+        // With template code masked, the parser's input differs from the document's input
+        if self.templates.is_some() {
+            Text::Owned(self.input.subtendril(start, len))
+        } else {
+            Text::Input { start, len }
+        }
     }
 
     /// The text of a chunk, as an input range if the parser kept it as written.
@@ -110,10 +130,7 @@ impl<'i> Sink<'i> {
             .offset_in_input(&chunk)
             .and_then(|start| u32::try_from(start).ok())
         {
-            Some(start) => Text::Input {
-                start,
-                len: chunk.len32(),
-            },
+            Some(start) => self.input_text(start, chunk.len32()),
             None => Text::Owned(chunk),
         }
     }
@@ -230,6 +247,7 @@ impl<'i> TreeSink for Sink<'i> {
         let mut document = self.document.into_inner();
         // The node list outlives parsing, and its growth can leave half of it unused
         document.nodes.shrink_to_fit();
+        document.templates = self.templates;
         document
     }
 
@@ -297,6 +315,15 @@ impl<'i> TreeSink for Sink<'i> {
     }
 
     fn create_comment(&self, text: StrTendril) -> NodeId {
+        if let Some(block) = self
+            .templates
+            .as_ref()
+            .and_then(|templates| templates.block(&text))
+        {
+            return self.push_node(NodeData::Template {
+                text: StrTendril::from_slice(block),
+            });
+        }
         self.push_comment(text)
     }
 

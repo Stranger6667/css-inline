@@ -26,6 +26,8 @@ class CSSInliner:
         remove_unused_at_rules: bool = False,
         keep_ids: bool = True,
         rewrite_urls_against: str | None = None,
+        template_syntax: list[str] | None = None,
+        template_delimiters: list[tuple[str, str]] | None = None,
     ) -> None: ...
     def inline(self, html: str) -> str: ...
     def inline_fragment(self, html: str, css: str) -> str: ...
@@ -55,6 +57,8 @@ def inline(
     remove_unused_at_rules: bool = False,
     keep_ids: bool = True,
     rewrite_urls_against: str | None = None,
+    template_syntax: list[str] | None = None,
+    template_delimiters: list[tuple[str, str]] | None = None,
 ) -> str: ...
 def inline_fragment(
     html: str,
@@ -78,6 +82,8 @@ def inline_fragment(
     remove_unused_at_rules: bool = False,
     keep_ids: bool = True,
     rewrite_urls_against: str | None = None,
+    template_syntax: list[str] | None = None,
+    template_delimiters: list[tuple[str, str]] | None = None,
 ) -> str: ...
 def inline_many(
     htmls: Iterable[str],
@@ -100,6 +106,8 @@ def inline_many(
     remove_unused_at_rules: bool = False,
     keep_ids: bool = True,
     rewrite_urls_against: str | None = None,
+    template_syntax: list[str] | None = None,
+    template_delimiters: list[tuple[str, str]] | None = None,
 ) -> list[str]: ...
 def inline_many_fragments(
     htmls: Iterable[str],
@@ -123,6 +131,8 @@ def inline_many_fragments(
     remove_unused_at_rules: bool = False,
     keep_ids: bool = True,
     rewrite_urls_against: str | None = None,
+    template_syntax: list[str] | None = None,
+    template_delimiters: list[tuple[str, str]] | None = None,
 ) -> list[str]: ...
 
 class InlineError(ValueError): ...

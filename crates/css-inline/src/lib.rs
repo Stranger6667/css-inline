@@ -33,6 +33,7 @@ mod parser;
 mod resolver;
 
 pub use error::InlineError;
+pub use html::{ParseTemplateSyntaxError, TemplateSyntax};
 use html5ever::tendril::StrTendril;
 #[cfg(feature = "stylesheet-cache")]
 use lru::LruCache;
@@ -49,7 +50,10 @@ use std::{
     sync::{Arc, OnceLock},
 };
 
-use html::{contains_var, CssVariables, Document, InliningMode, NodeData, NodeId, Precedence};
+use html::{
+    contains_var, CssVariables, Document, InliningMode, NodeData, NodeId, Precedence,
+    TemplateDelimiters,
+};
 use parser::{LayerId, Layers, ParsedStylesheet, Rule, Span};
 #[cfg(feature = "async")]
 pub use resolver::RetrieveFuture;
@@ -165,6 +169,8 @@ pub struct InlineOptions<'a> {
     /// Rewrite relative URLs in `href`, `src`, `srcset`, `poster` and `background` attributes
     /// and in CSS `url()` values to absolute URLs against this base.
     rewrite_urls_against: Option<Url>,
+    /// Template syntaxes whose code is kept as written.
+    template_syntax: Vec<TemplateSyntax>,
 }
 
 impl std::fmt::Debug for InlineOptions<'_> {
@@ -192,6 +198,7 @@ impl std::fmt::Debug for InlineOptions<'_> {
             .field("keep_classes", &self.keep_classes)
             .field("keep_ids", &self.keep_ids)
             .field("rewrite_urls_against", &self.rewrite_urls_against)
+            .field("template_syntax", &self.template_syntax)
             .finish_non_exhaustive()
     }
 }
@@ -605,6 +612,14 @@ fn append_rule<'i>(
 
 /// Replace the text of a `<style>` node with `rules` joined by newlines.
 fn overwrite_style_node(document: &mut Document<'_>, node_id: NodeId, rules: &[String]) {
+    // A style with template code inside `<svg>` stays as written
+    let mut child = document[node_id].first_child;
+    while let Some(id) = child {
+        if matches!(document[id].data, NodeData::Template { .. }) {
+            return;
+        }
+        child = document[id].next_sibling;
+    }
     if let Some(text_node_id) = document[node_id].first_child {
         if let NodeData::Text { text } = &mut document[text_node_id].data {
             let mut joined = StrTendril::new();
@@ -840,6 +855,27 @@ impl<'a> InlineOptions<'a> {
         self
     }
 
+    /// Keep template code in these syntaxes as written, for HTML that a template engine renders
+    /// after inlining.
+    ///
+    /// The HTML parser moves text out of tables and reads `<` as the start of a tag, so a loop
+    /// around table rows or a condition such as `<% if a < b %>` breaks without this. Template
+    /// code between attributes, as in `<td {% if wide %}width="100"{% endif %}>`, is kept too,
+    /// along with the attributes between its blocks. Attributes kept this way, or written next to
+    /// template code without whitespace, are not used to match selectors.
+    ///
+    /// ```rust
+    /// use css_inline::{CssInliner, TemplateSyntax};
+    /// let inliner = CssInliner::options()
+    ///     .template_syntax([TemplateSyntax::Jinja, TemplateSyntax::custom("[[", "]]")])
+    ///     .build();
+    /// ```
+    #[must_use]
+    pub fn template_syntax(mut self, syntax: impl IntoIterator<Item = TemplateSyntax>) -> Self {
+        self.template_syntax = syntax.into_iter().collect();
+        self
+    }
+
     /// Build a [`CssInliner`] with these options.
     #[must_use]
     pub fn build(self) -> CssInliner<'a> {
@@ -872,6 +908,7 @@ impl Default for InlineOptions<'_> {
             keep_classes: true,
             keep_ids: true,
             rewrite_urls_against: None,
+            template_syntax: Vec::new(),
         }
     }
 }
@@ -887,6 +924,7 @@ pub struct CssInliner<'a> {
     options: InlineOptions<'a>,
     /// `extra_css`, parsed on first use.
     extra_css: OnceLock<ParsedStylesheet>,
+    template_delimiters: Option<TemplateDelimiters>,
 }
 
 impl std::fmt::Debug for CssInliner<'_> {
@@ -928,6 +966,7 @@ impl<'a> CssInliner<'a> {
     #[inline]
     pub fn new(options: InlineOptions<'a>) -> Self {
         CssInliner {
+            template_delimiters: TemplateDelimiters::new(&options.template_syntax),
             options,
             extra_css: OnceLock::new(),
         }
@@ -1095,8 +1134,12 @@ impl<'a> CssInliner<'a> {
         let mut missing = Vec::new();
         {
             // Dropped before any `.await`, as `Document` is not `Send`
-            let mut document =
-                Document::parse_with_options(html, self.options.preallocate_node_capacity, mode);
+            let mut document = Document::parse_with_templates(
+                html,
+                self.options.preallocate_node_capacity,
+                mode,
+                self.template_delimiters.as_ref(),
+            );
             self.skip_other_media(&mut document, false, false);
             let mut urls = document
                 .stylesheets()
@@ -1136,8 +1179,12 @@ impl<'a> CssInliner<'a> {
         mode: InliningMode,
         retrieve: &dyn Fn(&str) -> Result<String>,
     ) -> Result<()> {
-        let mut document =
-            Document::parse_with_options(html, self.options.preallocate_node_capacity, mode);
+        let mut document = Document::parse_with_templates(
+            html,
+            self.options.preallocate_node_capacity,
+            mode,
+            self.template_delimiters.as_ref(),
+        );
         // Without `inline_style_tags` no `<style>` rule is inlined, so none is removed.
         let track_selector_cleanup =
             self.options.remove_inlined_selectors && self.options.inline_style_tags;
@@ -1211,7 +1258,7 @@ impl<'a> CssInliner<'a> {
         {
             for (node_id, style) in document.styles() {
                 let style_node = track_selector_cleanup.then_some(node_id);
-                css_buffer.push(style_node, style, true);
+                css_buffer.push(style_node, &style, true);
             }
         }
         let styles_end = css_buffer.raw.len();

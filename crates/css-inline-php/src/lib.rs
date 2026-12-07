@@ -82,6 +82,28 @@ fn value_error(message: &str) -> PhpException {
     PhpException::new(message.to_string(), 0, ce::value_error())
 }
 
+/// Template syntaxes from preset names and start and end delimiter pairs.
+fn template_syntax(
+    names: Option<Vec<String>>,
+    delimiters: Option<Vec<Vec<String>>>,
+) -> PhpResult<Vec<css_inline::TemplateSyntax>> {
+    let mut syntax = Vec::new();
+    for name in names.unwrap_or_default() {
+        syntax.push(
+            name.parse()
+                .map_err(|error: css_inline::ParseTemplateSyntaxError| {
+                    value_error(&error.to_string())
+                })?,
+        );
+    }
+    for pair in delimiters.unwrap_or_default() {
+        let [start, end] = <[String; 2]>::try_from(pair)
+            .map_err(|_| value_error("templateDelimiters entries must be [start, end] pairs"))?;
+        syntax.push(css_inline::TemplateSyntax::custom(start, end));
+    }
+    Ok(syntax)
+}
+
 fn from_url_error(error: url::ParseError) -> PhpException {
     PhpException::from_class::<InvalidUrlError>(error.to_string())
 }
@@ -130,6 +152,8 @@ impl CssInliner {
         removeUnusedAtRules = false,
         keepIds = true,
         rewriteUrlsAgainst = None,
+        templateSyntax = None,
+        templateDelimiters = None,
     ))]
     #[php(optional = inlineStyleTags)]
     #[allow(clippy::too_many_arguments)]
@@ -153,6 +177,8 @@ impl CssInliner {
         removeUnusedAtRules: bool,
         keepIds: bool,
         rewriteUrlsAgainst: Option<String>,
+        templateSyntax: Option<Vec<String>>,
+        templateDelimiters: Option<Vec<Vec<String>>>,
     ) -> PhpResult<CssInliner> {
         if preallocateNodeCapacity < 0 {
             return Err(value_error(
@@ -198,7 +224,8 @@ impl CssInliner {
             .remove_unused_at_rules(removeUnusedAtRules)
             .keep_ids(keepIds)
             .rewrite_urls_against(rewrite_urls_against)
-            .media_type(mediaType.map(Cow::Owned));
+            .media_type(mediaType.map(Cow::Owned))
+            .template_syntax(template_syntax(templateSyntax, templateDelimiters)?);
 
         Ok(CssInliner {
             inner: css_inline::CssInliner::new(options),

@@ -271,7 +271,7 @@ impl selectors::Element for Element<'_> {
         self.document
             .children(self.node_id)
             .all(|child| match &self.document[child].data {
-                NodeData::Element { .. } => false,
+                NodeData::Element { .. } | NodeData::Template { .. } => false,
                 NodeData::Text { text } => text.is_empty(),
                 _ => true,
             })

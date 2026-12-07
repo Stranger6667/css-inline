@@ -103,6 +103,8 @@ final class CssInliner
      * @param bool $removeUnusedAtRules Remove rules that match no element from the conditional at-rules (@media, @supports, ...) kept in the output
      * @param bool $keepIds Keep id attributes in the output
      * @param string|null $rewriteUrlsAgainst Rewrite relative URLs to absolute ones against this base
+     * @param list<string>|null $templateSyntax Keep template code in these syntaxes as written: handlebars, jinja, erb, php, blade or freemarker
+     * @param list<array{string, string}>|null $templateDelimiters Keep template code between these start and end delimiters as written
      */
     public function __construct(
         bool $inlineStyleTags = true,
@@ -124,6 +126,8 @@ final class CssInliner
         bool $removeUnusedAtRules = false,
         bool $keepIds = true,
         ?string $rewriteUrlsAgainst = null,
+        ?array $templateSyntax = null,
+        ?array $templateDelimiters = null,
     ) {}
 
     /**

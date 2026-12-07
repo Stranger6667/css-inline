@@ -5,7 +5,7 @@ mod utils;
 
 #[cfg(feature = "stylesheet-cache")]
 use css_inline::StylesheetCache;
-use css_inline::{inline, CssInliner, InlineError, InlineOptions, Url};
+use css_inline::{inline, CssInliner, InlineError, InlineOptions, TemplateSyntax, Url};
 #[cfg(feature = "stylesheet-cache")]
 use std::num::NonZeroUsize;
 use test_case::test_case;
@@ -1572,7 +1572,7 @@ fn test_disable_cache() {
         .cache(None)
         .build();
     let debug = format!("{inliner:?}");
-    assert_eq!(debug, "CssInliner { options: InlineOptions { inline_style_tags: true, keep_style_tags: false, keep_link_tags: false, base_url: None, load_remote_stylesheets: true, cache: None, extra_css: None, preallocate_node_capacity: 32, remove_inlined_selectors: false, remove_unused_at_rules: false, apply_width_attributes: false, apply_height_attributes: false, resolve_css_variables: false, media_type: None, keep_classes: true, keep_ids: true, rewrite_urls_against: None, .. } }");
+    assert_eq!(debug, "CssInliner { options: InlineOptions { inline_style_tags: true, keep_style_tags: false, keep_link_tags: false, base_url: None, load_remote_stylesheets: true, cache: None, extra_css: None, preallocate_node_capacity: 32, remove_inlined_selectors: false, remove_unused_at_rules: false, apply_width_attributes: false, apply_height_attributes: false, resolve_css_variables: false, media_type: None, keep_classes: true, keep_ids: true, rewrite_urls_against: None, template_syntax: [], .. } }");
 }
 
 #[derive(Debug)]
@@ -4282,4 +4282,776 @@ fn unparsable_stylesheet_url_with_base_url() {
         .build();
     let html = r#"<html><head><link href="http://[::1/a.css" rel="stylesheet"></head><body></body></html>"#;
     assert!(inliner.inline(html).is_err());
+}
+
+#[test_case(
+    "td{color:red}",
+    r#"<table><tr><td {% if wide %}width="100"{% endif %}>x</td></tr></table>"#,
+    r#"<table><tbody><tr><td {% if wide %}width="100"{% endif %} style="color: red;">x</td></tr></tbody></table>"#;
+    "jinja condition between attributes"
+)]
+#[test_case(
+    ".x{color:red}",
+    r#"<p {% if a %}class="x"{% else %}class="y"{% endif %} id="p">x</p>"#,
+    r#"<p {% if a %}class="x"{% else %}class="y"{% endif %} id="p">x</p>"#;
+    "attributes inside a condition stay as written"
+)]
+#[test_case(
+    "td{color:red}",
+    r#"<table><tr><td width={{ w }}px class={{ cls }} {{ attrs }}>x</td></tr></table>"#,
+    r#"<table><tbody><tr><td class={{ cls }} width={{ w }}px {{ attrs }} style="color: red;">x</td></tr></tbody></table>"#;
+    "unquoted values and bare attributes"
+)]
+#[test_case(
+    "td{color:red}",
+    r#"<table><tr><td <%= wide ? 'width="100"' : '' %>>x</td></tr></table>"#,
+    r#"<table><tbody><tr><td <%= wide ? 'width="100"' : '' %> style="color: red;">x</td></tr></tbody></table>"#;
+    "erb between attributes"
+)]
+#[test_case(
+    "td{color:red}",
+    "<table><?php foreach ($rows as $r): ?><tr><td><?= $r->name ?></td></tr><?php endforeach; ?></table>",
+    r#"<table><?php foreach ($rows as $r): ?><tbody><tr><td style="color: red;"><?= $r->name ?></td></tr><?php endforeach; ?></tbody></table>"#;
+    "php loop around table rows"
+)]
+#[test_case(
+    "p{color:red}",
+    "<?php if ($a > 1): ?><p>x</p><?php endif; ?>",
+    r#"<?php if ($a > 1): ?><p style="color: red;">x</p><?php endif; ?>"#;
+    "php condition with greater than"
+)]
+#[test_case(
+    "td{color:red}",
+    r#"<table><tr><td <?php if ($wide): ?>width="100"<?php endif; ?>>x</td></tr></table>"#,
+    r#"<table><tbody><tr><td <?php if ($wide): ?>width="100"<?php endif; ?> style="color: red;">x</td></tr></tbody></table>"#;
+    "php between attributes"
+)]
+#[test_case(
+    "td{color:red}",
+    "<table><tr><td>{!! $html !!} {{-- {{ note }} --}}</td></tr></table>",
+    r#"<table><tbody><tr><td style="color: red;">{!! $html !!} {{-- {{ note }} --}}</td></tr></tbody></table>"#;
+    "blade raw output and comments"
+)]
+#[test_case(
+    "td{color:red}",
+    "<table><#list rows as r><tr><td>${r.name}</td></tr></#list></table>",
+    r#"<table><#list rows as r><tbody><tr><td style="color: red;">${r.name}</td></tr></#list></tbody></table>"#;
+    "freemarker list around table rows"
+)]
+#[test_case(
+    "td{color:red}",
+    "<table>{% for item in items %}<tr><td>{{ item.name }}</td></tr>{% endfor %}</table>",
+    r#"<table>{% for item in items %}<tbody><tr><td style="color: red;">{{ item.name }}</td></tr>{% endfor %}</tbody></table>"#;
+    "jinja loop around table rows"
+)]
+#[test_case(
+    "td{color:red}",
+    "<table>{{#each rows}}<tr><td>{{this}}</td></tr>{{/each}}</table>",
+    r#"<table>{{#each rows}}<tbody><tr><td style="color: red;">{{this}}</td></tr>{{/each}}</tbody></table>"#;
+    "handlebars each around table rows"
+)]
+#[test_case(
+    "p{color:red}",
+    "<% if a<b %><p>x</p><% end %>",
+    r#"<% if a<b %><p style="color: red;">x</p><% end %>"#;
+    "erb conditional with less than"
+)]
+#[test_case(
+    "p{color:red}",
+    "<%- include('header') -%><p><%= a > b && c %></p>",
+    r#"<%- include('header') -%><p style="color: red;"><%= a > b && c %></p>"#;
+    "ejs tags with operators"
+)]
+#[test_case(
+    "p{color:red}",
+    r#"<p>{{#if (gt a 1)}}{{{ html }}}{{/if}} {{ x|default:"a<b" }}</p>"#,
+    r#"<p style="color: red;">{{#if (gt a 1)}}{{{ html }}}{{/if}} {{ x|default:"a<b" }}</p>"#;
+    "handlebars if and triple braces"
+)]
+#[test_case(
+    "td{color:red}",
+    "<table>{# rows <b> & </b> #}<tr><td>1</td></tr></table>",
+    r#"<table>{# rows <b> & </b> #}<tbody><tr><td style="color: red;">1</td></tr></tbody></table>"#;
+    "jinja comment"
+)]
+#[test_case(
+    "td{color:red}",
+    "<table>{{!-- {{#each}} --}}<tr><td>1</td></tr></table>",
+    r#"<table>{{!-- {{#each}} --}}<tbody><tr><td style="color: red;">1</td></tr></tbody></table>"#;
+    "handlebars comment containing braces"
+)]
+#[test_case(
+    "td{color:red}",
+    "<table>{% if a %}{% if b %}<tr><td>1</td></tr>{% endif %}{% endif %}</table>",
+    r#"<table>{% if a %}{% if b %}<tbody><tr><td style="color: red;">1</td></tr>{% endif %}{% endif %}</tbody></table>"#;
+    "adjacent blocks"
+)]
+#[test_case(
+    "a{color:red}",
+    r#"<a href="{{ url }}?a=1&b=2">x</a><a href="<%= url_for(a: 1) %>">y</a>"#,
+    r#"<a href="{{ url }}?a=1&b=2" style="color: red;">x</a><a href="<%= url_for(a: 1) %>" style="color: red;">y</a>"#;
+    "attribute values"
+)]
+#[test_case(
+    "p{color:red}",
+    "<p>{{ name</p>",
+    r#"<p style="color: red;">{{ name</p>"#;
+    "unterminated"
+)]
+#[test_case(
+    "p{color:red}",
+    "<p>{{ a</p><p>{{ b }}</p>",
+    r#"<p style="color: red;">{{ a</p><p style="color: red;">{{ b }}</p>"#;
+    "unterminated before a closed block"
+)]
+#[test_case(
+    "td:empty{color:red}",
+    "<table><tr><td>{{ x }}</td></tr></table>",
+    "<table><tbody><tr><td>{{ x }}</td></tr></tbody></table>";
+    "template is not empty content"
+)]
+#[test_case(
+    "p{color:red}",
+    "<script>if (a<b) { x = '{{ y }}' }</script><textarea>{{ z }}</textarea><p><!-- {{ c }} -->x</p>",
+    r#"<script>if (a<b) { x = '{{ y }}' }</script><textarea>{{ z }}</textarea><p style="color: red;"><!-- {{ c }} -->x</p>"#;
+    "raw text and comments"
+)]
+#[test_case(
+    ".name{color:red}",
+    r#"<table><tbody><tr><td>Hi {{first_name}}</td></tr>
+{{#each items}}
+<tr><td class="name"><a href="{{url}}?a=1&b=2">{{this.name}}</a></td></tr>
+{{/each}}
+</tbody></table>"#,
+    r#"<table><tbody><tr><td>Hi {{first_name}}</td></tr>
+{{#each items}}
+<tr><td class="name" style="color: red;"><a href="{{url}}?a=1&b=2">{{this.name}}</a></td></tr>
+{{/each}}
+</tbody></table>"#;
+    "mjml raw loop"
+)]
+#[test_case(
+    "p{color:red}",
+    "<p><!--\u{E000}0-->{{ x }}</p><p \u{E000}0>{{ y }}</p>",
+    "<p style=\"color: red;\"><!--\u{E000}0-->{{ x }}</p><p \u{E000}0=\"\" style=\"color: red;\">{{ y }}</p>";
+    "content that looks like a placeholder"
+)]
+#[test_case(
+    "p{color:red}",
+    r#"<p {{ a }} title="&#xE000;0" class="&#57344;0">x</p><p {{ b }} title="&#xe000&#48;">y</p>"#,
+    "<p class=\"\u{E000}0\" {{ a }} title=\"\u{E000}0\" style=\"color: red;\">x</p><p {{ b }} title=\"\u{E000}0\" style=\"color: red;\">y</p>";
+    "character references that look like a placeholder"
+)]
+#[test_case(
+    "td{color:red}",
+    r#"<table><tr><td {{ name }}="x" {{ a }} = 'y' z>1</td></tr></table>"#,
+    r#"<table><tbody><tr><td {{ name }}="x" {{ a }} = 'y' z="" style="color: red;">1</td></tr></tbody></table>"#;
+    "template code as an attribute name"
+)]
+#[test_case(
+    "td{color:red}",
+    r#"<table><tr><td {{ x }}-suffix="y" data-{{ Key }}="z">1</td></tr></table>"#,
+    r#"<table><tbody><tr><td {{ x }}-suffix="y" data-{{ Key }}="z" style="color: red;">1</td></tr></tbody></table>"#;
+    "template code inside an attribute name"
+)]
+#[test_case(
+    "p{color:red}",
+    r#"<p a="x"{{ y }}>1</p><p {{ a }}="x"{{ b }} c>2</p>"#,
+    r#"<p a="x"{{ y }} style="color: red;">1</p><p {{ a }}="x"{{ b }} c="" style="color: red;">2</p>"#;
+    "template code next to an attribute"
+)]
+#[test_case(
+    "td{color:red}",
+    "<table><tr><td style={{ s }}>1</td><th style={{ s }}>2</th></tr></table>",
+    r#"<table><tbody><tr><td style="color: red;{{ s }}">1</td><th style={{ s }}>2</th></tr></tbody></table>"#;
+    "template code as the style attribute"
+)]
+#[test_case(
+    "td{color:red}",
+    r#"<table><tr><td {{ a }} style="color:blue" {{ b }}>1</td><td {% if a %}style="color:blue"{% endif %}>2</td></tr></table>"#,
+    r#"<table><tbody><tr><td {{ a }} style="color:blue" {{ b }}>1</td><td {% if a %}style="color:blue"{% endif %}>2</td></tr></tbody></table>"#;
+    "style attribute between template code"
+)]
+#[test_case(
+    "text{color:red}",
+    "<svg><use xlink:href={{ icon }}></use><text xml:lang={{ l }}>a</text></svg>",
+    r#"<svg><use xlink:href={{ icon }}></use><text xml:lang={{ l }} style="color: red;">a</text></svg>"#;
+    "template code as a namespaced attribute value"
+)]
+#[test_case(
+    "li{color:red}",
+    r#"<ul><li{% if first %} class="first"{% endif %}>a</li></ul>"#,
+    r#"<ul><li {% if first %} class="first"{% endif %} style="color: red;">a</li></ul>"#;
+    "template code after the tag name"
+)]
+#[test_case(
+    "a{color:red}",
+    r#"<a href="{% url "home" %}">x</a><a title='{{ t|default:'a' }}' class="{{ "c" }}">y</a>"#,
+    r#"<a href="{% url "home" %}" style="color: red;">x</a><a class="{{ "c" }}" title='{{ t|default:'a' }}' style="color: red;">y</a>"#;
+    "quotes inside template code in a quoted value"
+)]
+#[test_case(
+    "td{color:red}",
+    "<!--><table>{% for r in rows %}<tr><td>a</td></tr>{% endfor %}</table><!--->x-->",
+    r#"<!----><table>{% for r in rows %}<tbody><tr><td style="color: red;">a</td></tr>{% endfor %}</tbody></table><!---->x--&gt;"#;
+    "abruptly closed comments"
+)]
+#[test_case(
+    "td{color:red}",
+    "<svg><style/><script/></svg><table>{% for r in rows %}<tr><td>a</td></tr>{% endfor %}</table>",
+    r#"<svg><script></script></svg><table>{% for r in rows %}<tbody><tr><td style="color: red;">a</td></tr>{% endfor %}</tbody></table>"#;
+    "self-closed raw text elements in svg"
+)]
+#[test_case(
+    "p{margin:0}",
+    r#"<p style="{{ s|default("x") }}">a</p><p style='{{ s|default('x') }}'>b</p>"#,
+    r#"<p style="margin: 0;{{ s|default("x") }}">a</p><p style='margin: 0;{{ s|default('x') }}'>b</p>"#;
+    "quoted style attribute with quotes inside template code"
+)]
+#[test_case(
+    "a{color:red}",
+    r#"<a href='{% url "home" %}'>x</a><a href="<?= $a && $b ?>">y</a><a title="{{ a }}&amp;{{ b }}" class="{{ c }} x">z</a>"#,
+    r#"<a href='{% url "home" %}' style="color: red;">x</a><a href="<?= $a && $b ?>" style="color: red;">y</a><a class="{{ c }} x" title="{{ a }}&amp;{{ b }}" style="color: red;">z</a>"#;
+    "quoted values with template code the serializer would escape"
+)]
+#[test_case(
+    "td{color:red}",
+    "<![CDATA[x> <table>{% for r in rows %}<tr><td>a</td></tr>{% endfor %}</table>",
+    r#"<!--[CDATA[x--> <table>{% for r in rows %}<tbody><tr><td style="color: red;">a</td></tr>{% endfor %}</tbody></table>"#;
+    "cdata outside foreign content"
+)]
+#[test_case(
+    "td{color:red}",
+    "<!-- a --!> <table>{% for r in rows %}<tr><td>a</td></tr>{% endfor %}</table>",
+    r#"<!-- a --> <table>{% for r in rows %}<tbody><tr><td style="color: red;">a</td></tr>{% endfor %}</tbody></table>"#;
+    "comment closed with an exclamation mark"
+)]
+#[test_case(
+    "p{color:red}",
+    "<svg><foreignObject><textarea>{{ a }}</textarea></foreignObject></svg><math><mi><textarea>{{ b }}</textarea></mi></math><svg><p>x</p><title>{{ c<d }}</title>",
+    r#"<svg><foreignObject><textarea>{{ a }}</textarea></foreignObject></svg><math><mi><textarea>{{ b }}</textarea></mi></math><svg></svg><p style="color: red;">x</p><title>{{ c<d }}</title>"#;
+    "html inside foreign content"
+)]
+#[test_case(
+    "p{color:red}",
+    r#"<p style="{{ s }}">a</p><p style="{% if a %}color:blue{% endif %}">b</p><p style='font-family: "A"; {{ a & b }}'>c</p>"#,
+    r#"<p style="color: red;{{ s }}">a</p><p style="color: red;{% if a %}color:blue{% endif %}">b</p><p style='color: red;font-family: "A"; {{ a & b }}'>c</p>"#;
+    "quoted style attribute with template code"
+)]
+#[test_case(
+    "p{color:red}",
+    r#"<div><svg><path d="M0"/></div><script>var t = "<a {{ x }} b={{ y }}>";</script><svg></p><xmp><p {{ a }}></xmp>"#,
+    r#"<div><svg><path d="M0"></path></svg></div><script>var t = "<a {{ x }} b={{ y }}>";</script><svg></svg><p style="color: red;"></p><xmp><p {{ a }}></xmp>"#;
+    "elements closed where the scanner does not expect"
+)]
+#[test_case(
+    "b{color:red}",
+    r#"<svg><title><b class="{{ a & b }}">x</b></title></svg><svg><mi><iframe>{{ a < b }}</iframe></mi></svg>"#,
+    r#"<svg><title><b class="{{ a & b }}" style="color: red;">x</b></title></svg><svg><mi><iframe>{{ a < b }}</iframe></mi></svg>"#;
+    "integration points of svg and mathml"
+)]
+#[test_case(
+    "b{color:red}",
+    "<svg><foreignObject><![CDATA[ a > <b {{ b }}> ]]></foreignObject></svg>",
+    "<svg><foreignObject> a &gt; &lt;b {{ b }}&gt; </foreignObject></svg>";
+    "cdata inside an integration point"
+)]
+#[test_case(
+    "p{color:red}",
+    "<p>x</p><textarea>{{ a < b }}",
+    r#"<p style="color: red;">x</p><textarea>{{ a < b }}&lt;/body&gt;&lt;/html&gt;</textarea>"#;
+    "unclosed textarea"
+)]
+#[test_case(
+    "p{color:red}",
+    r#"<div><svg></span><textarea><b {% if a %}class="x"{% endif %}>t</b></textarea></svg></div><svg></span><script>{% if a < b %}x{% endif %}</script></svg>"#,
+    r#"<div><svg><textarea></textarea></svg><b {% if a %}class="x"{% endif %}>t</b></div><svg><script>{% if a < b %}x{% endif %}</script></svg>"#;
+    "stray end tags inside svg"
+)]
+#[test_case(
+    "p{margin:0}",
+    "<svg><style>{# c #}p{color:red}</style></svg><p>x</p>",
+    r#"<svg></svg><p style="margin: 0;color: red;">x</p>"#;
+    "svg style starting with template code"
+)]
+#[test_case(
+    "p{color:red}",
+    "<math><svg><desc><script><?php if ($a < 1) { ?>x<?php } ?></script></desc></svg></math>",
+    "<math><svg><desc><script><?php if ($a < 1) { ?>x<?php } ?></script></desc></svg></math>";
+    "svg inside math"
+)]
+#[test_case(
+    "p{color:red}",
+    "<svg><text><![CDATA[{{ a < b }}]]></text></svg><p data-b=\"{{ a\r\nb }}\">x</p>",
+    "<svg><text>{{ a < b }}</text></svg><p data-b=\"{{ a\r\nb }}\" style=\"color: red;\">x</p>";
+    "cdata and line breaks in template code"
+)]
+fn template_code(style: &str, body: &str, expected: &str) {
+    let html = html!(style, body);
+    assert_eq!(templates().build().inline(&html).unwrap(), html!(expected));
+}
+
+fn templates() -> InlineOptions<'static> {
+    CssInliner::options().template_syntax([
+        TemplateSyntax::Handlebars,
+        TemplateSyntax::Jinja,
+        TemplateSyntax::Erb,
+        TemplateSyntax::Php,
+        TemplateSyntax::Blade,
+        TemplateSyntax::Freemarker,
+    ])
+}
+
+#[test_case(
+    "<html><head><title>{{ subject }} & {{ a<b && c }}</title><style>p{color:{{ brand }}}</style></head><body><p>x</p><textarea>{% if a < b %}{{ a }}1{% endif %}</textarea></body></html>",
+    r#"<html><head><title>{{ subject }} &amp; {{ a<b && c }}</title></head><body><p style="color: {{ brand }};">x</p><textarea>{% if a < b %}{{ a }}1{% endif %}</textarea></body></html>"#;
+    "title and style"
+)]
+#[test_case(
+    "<html><head></head><body><p>x</p></body>{{ a }}y{{ b }}<p>z</p>{% if a %}<p>w</p>{% endif %}</html>",
+    r#"<html><head></head><body><p>x</p>{{ a }}y{{ b }}<p>z</p>{% if a %}<p>w</p>{% endif %}</body></html>"#;
+    "after the body"
+)]
+#[test_case(
+    "{{ greeting }} world<p>x</p>",
+    "<html><head></head><body>{{ greeting }} world<p>x</p></body></html>";
+    "text next to template code before the body"
+)]
+#[test_case(
+    "<table>a {{ x }} b<tr><td>y</td></tr></table>",
+    "<html><head></head><body>a  b<table>{{ x }}<tbody><tr><td>y</td></tr></tbody></table></body></html>";
+    "text next to template code inside a table"
+)]
+#[test_case(
+    "<table>{% for r in rows %}<tr><td>{{ r }}</td></tr>{% else %}No rows{% endfor %}</table>",
+    "<html><head></head><body>No rows<table>{% for r in rows %}<tbody><tr><td>{{ r }}</td></tr>{% else %}{% endfor %}</tbody></table></body></html>";
+    "loop with an else branch inside a table"
+)]
+#[test_case(
+    "{{ x }} < b<p>y</p>",
+    "<html><head></head><body>{{ x }} &lt; b<p>y</p></body></html>";
+    "less-than sign next to template code before the body"
+)]
+#[test_case(
+    "<head></head>{% if x %}<script src=\"t.js\"></script>{% endif %}<p>y</p>",
+    "<html><head></head><body>{% if x %}<script src=\"t.js\"></script>{% endif %}<p>y</p></body></html>";
+    "head element after the head"
+)]
+#[test_case(
+    "<html><head></head>{% block body %}<body><p>y</p></body>{% endblock %}</html>",
+    "<html><head></head>{% block body %}<body><p>y</p>{% endblock %}</body></html>";
+    "template code between the head and the body"
+)]
+#[test_case(
+    "<head></head>{{ y }}</head><meta><p>z</p>",
+    "<html><head></head><body>{{ y }}<meta><p>z</p></body></html>";
+    "head end tag after the head"
+)]
+#[test_case(
+    "<head></head><template>{{ x }}<meta></template>{{ y }}<meta><p>z</p>",
+    "<html><head><template>{{ x }}<meta></template></head><body>{{ y }}<meta><p>z</p></body></html>";
+    "template after the head"
+)]
+#[test_case(
+    "<table><tr><td></thead><table></table></td>{% for x in y %}</body><tr><td>a</td></tr>{% endfor %}</table>",
+    "<html><head></head><body><table><tbody><tr><td><table></table></td>{% for x in y %}</tr><tr><td>a</td></tr>{% endfor %}</tbody></table></body></html>";
+    "section end tag inside a cell"
+)]
+#[test_case(
+    "<head></head>{{ a }}<template>{{ b }}</template>",
+    "<html><head></head><body>{{ a }}<template>{{ b }}</template></body></html>";
+    "template after the head and template code"
+)]
+#[test_case(
+    "<table><caption>c<col><table></table></body>{{ a }}<p>x</p>{{ b }}",
+    "<html><head></head><body><table><caption>c</caption><colgroup><col></colgroup></table><table></table>{{ a }}<p>x</p>{{ b }}</body></html>";
+    "column inside a caption"
+)]
+#[test_case(
+    "<table><svg></table></body>{{ a }}<p>x</p>{{ b }}",
+    "<html><head></head><body><svg></svg><table></table>{{ a }}<p>x</p>{{ b }}</body></html>";
+    "table end tag inside svg"
+)]
+#[test_case(
+    "<table><template><caption></template><table></table></body>{{ a }}<p>x</p>",
+    "<html><head></head><body><table><template><caption></caption></template></table><table></table>{{ a }}<p>x</p></body></html>";
+    "caption inside a template inside a table"
+)]
+#[test_case(
+    "<head><template></head>{{ a }}</template><meta></head>{{ b }}<link rel=x>",
+    "<html><head><template>{{ a }}</template><meta></head><body>{{ b }}<link rel=\"x\"></body></html>";
+    "head end tag inside a template"
+)]
+#[test_case(
+    "<html><head></head><template>{{ a }}</template><meta name=x>{% if b %}<meta name=y>{% endif %}<body>c</body></html>",
+    "<html><head><template>{{ a }}</template><meta name=\"x\"></head><body>{% if b %}<meta name=\"y\">{% endif %}c</body></html>";
+    "head elements after a template after the head"
+)]
+#[test_case(
+    "<body><template><thead></body>{{ a }}<p>x</p>{{ b }}",
+    "<html><head></head><body><template><thead>{{ a }}{{ b }}</thead><p>x</p></template></body></html>";
+    "body end tag inside a template"
+)]
+#[test_case(
+    "<head></head>{% if a %}</template><meta name=m>{% endif %}",
+    "<html><head></head><body>{% if a %}<meta name=\"m\">{% endif %}</body></html>";
+    "template end tag without a template after the head"
+)]
+#[test_case(
+    "<html><body><p>x</p><svg><template/></svg></body>{% if a %} more{% endif %}",
+    "<html><head></head><body><p>x</p><svg><template></template></svg>{% if a %} more{% endif %}</body></html>";
+    "template inside svg"
+)]
+#[test_case(
+    "<body></body><template><thead>{{ a }}<p>x</p>{{ b }}",
+    "<html><head></head><body><template><thead>{{ a }}{{ b }}</thead><p>x</p></template></body></html>";
+    "template after the body"
+)]
+#[test_case(
+    "<html><head></head><template><p>x</p></template>{{ a }}<meta name=m>",
+    "<html><head><template><p>x</p></template></head><body>{{ a }}<meta name=\"m\"></body></html>";
+    "body elements inside a template after the head"
+)]
+#[test_case(
+    "<table><tr><td>x</tr><table></table></body>{{ a }} t",
+    "<html><head></head><body><table><tbody><tr><td>x</td></tr></tbody></table><table></table>{{ a }} t</body></html>";
+    "table start tag after a closed row"
+)]
+#[test_case(
+    "<template>{{ a }} x</template>{{ b }} y",
+    "<html><head><template>{{ a }} x</template></head><body>{{ b }} y</body></html>";
+    "text inside a template before the body"
+)]
+#[test_case(
+    "<table><table></table></body>{{ x }}</html>world",
+    "<html><head></head><body><table></table><table></table>{{ x }}world</body></html>";
+    "table start tag inside a table"
+)]
+#[test_case(
+    "<table>{% for r in rows %} {% if r %}<tr><td>{{ r }} kg</td></tr>{% endif %} {% endfor %}</table>",
+    "<html><head></head><body><table>{% for r in rows %} {% if r %}<tbody><tr><td>{{ r }} kg</td></tr>{% endif %} {% endfor %}</tbody></table></body></html>";
+    "template code next to template code inside a table"
+)]
+#[test_case(
+    "<html><body><p>x</p></body></html>y {{ a }}",
+    "<html><head></head><body><p>x</p>y {{ a }}</body></html>";
+    "text before template code at the end"
+)]
+#[test_case(
+    "<html><body><p>x</p></body></html>{{ a }}\n{{ b }}",
+    "<html><head></head><body><p>x</p></body></html>{{ a }}\n{{ b }}";
+    "whitespace between template code at the end"
+)]
+#[test_case(
+    "<html><body><table>{% for r in rows %}<tr><td>a</td></tr></body></html>{% endfor %}</table>",
+    "<html><head></head><body><table>{% for r in rows %}<tbody><tr><td>a</td></tr>{% endfor %}</tbody></table></body></html>";
+    "end of the body inside a table"
+)]
+#[test_case(
+    "<html><head>{% block head %}<style>p{color:red}</style>{% endblock %}</head><body><p>x</p></body></html>",
+    r#"<html><head>{% block head %}{% endblock %}</head><body><p style="color: red;">x</p></body></html>"#;
+    "block in head"
+)]
+#[test_case(
+    "{% extends 'base.html' %}<html><head></head><body><p>x</p></body></html>{% block footer %}",
+    "{% extends 'base.html' %}<html><head></head><body><p>x</p></body></html>{% block footer %}";
+    "outside html"
+)]
+#[test_case(
+    "<html><body><p>x</p><title>{{ a }}",
+    "<html><head></head><body><p>x</p><title>{{ a }}</title></body></html>";
+    "unclosed title at the end"
+)]
+#[test_case(
+    "<html><body><table><caption>c</caption>{% for x in xs %}<tr><td>1</td></tr>{% endfor %}<tfoot><tr><td>{{ a }}</td></tr></tfoot></table></body></html>",
+    "<html><head></head><body><table><caption>c</caption>{% for x in xs %}<tbody><tr><td>1</td></tr>{% endfor %}</tbody><tfoot><tr><td>{{ a }}</td></tr></tfoot></table></body></html>";
+    "table caption and footer"
+)]
+#[test_case(
+    "<html><body><table><template><template><tr><td>{{ a }}</td></tr></template></template></table></body></html>",
+    "<html><head></head><body><table><template><template><tr><td>{{ a }}</td></tr></template></template></table></body></html>";
+    "nested templates in a table"
+)]
+#[test_case(
+    "{{ a }} {{ b }}x<p>y</p>",
+    "<html><head></head><body>{{ a }} {{ b }}x<p>y</p></body></html>";
+    "template code before text"
+)]
+#[test_case(
+    "{{ a }} {{ b }}",
+    "{{ a }} {{ b }}<html><head></head><body></body></html>";
+    "only template code"
+)]
+#[test_case(
+    "{{ a }} {{ b }} <p>x</p>",
+    "{{ a }} {{ b }}<html><head></head><body><p>x</p></body></html>";
+    "template code before an element"
+)]
+#[test_case(
+    "<html><head></head>{{ a }}<meta {{ b }}><body><p>x</p></body></html>",
+    "<html><head></head><body>{{ a }}<meta {{ b }}><p>x</p></body></html>";
+    "head element with template code after the head"
+)]
+#[test_case(
+    "<html><body><p>{% a</p><p>{% b</p><p>{{ c }}</p></body></html>",
+    "<html><head></head><body><p>{% a</p><p>{% b</p><p>{{ c }}</p></body></html>";
+    "unclosed template code"
+)]
+#[test_case(
+    "<html><body><!-- a -- b --><p>{{ x }}</p></body></html>",
+    "<html><head></head><body><!-- a -- b --><p>{{ x }}</p></body></html>";
+    "comment with dashes"
+)]
+#[test_case(
+    r#"<?xml version="1.0"?><html><body><p>{{ x }}</p></body></html>"#,
+    r#"<!--?xml version="1.0"?--><html><head></head><body><p>{{ x }}</p></body></html>"#;
+    "processing instruction"
+)]
+#[test_case(
+    "<html><body><p>a</>{{ x }}</ p>b</p><p>{{ y }}</",
+    "<html><head></head><body><p>a{{ x }}<!-- p-->b</p><p>{{ y }}&lt;/</p></body></html>";
+    "malformed end tags"
+)]
+#[test_case(
+    "<html><body><plaintext>{{ x }}",
+    "<html><head></head><body><plaintext>{{ x }}</plaintext></body></html>";
+    "plaintext"
+)]
+#[test_case(
+    r#"<html><body><p a="{{ x }}"b="y">z</p><p a=>{{ x }}</p a="{{ y }}"><p title="{ a $b">z</p></body></html>"#,
+    r#"<html><head></head><body><p a="{{ x }}" b="y">z</p><p a="">{{ x }}</p><p title="{ a $b">z</p></body></html>"#;
+    "unusual attributes"
+)]
+#[test_case(
+    r#"<html><body><svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg"><a xlink:href="{{ u }}" xml:lang="en">t</a></svg></body></html>"#,
+    r#"<html><head></head><body><svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg"><a xlink:href="{{ u }}" xml:lang="en">t</a></svg></body></html>"#;
+    "namespaced attributes"
+)]
+#[test_case(
+    "<html><body><svg><foreignObject><p><![CDATA[a {{ x }} b]]></p><p><![CDATA[><a title={{ x }} {{ y }}>t</a>]]></p></foreignObject></svg></body></html>",
+    r#"<html><head></head><body><svg><foreignObject><p><!--[CDATA[a {{ x }} b]]--></p><p><!--[CDATA[--><a title="{{ x }}" {{ y }}="">t</a>]]&gt;</p></foreignObject></svg></body></html>"#;
+    "cdata inside foreignobject"
+)]
+#[test_case(
+    "<html><body><svg><style><!--c-->{{ x }}</style></svg></body></html>",
+    "<html><head></head><body><svg></svg></body></html>";
+    "svg style starting with a comment"
+)]
+#[test_case(
+    "<html><body><svg><style>{{ x }}<!--c--></style></svg></body></html>",
+    "<html><head></head><body><svg></svg></body></html>";
+    "svg style with template code and a comment"
+)]
+fn template_code_document(html: &str, expected: &str) {
+    assert_eq!(templates().build().inline(html).unwrap(), expected);
+}
+
+#[test]
+fn template_code_fragment() {
+    let inlined = templates()
+        .build()
+        .inline_fragment(
+            "<table>{% for x in xs %}<tr><td>{{ x }}</td></tr>{% endfor %}</table>",
+            "td{color:red}",
+        )
+        .unwrap();
+    assert_eq!(
+        inlined,
+        r#"<table>{% for x in xs %}<tbody><tr><td style="color: red;">{{ x }}</td></tr>{% endfor %}</tbody></table>"#
+    );
+}
+
+#[test_case(
+    false,
+    r#"<table><tr><td {% if wide %}width="100"{% endif %}>1</td><td>2</td></tr></table>"#,
+    r#"<table><tbody><tr><td {% if wide %}width="100"{% endif %} style="width: 50px;">1</td><td width="50" style="width: 50px;">2</td></tr></tbody></table>"#;
+    "width between template code"
+)]
+#[test_case(
+    false,
+    r#"<table><tr><td style="height:20px" {% if tall %}height="9"{% endif %}>1</td></tr></table>"#,
+    r#"<table><tbody><tr><td width="50" style="width: 50px;height: 20px" {% if tall %}height="9"{% endif %}>1</td></tr></tbody></table>"#;
+    "height between template code"
+)]
+#[test_case(
+    false,
+    r#"<table><tr><td style="width:{{ w }}px">1</td><td style="width:100px;{{ s }}">2</td></tr></table>"#,
+    r#"<table><tbody><tr><td style="width: 50px;width:{{ w }}px">1</td><td width="100" style="width: 50px;width:100px;{{ s }}">2</td></tr></tbody></table>"#;
+    "width in a style attribute with template code"
+)]
+#[test_case(
+    true,
+    "<table><tr><td style={{ s }}>1</td></tr></table>",
+    r#"<table><tbody><tr><td width="50" style="width:50px;{{ s }}">1</td></tr></tbody></table>"#;
+    "minified style with template code"
+)]
+fn template_code_dimension_attributes(minify_css: bool, body: &str, expected: &str) {
+    let html = html!("td{width:50px}", body);
+    let inlined = templates()
+        .apply_width_attributes(true)
+        .apply_height_attributes(true)
+        .minify_css(minify_css)
+        .build()
+        .inline(&html)
+        .unwrap();
+    assert_eq!(inlined, html!(expected));
+}
+
+#[test]
+fn template_code_with_every_private_use_character() {
+    let text: String = ('\u{E000}'..='\u{F8FF}').collect();
+    let html = html!("p{color:red}", &format!("<p>{text}{{{{ x }}}}</p>"));
+    assert_eq!(
+        templates().build().inline(&html).unwrap(),
+        CssInliner::options().build().inline(&html).unwrap()
+    );
+}
+
+#[test_case(
+    "<div class=a style={{ s }}>A</div>",
+    ".a { background: url(a.png) }",
+    r#"<div class="a" style="background: url(https://example.com/mail/a.png);{{ s }}">A</div>"#;
+    "unquoted"
+)]
+#[test_case(
+    "<div class=a style='{{ s }}'>A</div>",
+    ".a { font-family: 'A'; background: url(a.png) }",
+    "<div class=\"a\" style='font-family: &#39;A&#39;;background: url(https://example.com/mail/a.png);{{ s }}'>A</div>";
+    "single quoted"
+)]
+#[test_case(
+    r#"<div class=a style="{{ s }}">A</div>"#,
+    ".a {}",
+    r#"<div class="a" style="{{ s }}">A</div>"#;
+    "no inlined declarations"
+)]
+fn template_code_style_with_rewritten_urls(fragment: &str, css: &str, expected: &str) {
+    let inlined = templates()
+        .rewrite_urls_against(Url::parse("https://example.com/mail/").expect("Invalid URL"))
+        .build()
+        .inline_fragment(fragment, css)
+        .unwrap();
+    assert_eq!(inlined, expected);
+}
+
+#[test]
+fn template_code_urls_with_rewritten_urls() {
+    let inlined = templates()
+        .rewrite_urls_against(Url::parse("https://example.com/mail/").expect("Invalid URL"))
+        .build()
+        .inline_fragment(
+            r#"<a href="x/<?= $a ?>">A</a><a href="/u?id={!! $id !!}">B</a><img srcset="img/<?= $a ?>.png 1x"><svg><image xlink:href="img/<?= $a ?>.png"></image></svg><a href="a.png">C</a>"#,
+            "",
+        )
+        .unwrap();
+    assert_eq!(
+        inlined,
+        r#"<a href="x/<?= $a ?>">A</a><a href="/u?id={!! $id !!}">B</a><img srcset="img/<?= $a ?>.png 1x"><svg><image xlink:href="img/<?= $a ?>.png"></image></svg><a href="https://example.com/mail/a.png">C</a>"#
+    );
+}
+
+#[test_case(
+    true,
+    r#"<svg><style>.a{color:red} {{ x }} .b{color:blue}</style></svg><p class="a">x</p>"#,
+    r#"<svg><style>.a{color:red} {{ x }} .b{color:blue}</style></svg><p class="a" style="color: red;">x</p>"#;
+    "svg style with template code"
+)]
+#[test_case(
+    true,
+    "<svg><style>circle{fill:red}<!-- c -->rect{fill:blue}</style><circle/></svg>",
+    r#"<svg><style><!-- c -->rect{fill:blue}</style><circle style="fill: red;"></circle></svg>"#;
+    "svg style with a comment"
+)]
+#[test_case(
+    false,
+    "<svg width=24/><style>{% if a < b %}x{% endif %}</style></svg>",
+    r#"<svg width="24/"><style>{% if a < b %}x{% endif %}</style></svg>"#;
+    "unquoted value ending with a slash"
+)]
+fn template_code_kept_style_tags(remove_inlined_selectors: bool, body: &str, expected: &str) {
+    let inlined = templates()
+        .keep_style_tags(true)
+        .remove_inlined_selectors(remove_inlined_selectors)
+        .build()
+        .inline(&html!(body))
+        .unwrap();
+    assert_eq!(inlined, html!(expected));
+}
+
+#[test]
+fn template_code_is_parsed_as_html_by_default() {
+    let html = html!(
+        "td{color:red}",
+        "<table>{% for x in xs %}<tr><td>{{ x }}</td></tr>{% endfor %}</table>"
+    );
+    assert_eq!(
+        inline(&html).unwrap(),
+        html!(
+            r#"{% for x in xs %}{% endfor %}<table><tbody><tr><td style="color: red;">{{ x }}</td></tr></tbody></table>"#
+        )
+    );
+}
+
+#[test_case(
+    vec![TemplateSyntax::custom("{", "}")],
+    "<table>{foreach $rows as $r}<tr><td>{$r.name}</td></tr>{/foreach}</table>",
+    r#"<table>{foreach $rows as $r}<tbody><tr><td style="color: red;">{$r.name}</td></tr>{/foreach}</tbody></table>"#;
+    "smarty"
+)]
+#[test_case(
+    vec![TemplateSyntax::custom("", "}")],
+    "<table>{foreach}<tr><td>1</td></tr></table>",
+    r#"{foreach}<table><tbody><tr><td style="color: red;">1</td></tr></tbody></table>"#;
+    "empty delimiter matches nothing"
+)]
+#[test_case(
+    vec![TemplateSyntax::Erb],
+    "<table><% rows.each do |r| %><tr><td><%= r.name %></td></tr><% end %></table>",
+    r#"<table><% rows.each do |r| %><tbody><tr><td style="color: red;"><%= r.name %></td></tr><% end %></tbody></table>"#;
+    "erb"
+)]
+#[test_case(
+    vec![TemplateSyntax::Jinja, TemplateSyntax::Freemarker, TemplateSyntax::custom("[[", "]]")],
+    "<table>[[ each ]]<tr><td>{{ a }} ${b}</td></tr>[[ end ]]</table>",
+    r#"<table>[[ each ]]<tbody><tr><td style="color: red;">{{ a }} ${b}</td></tr>[[ end ]]</tbody></table>"#;
+    "several syntaxes"
+)]
+fn listed_template_syntax(syntax: Vec<TemplateSyntax>, body: &str, expected: &str) {
+    let inlined = CssInliner::options()
+        .template_syntax(syntax)
+        .build()
+        .inline(&html!("td{color:red}", body))
+        .unwrap();
+    assert_eq!(inlined, html!(expected));
+}
+
+#[test]
+fn only_listed_template_syntax_is_kept() {
+    let inlined = CssInliner::options()
+        .template_syntax([TemplateSyntax::Jinja])
+        .build()
+        .inline(&html!(
+            "p{color:red}",
+            "<p>{% if a %}<% if a<b %>{% endif %}</p>"
+        ))
+        .unwrap();
+    assert_eq!(
+        inlined,
+        html!(r#"<p style="color: red;">{% if a %}&lt;% if a<b %="">{% endif %}</b></p>"#)
+    );
+}
+
+#[test_case("handlebars", Ok(TemplateSyntax::Handlebars))]
+#[test_case("jinja", Ok(TemplateSyntax::Jinja))]
+#[test_case("erb", Ok(TemplateSyntax::Erb))]
+#[test_case("php", Ok(TemplateSyntax::Php))]
+#[test_case("blade", Ok(TemplateSyntax::Blade))]
+#[test_case("freemarker", Ok(TemplateSyntax::Freemarker))]
+#[test_case("django", Err("unknown template syntax `django`, expected one of: handlebars, jinja, erb, php, blade, freemarker".to_string()))]
+fn template_syntax_from_name(name: &str, expected: Result<TemplateSyntax, String>) {
+    assert_eq!(
+        name.parse::<TemplateSyntax>()
+            .map_err(|error| error.to_string()),
+        expected
+    );
 }

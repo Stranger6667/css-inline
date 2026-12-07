@@ -1,4 +1,4 @@
-use css_inline::{InlineError, InlineOptions, Url};
+use css_inline::{InlineError, InlineOptions, TemplateSyntax, Url};
 use libc::{c_char, size_t};
 use std::{borrow::Cow, cmp, ffi::CStr, io::Write, num::NonZeroUsize, ptr, str::Utf8Error};
 
@@ -30,6 +30,8 @@ pub enum CssResult {
     UnsupportedFragmentOption,
     /// Stylesheet cache passed to a one-shot function; it is only supported by css_inliner_new.
     CacheRequiresInliner,
+    /// Unknown template syntax name, or template delimiters that are NULL or not UTF-8.
+    InvalidTemplateSyntax,
 }
 
 impl From<InlineError> for CssResult {
@@ -67,6 +69,7 @@ pub struct CssInlinerOptions {
     remove_unused_at_rules: bool,
     keep_ids: bool,
     rewrite_urls_against: Option<Url>,
+    template_syntax: Vec<TemplateSyntax>,
 }
 
 impl CssInlinerOptions {
@@ -91,6 +94,7 @@ impl CssInlinerOptions {
             .keep_ids(self.keep_ids)
             .rewrite_urls_against(self.rewrite_urls_against.clone())
             .media_type(self.media_type.clone().map(Cow::Owned))
+            .template_syntax(self.template_syntax.iter().cloned())
     }
 }
 
@@ -119,6 +123,7 @@ pub extern "C" fn css_inliner_options_new() -> *mut CssInlinerOptions {
         remove_unused_at_rules: false,
         keep_ids: true,
         rewrite_urls_against: None,
+        template_syntax: Vec::new(),
     }))
 }
 
@@ -393,6 +398,56 @@ pub unsafe extern "C" fn css_inliner_options_set_rewrite_urls_against(
         Err(error) => return error,
     };
     set_option!(options, rewrite_urls_against, rewrite_urls_against)
+}
+
+/// @brief Keep template code in this syntax as written, for HTML that a template engine renders
+/// after inlining: `handlebars`, `jinja`, `erb`, `php`, `blade` or `freemarker`. Call it once per syntax.
+/// @return CSS_RESULT_INVALID_TEMPLATE_SYNTAX if @p name is NULL or not one of these names,
+/// CSS_RESULT_NULL_OPTIONS if @p options is NULL.
+#[allow(clippy::missing_safety_doc)]
+#[must_use]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn css_inliner_options_add_template_syntax(
+    options: *mut CssInlinerOptions,
+    name: *const c_char,
+) -> CssResult {
+    let Ok(Some(name)) = (unsafe { optional_string(name) }) else {
+        return CssResult::InvalidTemplateSyntax;
+    };
+    let Ok(syntax) = name.parse() else {
+        return CssResult::InvalidTemplateSyntax;
+    };
+    let Some(options) = (unsafe { options.as_mut() }) else {
+        return CssResult::NullOptions;
+    };
+    options.template_syntax.push(syntax);
+    CssResult::Ok
+}
+
+/// @brief Keep template code from @p start to the nearest @p end as written, e.g. `{` and `}` for
+/// Smarty. Call it once per pair.
+/// @return CSS_RESULT_INVALID_TEMPLATE_SYNTAX if @p start or @p end is NULL or not UTF-8,
+/// CSS_RESULT_NULL_OPTIONS if @p options is NULL.
+#[allow(clippy::missing_safety_doc)]
+#[must_use]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn css_inliner_options_add_template_delimiters(
+    options: *mut CssInlinerOptions,
+    start: *const c_char,
+    end: *const c_char,
+) -> CssResult {
+    let (Ok(Some(start)), Ok(Some(end))) = (unsafe { optional_string(start) }, unsafe {
+        optional_string(end)
+    }) else {
+        return CssResult::InvalidTemplateSyntax;
+    };
+    let Some(options) = (unsafe { options.as_mut() }) else {
+        return CssResult::NullOptions;
+    };
+    options
+        .template_syntax
+        .push(TemplateSyntax::custom(start, end));
+    CssResult::Ok
 }
 
 macro_rules! one_shot_inliner {

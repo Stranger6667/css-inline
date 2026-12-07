@@ -6,6 +6,7 @@ use super::{
     parser,
     selectors::{ParseError, Selector},
     serializer::serialize_to,
+    templates::{TemplateDelimiters, Templates},
     variables::{contains_var, CssVariables},
     InliningMode,
 };
@@ -15,6 +16,7 @@ use rustc_hash::FxHashMap;
 use selectors::{context::SelectorCaches, parser::Component};
 use smallvec::SmallVec;
 use std::{
+    borrow::Cow,
     cell::{Cell, OnceCell},
     fmt,
     fmt::Formatter,
@@ -82,6 +84,8 @@ pub(crate) struct Document<'i> {
     ancestor_names: OnceCell<Vec<NameSet>>,
     /// Candidates checked before `ancestor_names` was built.
     ancestor_demand: Cell<usize>,
+    /// Template code the parser saw as placeholders.
+    pub(crate) templates: Option<Templates>,
 }
 
 impl fmt::Debug for Document<'_> {
@@ -96,12 +100,22 @@ impl fmt::Debug for Document<'_> {
 }
 
 impl<'i> Document<'i> {
+    #[cfg(test)]
     pub(crate) fn parse_with_options(
         html: &'i str,
         preallocate_node_capacity: usize,
         mode: InliningMode,
     ) -> Document<'i> {
-        parser::parse_with_options(html, preallocate_node_capacity, mode)
+        parser::parse_with_options(html, preallocate_node_capacity, mode, None)
+    }
+
+    pub(crate) fn parse_with_templates(
+        html: &'i str,
+        preallocate_node_capacity: usize,
+        mode: InliningMode,
+        templates: Option<&TemplateDelimiters>,
+    ) -> Document<'i> {
+        parser::parse_with_options(html, preallocate_node_capacity, mode, templates)
     }
 
     pub(super) fn with_capacity(input: &'i str, capacity: usize) -> Self {
@@ -126,6 +140,7 @@ impl<'i> Document<'i> {
             by_attribute: OnceCell::new(),
             ancestor_names: OnceCell::new(),
             ancestor_demand: Cell::new(0),
+            templates: None,
         }
     }
 
@@ -144,32 +159,50 @@ impl<'i> Document<'i> {
     }
 
     /// Iterator over blocks of CSS defined inside `style` tags.
-    pub(crate) fn styles(&self) -> impl Iterator<Item = (NodeId, &str)> + '_ {
-        self.styles.iter().filter_map(|node_id| {
-            self[*node_id]
-                .first_child
-                .and_then(|child_id| self.text(child_id).map(|text| (*node_id, text)))
+    pub(crate) fn styles(&self) -> impl Iterator<Item = (NodeId, Cow<'_, str>)> + '_ {
+        self.style_contents().map(|(node_id, css)| match css {
+            StyleContent::Text(text) => (node_id, Cow::Borrowed(text.as_str(self.input))),
+            StyleContent::Joined(css) => (node_id, Cow::Owned(css)),
         })
-    }
-
-    /// The text of a text node.
-    #[inline]
-    pub(crate) fn text(&self, node_id: NodeId) -> Option<&str> {
-        match &self[node_id].data {
-            NodeData::Text { text } => Some(text.as_str(self.input)),
-            _ => None,
-        }
     }
 
     /// The text of each `style` tag, sharing its buffer with the document or the input.
     pub(crate) fn style_texts(&self) -> impl Iterator<Item = Text> + '_ {
+        self.style_contents().map(|(_, css)| match css {
+            StyleContent::Text(text) => text.clone(),
+            StyleContent::Joined(css) => Text::Owned(StrTendril::from(css)),
+        })
+    }
+
+    fn style_contents(&self) -> impl Iterator<Item = (NodeId, StyleContent<'_>)> + '_ {
         self.styles.iter().filter_map(|node_id| {
-            self[*node_id]
-                .first_child
-                .and_then(|child_id| match &self[child_id].data {
-                    NodeData::Text { text } => Some(text.clone()),
-                    _ => None,
-                })
+            let first = self[*node_id].first_child?;
+            let first_text = match &self[first].data {
+                NodeData::Text { text } => Some(text),
+                NodeData::Template { .. } => None,
+                _ => return None,
+            };
+            // Template code inside `<svg>` splits the CSS into several nodes
+            let mut has_template = first_text.is_none();
+            let mut next = self[first].next_sibling;
+            while let Some(id) = next {
+                has_template |= matches!(self[id].data, NodeData::Template { .. });
+                next = self[id].next_sibling;
+            }
+            if let (Some(text), false) = (first_text, has_template) {
+                return Some((*node_id, StyleContent::Text(text)));
+            }
+            let mut css = String::new();
+            let mut next = Some(first);
+            while let Some(id) = next {
+                match &self[id].data {
+                    NodeData::Text { text } => css.push_str(text.as_str(self.input)),
+                    NodeData::Template { text } => css.push_str(text),
+                    _ => {}
+                }
+                next = self[id].next_sibling;
+            }
+            Some((*node_id, StyleContent::Joined(css)))
         })
     }
 
@@ -687,6 +720,14 @@ impl<'i> Document<'i> {
     ) -> Result<Select<'a, 'c>, ParseError> {
         select(self, selectors, caches)
     }
+}
+
+/// The CSS of a `style` tag.
+enum StyleContent<'a> {
+    /// The text node holding all of it.
+    Text(&'a Text),
+    /// Text and template code from several nodes.
+    Joined(String),
 }
 
 impl std::ops::Index<NodeId> for Document<'_> {

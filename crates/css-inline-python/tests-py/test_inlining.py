@@ -299,6 +299,33 @@ EXPECTED_INLINED_FRAGMENT = (
 )
 
 
+@pytest.mark.parametrize(
+    "kwargs, body, expected",
+    (
+        (
+            {"template_syntax": ["jinja"]},
+            "<table>{% for x in xs %}<tr><td>{{ x }}</td></tr>{% endfor %}</table>",
+            '<table>{% for x in xs %}<tbody><tr><td style="color: red;">{{ x }}</td></tr>{% endfor %}</tbody></table>',
+        ),
+        (
+            {"template_delimiters": [("[[", "]]")]},
+            "<table>[[ for x ]]<tr><td>[[ x ]]</td></tr>[[ end ]]</table>",
+            '<table>[[ for x ]]<tbody><tr><td style="color: red;">[[ x ]]</td></tr>[[ end ]]</tbody></table>',
+        ),
+    ),
+)
+def test_template_syntax(kwargs, body, expected):
+    html = make_html("td { color: red; }", body)
+    result = css_inline.inline(html, **kwargs)
+    assert result == f"<html><head></head><body>{expected}</body></html>"
+    assert css_inline.CSSInliner(**kwargs).inline(html) == result
+
+
+def test_unknown_template_syntax():
+    with pytest.raises(ValueError, match="unknown template syntax `django`"):
+        css_inline.CSSInliner(template_syntax=["django"])
+
+
 def test_inline_fragment():
     assert css_inline.inline_fragment(FRAGMENT, CSS) == EXPECTED_INLINED_FRAGMENT
 

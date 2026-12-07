@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- `css_inliner_options_add_template_syntax()` and `css_inliner_options_add_template_delimiters()` to keep template code, such as `{% for %}` around table rows or `<% if a < b %>`, as written for HTML that a template engine renders after inlining.
+
 ### Fixed
 
 - Wrong value inlined when declarations of one property differ in letter case, such as `color` and `COLOR`.

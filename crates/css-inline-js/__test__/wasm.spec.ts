@@ -178,6 +178,26 @@ test("media type", (t) => {
   );
 });
 
+test("template syntax", (t) => {
+  t.is(
+    inline(
+      "<html><head><style>td { color:red; }</style></head><body><table>{% for x in xs %}<tr><td>[[ x ]]</td></tr>{% endfor %}</table></body></html>",
+      { templateSyntax: ["jinja"], templateDelimiters: [["[[", "]]"]] },
+    ),
+    '<html><head></head><body><table>{% for x in xs %}<tbody><tr><td style="color: red;">[[ x ]]</td></tr>{% endfor %}</tbody></table></body></html>',
+  );
+});
+
+test("unknown template syntax", (t) => {
+  const error = t.throws(() => {
+    inline("<html></html>", { templateSyntax: ["django"] });
+  });
+  t.is(
+    error.message,
+    "unknown template syntax `django`, expected one of: handlebars, jinja, erb, php, blade, freemarker",
+  );
+});
+
 test("resolve css variables", (t) => {
   const result = inline(cssVariablesHtml, { resolveCssVariables: true });
   t.is(

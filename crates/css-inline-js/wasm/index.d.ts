@@ -21,6 +21,8 @@ export interface InlineOptions {
 	removeUnusedAtRules?: boolean;
 	keepIds?: boolean;
 	rewriteUrlsAgainst?: string;
+	templateSyntax?: string[];
+	templateDelimiters?: [string, string][];
 }
 export class CssInliner {
 	constructor(options?: InlineOptions);

@@ -1,5 +1,11 @@
 package org.cssinline;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+
 /** Configuration options for CSS inlining. */
 public final class CssInlineConfig {
 	/** Whether to inline CSS from "style" tags. */
@@ -54,12 +60,17 @@ public final class CssInlineConfig {
 	private final boolean keepIds;
 	/** Rewrite relative URLs to absolute ones against this base. */
 	private final String rewriteUrlsAgainst;
+	/** Lowercase names of the template syntaxes whose code is kept as written. */
+	private final String[] templateSyntax;
+	/** Start and end delimiters of template code kept as written, one pair after another. */
+	private final String[] templateDelimiters;
 
 	private CssInlineConfig(boolean inlineStyleTags, boolean keepStyleTags, boolean keepLinkTags,
 			boolean keepAtRules, boolean minifyCss, boolean loadRemoteStylesheets, String baseUrl, String extraCss,
 			int cacheSize, int preallocateNodeCapacity, boolean removeInlinedSelectors,
 			boolean applyWidthAttributes, boolean applyHeightAttributes, boolean resolveCssVariables,
-			String mediaType, boolean keepClasses, boolean removeUnusedAtRules, boolean keepIds, String rewriteUrlsAgainst) {
+			String mediaType, boolean keepClasses, boolean removeUnusedAtRules, boolean keepIds, String rewriteUrlsAgainst,
+			String[] templateSyntax, String[] templateDelimiters) {
 		this.inlineStyleTags = inlineStyleTags;
 		this.keepStyleTags = keepStyleTags;
 		this.keepLinkTags = keepLinkTags;
@@ -79,6 +90,8 @@ public final class CssInlineConfig {
 		this.removeUnusedAtRules = removeUnusedAtRules;
 		this.keepIds = keepIds;
 		this.rewriteUrlsAgainst = rewriteUrlsAgainst;
+		this.templateSyntax = templateSyntax;
+		this.templateDelimiters = templateDelimiters;
 	}
 
 	int cacheSize() {
@@ -105,7 +118,9 @@ public final class CssInlineConfig {
 				+ ", keepClasses=" + keepClasses
 				+ ", removeUnusedAtRules=" + removeUnusedAtRules
 				+ ", keepIds=" + keepIds
-				+ ", rewriteUrlsAgainst=" + rewriteUrlsAgainst + "}";
+				+ ", rewriteUrlsAgainst=" + rewriteUrlsAgainst
+				+ ", templateSyntax=" + Arrays.toString(templateSyntax)
+				+ ", templateDelimiters=" + Arrays.toString(templateDelimiters) + "}";
 	}
 
 	/**
@@ -131,6 +146,8 @@ public final class CssInlineConfig {
 		private boolean removeUnusedAtRules = false;
 		private boolean keepIds = true;
 		private String rewriteUrlsAgainst = null;
+		private final List<String> templateSyntax = new ArrayList<>();
+		private final List<String> templateDelimiters = new ArrayList<>();
 
 		/**
 		 * Creates a new builder with default configuration values.
@@ -373,6 +390,35 @@ public final class CssInlineConfig {
 		}
 
 		/**
+		 * Keep template code in these syntaxes as written, for HTML that a template engine renders after inlining.
+		 *
+		 * @param syntaxes template syntaxes; replaces the ones set before
+		 * @return this builder instance for method chaining
+		 */
+		public Builder setTemplateSyntax(TemplateSyntax... syntaxes) {
+			this.templateSyntax.clear();
+			for (TemplateSyntax syntax : syntaxes) {
+				this.templateSyntax.add(syntax.name().toLowerCase(Locale.ROOT));
+			}
+			return this;
+		}
+
+		/**
+		 * Keep template code from {@code start} to the nearest {@code end} as written, e.g. "{" and "}" for Smarty.
+		 * Can be called multiple times.
+		 *
+		 * @param start delimiter that opens template code
+		 * @param end delimiter that closes template code
+		 * @return this builder instance for method chaining
+		 * @throws NullPointerException if a delimiter is null
+		 */
+		public Builder addTemplateDelimiters(String start, String end) {
+			this.templateDelimiters.add(Objects.requireNonNull(start, "start"));
+			this.templateDelimiters.add(Objects.requireNonNull(end, "end"));
+			return this;
+		}
+
+		/**
 		 * Creates a new {@link CssInlineConfig} instance with the current builder settings.
 		 *
 		 * @return a new immutable configuration instance
@@ -380,7 +426,8 @@ public final class CssInlineConfig {
 		public CssInlineConfig build() {
 			return new CssInlineConfig(inlineStyleTags, keepStyleTags, keepLinkTags, keepAtRules, minifyCss, loadRemoteStylesheets, baseUrl,
 					extraCss, cacheSize, preallocateNodeCapacity, removeInlinedSelectors, applyWidthAttributes, applyHeightAttributes,
-					resolveCssVariables, mediaType, keepClasses, removeUnusedAtRules, keepIds, rewriteUrlsAgainst);
+					resolveCssVariables, mediaType, keepClasses, removeUnusedAtRules, keepIds, rewriteUrlsAgainst,
+					templateSyntax.toArray(new String[0]), templateDelimiters.toArray(new String[0]));
 		}
 	}
 }

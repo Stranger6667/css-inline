@@ -93,6 +93,8 @@ struct Options {
     keep_ids: Option<bool>,
     /// Rewrite relative URLs to absolute ones against this base.
     rewrite_urls_against: Option<String>,
+    /// Template syntaxes whose code is kept as written.
+    template_syntax: Vec<rust_inline::TemplateSyntax>,
 }
 
 /// Names of the `Options` fields.
@@ -116,6 +118,8 @@ const OPTION_NAMES: &[&str] = &[
     "remove_unused_at_rules",
     "keep_ids",
     "rewrite_urls_against",
+    "template_syntax",
+    "template_delimiters",
 ];
 
 fn check_option_names(ruby: &Ruby, hash: RHash, allowed: &[&str]) -> RubyResult<()> {
@@ -149,6 +153,26 @@ fn bool_option(ruby: &Ruby, hash: RHash, name: &str) -> RubyResult<Option<bool>>
     }
 }
 
+/// Template syntaxes from preset names and start and end delimiter pairs.
+fn template_syntax(ruby: &Ruby, hash: RHash) -> RubyResult<Vec<rust_inline::TemplateSyntax>> {
+    let mut syntax = Vec::new();
+    let names = hash.aref::<_, Option<Vec<String>>>(ruby.to_symbol("template_syntax"))?;
+    for name in names.unwrap_or_default() {
+        syntax.push(
+            name.parse()
+                .map_err(|error: rust_inline::ParseTemplateSyntaxError| {
+                    magnus::Error::new(ruby.exception_arg_error(), error.to_string())
+                })?,
+        );
+    }
+    let delimiters =
+        hash.aref::<_, Option<Vec<(String, String)>>>(ruby.to_symbol("template_delimiters"))?;
+    for (start, end) in delimiters.unwrap_or_default() {
+        syntax.push(rust_inline::TemplateSyntax::custom(start, end));
+    }
+    Ok(syntax)
+}
+
 impl TryConvert for Options {
     fn try_convert(v: Value) -> Result<Self, magnus::Error> {
         let h = RHash::try_convert(v)?;
@@ -176,6 +200,7 @@ impl TryConvert for Options {
             keep_ids: bool_option(&ruby, h, "keep_ids")?,
             rewrite_urls_against: h
                 .aref::<_, Option<String>>(ruby.to_symbol("rewrite_urls_against"))?,
+            template_syntax: template_syntax(&ruby, h)?,
         })
     }
 }
@@ -207,7 +232,8 @@ fn parse_options<Req>(
         .remove_unused_at_rules(kwargs.remove_unused_at_rules.unwrap_or(false))
         .keep_ids(kwargs.keep_ids.unwrap_or(true))
         .rewrite_urls_against(parse_base_url(kwargs.rewrite_urls_against)?)
-        .media_type(kwargs.media_type.map(Cow::Owned));
+        .media_type(kwargs.media_type.map(Cow::Owned))
+        .template_syntax(kwargs.template_syntax);
     Ok(options)
 }
 

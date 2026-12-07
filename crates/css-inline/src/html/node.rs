@@ -75,6 +75,10 @@ pub(crate) enum NodeData {
     Comment {
         text: StrTendril,
     },
+    /// Template code from text content, written back as is.
+    Template {
+        text: StrTendril,
+    },
     Element {
         element: Box<ElementData>,
         inlining_ignored: bool,

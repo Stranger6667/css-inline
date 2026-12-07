@@ -266,6 +266,18 @@ class CssInlineTest {
   }
 
   @Test
+  void templateSyntax() {
+      String html = "<html><head><style>td { color: red; }</style></head><body><table>{% for x in xs %}<tr><td>[[ x ]]</td></tr>{% endfor %}</table></body></html>";
+
+      CssInlineConfig cfg = new CssInlineConfig.Builder()
+              .setTemplateSyntax(TemplateSyntax.JINJA)
+              .addTemplateDelimiters("[[", "]]")
+              .build();
+
+      assertEquals("<html><head></head><body><table>{% for x in xs %}<tbody><tr><td style=\"color: red;\">[[ x ]]</td></tr>{% endfor %}</tbody></table></body></html>", CssInline.inline(html, cfg));
+  }
+
+  @Test
   void resolveCssVariables() {
       String html = "<html><head><style>:root{--c:red} h1{color:var(--c)}</style></head><body><h1>Test</h1></body></html>";
 
