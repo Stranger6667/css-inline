@@ -55,7 +55,7 @@ inlined anyway.
 | `Premailer::Rails::Hook.perform(mail)` | `CSSInline::Rails::Hook.perform(mail)` |
 | `Premailer::Rails.register_interceptors` | `CSSInline::Rails.register_interceptors` |
 | `remove_ids: true` | `config.css_inline.inline_options = { keep_ids: false }` |
-| `base_url: "https://example.com/"` | `config.css_inline.inline_options = { rewrite_urls_against: "https://example.com/" }` |
+| `base_url: "https://example.com/"` | Nothing if `action_mailer.default_url_options` points there (see [Relative URLs](#relative-urls)), otherwise `config.css_inline.inline_options = { rewrite_urls_against: "https://example.com/" }` |
 
 premailer leaves an ignored `<style>` in the output without inlining it.
 `data-css-inline="ignore"` skips inlining but deletes the block, and
@@ -95,7 +95,9 @@ override a more specific selector, or move it into a stylesheet linked later.
 
 ## Migrating from roadie-rails
 
-`config.roadie.url_options = { host: "example.com", protocol: "https" }` becomes
+Delete `config.roadie.url_options` if it repeats `config.action_mailer.default_url_options`:
+the gem rewrites relative URLs against those (see [Relative URLs](#relative-urls)).
+Otherwise, `config.roadie.url_options = { host: "example.com", protocol: "https" }` becomes
 `config.css_inline.inline_options = { rewrite_urls_against: "https://example.com/" }`.
 
 ## How stylesheets are found
@@ -168,6 +170,19 @@ support `<style>`:
   a:hover { text-decoration: underline; }
 </style>
 ```
+
+## Relative URLs
+
+Mail clients cannot resolve relative URLs such as `/posts/1` or the `image_tag` output
+without an asset host. The gem makes them absolute against the mailer's
+`default_url_options`, the same URL its `*_url` helpers use:
+
+```ruby
+config.action_mailer.default_url_options = { host: "example.com", protocol: "https" }
+```
+
+`rewrite_urls_against` in `inline_options` takes precedence, and
+`rewrite_urls_against: nil` keeps URLs as written.
 
 ## Configuration
 

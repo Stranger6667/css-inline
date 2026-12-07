@@ -184,6 +184,47 @@ RSpec.describe CSSInline::Rails do
       expect { described_class.inline(html) }.not_to raise_error
     end
 
+    describe "with url_options" do
+      let(:html) { '<a href="/a">A</a><img src="images/logo.png">' }
+
+      it "makes relative URLs absolute against them" do
+        result = described_class.inline(html, url_options: {host: "example.com"})
+
+        expect(result).to include('href="http://example.com/a"', 'src="http://example.com/images/logo.png"')
+      end
+
+      it "builds the base from protocol, port and script_name" do
+        url_options = {host: "example.com", protocol: "https", port: 8443, script_name: "/app"}
+
+        expect(described_class.inline(html, url_options:)).to include('src="https://example.com:8443/app/images/logo.png"')
+      end
+
+      it "reads a protocol written in the host" do
+        expect(described_class.inline(html, url_options: {host: "https://example.com"})).to include('href="https://example.com/a"')
+      end
+
+      it "prefers rewrite_urls_against from inline_options" do
+        described_class.config[:inline_options] = {rewrite_urls_against: "https://cdn.example.org/"}
+
+        expect(described_class.inline(html, url_options: {host: "example.com"})).to include('href="https://cdn.example.org/a"')
+      end
+
+      it "keeps URLs relative with rewrite_urls_against: nil" do
+        described_class.config[:inline_options] = {"rewrite_urls_against" => nil}
+
+        expect(described_class.inline(html, url_options: {host: "example.com"})).to include('href="/a"')
+      end
+
+      it "keeps URLs relative without a host" do
+        expect(described_class.inline(html, url_options: {protocol: "https"})).to include('href="/a"')
+      end
+
+      # css_inline rejects a base without a scheme.
+      it "keeps URLs relative for a protocol-relative host" do
+        expect(described_class.inline(html, url_options: {host: "example.com", protocol: "//"})).to include('href="/a"')
+      end
+    end
+
     # Dart Sass' compressed output starts with one when the CSS has non-ASCII.
     it "applies the first rule of a stylesheet that starts with a BOM" do
       Dir.mktmpdir do |dir|

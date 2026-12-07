@@ -70,7 +70,7 @@ module CSSInline
         html = html.dup.force_encoding(Encoding::UTF_8) if html.encoding == Encoding::BINARY
         return unless html.valid_encoding?
 
-        html = CSSInline::Rails.inline(html)
+        html = CSSInline::Rails.inline(html, url_options: message.instance_variable_get(:@css_inline_url_options))
         html_part.content_transfer_encoding = nil
         html_part.body = html
         html_part.content_type = "text/html; charset=#{html.encoding}"

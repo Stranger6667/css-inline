@@ -63,6 +63,22 @@ class OptInMailer < ActionMailer::Base
   end
 end
 
+class LinkMailer < ActionMailer::Base
+  default from: "from@example.com"
+
+  def hello
+    mail(to: "to@example.com", subject: "Hello") do |format|
+      format.html { render html: '<a href="/a">A</a>'.html_safe }
+    end
+  end
+end
+
+class TenantMailer < LinkMailer
+  def default_url_options
+    {host: "tenant.example.com", protocol: "https"}
+  end
+end
+
 RSpec.describe "a booted Rails application (#{PIPELINE})" do
   before { ActionMailer::Base.deliveries.clear }
 
@@ -111,5 +127,17 @@ RSpec.describe "a booted Rails application (#{PIPELINE})" do
     delivered = ActionMailer::Base.deliveries.last
     expect(delivered.decoded).to include('style="color: rebeccapurple;"')
     expect(delivered.header[:skip_css_inline]).to be_nil
+  end
+
+  it "makes relative URLs absolute against action_mailer.default_url_options" do
+    LinkMailer.hello.deliver_now
+
+    expect(ActionMailer::Base.deliveries.last.decoded).to include('href="http://example.com/a"')
+  end
+
+  it "prefers the URL options of the mailer" do
+    TenantMailer.hello.deliver_now
+
+    expect(ActionMailer::Base.deliveries.last.decoded).to include('href="https://tenant.example.com/a"')
   end
 end
