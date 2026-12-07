@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-07
+
 ### Added
 
 - `keep_ids` option to remove `id` attributes from the output.
@@ -441,7 +443,8 @@
 
 - Initial public release
 
-[Unreleased]: https://github.com/Stranger6667/css-inline/compare/ruby-v0.26.0...HEAD
+[Unreleased]: https://github.com/Stranger6667/css-inline/compare/ruby-v0.27.0...HEAD
+[0.27.0]: https://github.com/Stranger6667/css-inline/compare/ruby-v0.26.0...ruby-v0.27.0
 [0.26.0]: https://github.com/Stranger6667/css-inline/compare/ruby-v0.25.0...ruby-v0.26.0
 [0.25.0]: https://github.com/Stranger6667/css-inline/compare/ruby-v0.24.0...ruby-v0.25.0
 [0.24.0]: https://github.com/Stranger6667/css-inline/compare/ruby-v0.23.1...ruby-v0.24.0
