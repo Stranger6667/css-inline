@@ -56,7 +56,8 @@ release COMPONENT VERSION:
     CORE=$(grep -m1 -oP '^version = "\K[^"]+' crates/css-inline/Cargo.toml)
     sed -i "/^\[dependencies.css-inline\]$/,/^version/s/^version = .*/version = \"${CORE}\"/" crates/css-inline-ruby/ext/css_inline/Cargo.toml
     grep -A1 '^\[dependencies.css-inline\]$' crates/css-inline-ruby/ext/css_inline/Cargo.toml | grep -qx "version = \"${CORE}\"" || { echo "css-inline pin not bumped to ${CORE}"; exit 1; }
-    cargo update -p css-inline --manifest-path crates/css-inline-ruby/ext/css_inline/Cargo.toml
+    # `-p css-inline` matches nothing once the pin is ahead of the lockfile.
+    cargo update --workspace --manifest-path crates/css-inline-ruby/ext/css_inline/Cargo.toml
   fi
   git add -u
   git commit -m "chore(${C}): Release ${VERSION}"
