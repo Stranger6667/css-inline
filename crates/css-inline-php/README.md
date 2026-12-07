@@ -324,6 +324,72 @@ $inliner->inline($html);
 
 Caching is disabled by default.
 
+## Migrating from emogrifier
+
+```php
+// emogrifier
+use Pelago\Emogrifier\CssInliner;
+
+CssInliner::fromHtml($html)->inlineCss($css)->render();
+CssInliner::fromHtml($html)->inlineCss($css)->renderBodyContent();
+
+// css_inline
+(new CssInline\CssInliner(extraCss: $css, keepAtRules: true))->inline($html);
+CssInline\inlineFragment($html, $css);
+```
+
+"Not needed" means `css_inline` already behaves that way. "No equivalent" means it has no such feature.
+
+| `emogrifier`                                                              | `css_inline`                                                                                  |
+|---------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------|
+| `inlineCss($css)`                                                         | `extraCss: $css`                                                                              |
+| `renderBodyContent()`                                                     | `CssInline\inlineFragment($html, $css)`                                                       |
+| `disableStyleBlocksParsing()`                                             | `inlineStyleTags: false, keepStyleTags: true`                                                 |
+| `disableInlineStyleAttributesParsing()`                                   | No equivalent                                                                                 |
+| `@media` rules kept in a `style` tag (default)                            | `keepAtRules: true`                                                                           |
+| `addAllowedMediaType()`, `removeAllowedMediaType()`                       | No equivalent: `keepAtRules: true` keeps every `@media` rule                                  |
+| `:hover` and other rules it cannot inline kept in a `style` tag (default) | `removeInlinedSelectors: true` keeps every rule it could not inline                           |
+| `addExcludedSelector()`                                                   | `data-css-inline="ignore"` on the excluded elements                                           |
+| `addExcludedCssSelector()`                                                | No equivalent                                                                                 |
+| `setDebug(true)`                                                          | No equivalent                                                                                 |
+| `getMatchingUninlinableSelectors()`                                       | No equivalent                                                                                 |
+| `!important` removed from inlined styles                                  | No equivalent: `!important` is always kept                                                    |
+| `HtmlNormalizer`                                                          | `CssInline\inline` adds missing `html`, `head` and `body` tags, not a doctype                 |
+| `CssVariableEvaluator::evaluateVariables()`                               | `resolveCssVariables: true`                                                                   |
+| `CssToAttributeConverter`: `width`, `height`                              | `applyWidthAttributes: true`, `applyHeightAttributes: true` (`table`, `td`, `th`, `img` only) |
+| `CssToAttributeConverter`: `bgcolor`, `align`, `cellspacing`, `border`    | No equivalent                                                                                 |
+| `HtmlPruner::removeElementsWithDisplayNone()`                             | No equivalent                                                                                 |
+| `HtmlPruner::removeRedundantClassesAfterCssInlined()`                     | `keepClasses: false` removes every `class` attribute                                          |
+
+Behaviour differences:
+
+- CSS passed in `extraCss` or to `inlineFragment` overrides `style` tag rules of the same specificity. In `emogrifier`, `style` tags override the CSS passed to `inlineCss`.
+- `css_inline` loads stylesheets from `link` tags by default. Set `loadRemoteStylesheets: false` for untrusted HTML.
+- `css_inline` takes and returns strings. Serialize a `DOMDocument` with `saveHTML()` before inlining.
+
+## Migrating from css-to-inline-styles
+
+```php
+// css-to-inline-styles
+use TijsVerkoyen\CssToInlineStyles\CssToInlineStyles;
+
+(new CssToInlineStyles())->convert($html, $css);
+
+// css_inline
+(new CssInline\CssInliner(extraCss: $css, keepStyleTags: true))->inline($html);
+```
+
+| `css-to-inline-styles`                      | `css_inline`          |
+|---------------------------------------------|-----------------------|
+| `convert($html, $css)`                      | `extraCss: $css`      |
+| `style` tags kept (default)                 | `keepStyleTags: true` |
+| `inlineCssOnElement()`, `getInlineStyles()` | No equivalent         |
+
+Behaviour differences:
+
+- Stylesheet `!important` declarations override the `style` attribute and keep `!important` in the output. In `css-to-inline-styles`, the `style` attribute always wins.
+- `css_inline` loads stylesheets from `link` tags by default. Set `loadRemoteStylesheets: false` for untrusted HTML.
+
 ## Performance
 
 `css_inline` is 4-740x faster than `css-to-inline-styles` and `emogrifier` on the inputs below:

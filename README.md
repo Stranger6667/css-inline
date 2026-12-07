@@ -47,6 +47,22 @@ into:
 
 Try `css-inline` in the WebAssembly-powered [playground](https://css-inline.org/).
 
+## Used by
+
+- [Outline](https://github.com/outline/outline/blob/main/package.json) - email notifications
+- [PostHog](https://github.com/PostHog/posthog/blob/master/pyproject.toml) - email notifications
+- [Zulip](https://github.com/zulip/zulip/blob/main/pyproject.toml) - email notifications
+- [Defguard](https://github.com/DefGuard/defguard/blob/main/crates/defguard_core/Cargo.toml) - email templates
+- [Great Tables](https://github.com/posit-dev/great-tables/blob/main/pyproject.toml) - HTML table export with inline styles
+- [pretix](https://github.com/pretix/pretix/blob/master/pyproject.toml) - emails
+- [pretalx](https://github.com/pretalx/pretalx/blob/main/pyproject.toml) - emails
+- [Bencher](https://github.com/bencherdev/bencher/blob/main/Cargo.toml) - emails
+- [@nestjs-modules/mailer](https://github.com/nest-modules/mailer/blob/main/packages/mailer/package.json) - built-in CSS inlining for mail templates
+- [MRML](https://github.com/jdrouet/mrml/blob/main/packages/mrml-core/Cargo.toml) - `mj-style inline="inline"`
+- [Quarto](https://github.com/quarto-dev/q2/blob/main/crates/quarto-core/Cargo.toml) - inlining `style` blocks in its render pipeline
+- [Travetto](https://github.com/travetto/travetto/blob/main/module/email-compiler/package.json) - email template compiler
+- [HTTP Toolkit](https://github.com/httptoolkit/accounts/blob/main/api/package.json) - account emails
+
 ## Installation
 
 Add `css-inline` to the dependencies in your `Cargo.toml`:
