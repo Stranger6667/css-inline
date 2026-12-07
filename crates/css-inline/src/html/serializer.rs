@@ -10,7 +10,7 @@ use super::{
 };
 use crate::{html::ElementStyleMap, parser, InlineError, ParseError, Url};
 use html5ever::{local_name, ns, tendril::StrTendril, LocalName, QualName};
-use memchr::{memchr, memchr3_iter, memchr_iter, memmem};
+use memchr::{memchr, memchr3_iter, memmem};
 use smallvec::{smallvec, SmallVec};
 use std::io::Write;
 
@@ -752,18 +752,56 @@ fn write_declaration_value<Wr: Write>(writer: &mut Wr, value: &str) -> Result<()
     write_value_bytes(writer, value.trim().as_bytes())
 }
 
-/// Write a declaration value, replacing double quotes with single ones.
+/// Write a declaration value for a double-quoted `style` attribute.
+///
+/// Strings are written single-quoted: a `'` inside a double-quoted string is escaped as `\'`,
+/// and a literal `"` becomes `&quot;`, so neither ends the string nor the attribute.
 #[inline]
 #[allow(clippy::arithmetic_side_effects)]
 pub(super) fn write_value_bytes<Wr: Write>(
     writer: &mut Wr,
     bytes: &[u8],
 ) -> Result<(), InlineError> {
+    if memchr(b'"', bytes).is_none() {
+        return writer.write_all(bytes).map_err(Into::into);
+    }
+    let mut quote = None;
     let mut last_end = 0;
-    for idx in memchr_iter(b'"', bytes) {
-        writer.write_all(&bytes[last_end..idx])?;
-        writer.write_all(b"'")?;
-        last_end = idx + 1;
+    let mut idx = 0;
+    while idx < bytes.len() {
+        let replacement: Option<&[u8]> = match (bytes[idx], quote) {
+            (b'\\', Some(_)) if idx + 1 < bytes.len() => {
+                let escaped = bytes[idx + 1];
+                writer.write_all(&bytes[last_end..idx])?;
+                if escaped == b'"' {
+                    writer.write_all(b"&quot;")?;
+                } else if escaped == b'\'' && quote == Some(b'"') {
+                    writer.write_all(b"\\'")?;
+                } else {
+                    writer.write_all(&bytes[idx..idx + 2])?;
+                }
+                idx += 2;
+                last_end = idx;
+                continue;
+            }
+            (b'"' | b'\'', None) => {
+                quote = Some(bytes[idx]);
+                Some(b"'")
+            }
+            (byte, Some(open)) if byte == open => {
+                quote = None;
+                Some(b"'")
+            }
+            (b'\'', Some(_)) => Some(b"\\'"),
+            (b'"', _) => Some(b"&quot;"),
+            _ => None,
+        };
+        if let Some(replacement) = replacement {
+            writer.write_all(&bytes[last_end..idx])?;
+            writer.write_all(replacement)?;
+            last_end = idx + 1;
+        }
+        idx += 1;
     }
     writer.write_all(&bytes[last_end..])?;
     Ok(())

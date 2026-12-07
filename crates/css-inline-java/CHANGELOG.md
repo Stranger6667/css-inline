@@ -7,6 +7,10 @@
 - `keepIds` option to remove `id` attributes from the output.
 - `rewriteUrlsAgainst` option to rewrite relative URLs to absolute ones.
 
+### Fixed
+
+- Broken CSS in inlined values whose quoted strings contain the other quote character, such as `content: "Don't"`.
+
 ## [0.26.0] - 2026-12-06
 
 ### Added

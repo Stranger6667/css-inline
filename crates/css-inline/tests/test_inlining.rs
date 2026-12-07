@@ -442,6 +442,21 @@ fn other_property_quoted() {
     )
 }
 
+#[test_case(r#"h1 { background: url("a'b.png") }"#, r#"<h1 style="background: url('a\'b.png');">x</h1>"#; "single quote in double-quoted url")]
+#[test_case(r#"h1 { content: "Don't" }"#, r#"<h1 style="content: 'Don\'t';">x</h1>"#; "single quote in double-quoted string")]
+#[test_case(r#"h1 { content: '"' }"#, r#"<h1 style="content: '&quot;';">x</h1>"#; "double quote in single-quoted string")]
+#[test_case(r#"h1 { content: "a\"b" }"#, r#"<h1 style="content: 'a&quot;b';">x</h1>"#; "escaped double quote")]
+#[test_case(r#"h1 { content: "a\\" }"#, r#"<h1 style="content: 'a\\';">x</h1>"#; "escaped backslash before closing quote")]
+#[test_case(r#"h1 { font-family: "Open Sans", 'Kunstler\'s' }"#, r#"<h1 style="font-family: 'Open Sans', 'Kunstler\'s';">x</h1>"#; "mixed strings")]
+fn quotes_inside_css_strings(style: &str, expected: &str) {
+    let html = format!("<html><head><style>{style}</style></head><body><h1>x</h1></body></html>");
+    let inlined = inline(&html).expect("Inlining failed");
+    assert_eq!(
+        inlined,
+        format!("<html><head></head><body>{expected}</body></html>")
+    );
+}
+
 #[test]
 fn href_attribute_unchanged() {
     // All HTML attributes should be serialized as is
