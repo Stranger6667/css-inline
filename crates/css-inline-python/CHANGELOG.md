@@ -11,6 +11,10 @@
 
 - Support for Python 3.10.
 
+### Fixed
+
+- Broken CSS in inlined values whose quoted strings contain the other quote character, such as `content: "Don't"`.
+
 ## [0.26.0] - 2026-12-06
 
 ### Added
