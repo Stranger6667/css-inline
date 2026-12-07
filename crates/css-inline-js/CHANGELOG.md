@@ -14,6 +14,7 @@
 ### Fixed
 
 - Broken CSS in inlined values whose quoted strings contain the other quote character, such as `content: "Don't"`.
+- `media` attribute on `style` and `link` tags ignored, so print stylesheets were inlined.
 
 ## [0.26.0] - 2026-12-06
 

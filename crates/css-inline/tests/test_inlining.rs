@@ -3574,6 +3574,125 @@ fn media_type_in_extra_css_and_fragments() {
     );
 }
 
+#[test_case(r#"<style>"#, true; "no attribute")]
+#[test_case(r#"<style media="">"#, true; "empty")]
+#[test_case(r#"<style media=" ">"#, true; "blank")]
+#[test_case(r#"<style media="all">"#, true; "all")]
+#[test_case(r#"<style media="screen">"#, true; "screen")]
+#[test_case(r#"<style media="only screen">"#, true; "only screen")]
+#[test_case(r#"<style media="not print">"#, true; "not print")]
+#[test_case(r#"<style media="print, screen">"#, true; "list with screen")]
+#[test_case(r#"<style media="print">"#, false; "print")]
+#[test_case(r#"<style media="PRINT">"#, false; "print uppercase")]
+#[test_case(r#"<style media="not all">"#, false; "not all")]
+#[test_case(r#"<style media="screen and (min-width:480px)">"#, false; "media feature")]
+#[test_case(r#"<svg><style media="print">"#, false; "svg print")]
+fn style_media_attribute(open_tag: &str, inlined: bool) {
+    let close_tag = if open_tag.starts_with("<svg>") {
+        "</style></svg>"
+    } else {
+        "</style>"
+    };
+    let html = format!(
+        "<html><head>{open_tag}p {{ color: red }}{close_tag}</head><body><p>x</p></body></html>"
+    );
+    let expected = if inlined {
+        r#"<p style="color: red;">x</p>"#
+    } else {
+        "<p>x</p>"
+    };
+    assert!(inline(&html).unwrap().contains(expected));
+}
+
+#[test_case("print", true; "matching type")]
+#[test_case("all", true; "all")]
+#[test_case("screen", false; "other type")]
+#[test_case("print and (min-width: 1px)", false; "type with feature")]
+fn style_media_attribute_with_media_type(media: &str, inlined: bool) {
+    let inliner = CSSInliner::options().media_type("print").build();
+    let html = format!(
+        r#"<html><head><style media="{media}">p {{ color: red }}</style></head><body><p>x</p></body></html>"#
+    );
+    let expected = if inlined {
+        html!(r#"<p style="color: red;">x</p>"#)
+    } else {
+        html!("<p>x</p>")
+    };
+    assert_eq!(inliner.inline(&html).unwrap(), expected);
+}
+
+const RESPONSIVE: &str = r#"<html><head><style>p { color: red }</style><style media="screen and (min-width:480px)">p { width: 100% !important }</style></head><body><p>x</p></body></html>"#;
+
+#[test_case(
+    InlineOptions::default(),
+    r#"<html><head></head><body><p style="color: red;">x</p></body></html>"#;
+    "dropped"
+)]
+#[test_case(
+    InlineOptions { keep_at_rules: true, ..Default::default() },
+    r#"<html><head><style media="screen and (min-width:480px)">p { width: 100% !important }</style></head><body><p style="color: red;">x</p></body></html>"#;
+    "kept with keep_at_rules"
+)]
+#[test_case(
+    InlineOptions { keep_style_tags: true, ..Default::default() },
+    r#"<html><head><style>p { color: red }</style><style media="screen and (min-width:480px)">p { width: 100% !important }</style></head><body><p style="color: red;">x</p></body></html>"#;
+    "kept with keep_style_tags"
+)]
+#[test_case(
+    InlineOptions { remove_inlined_selectors: true, ..Default::default() },
+    r#"<html><head><style media="screen and (min-width:480px)">p { width: 100% !important }</style></head><body><p style="color: red;">x</p></body></html>"#;
+    "kept with remove_inlined_selectors"
+)]
+#[test_case(
+    InlineOptions { keep_at_rules: true, inline_style_tags: false, ..Default::default() },
+    r#"<html><head><style media="screen and (min-width:480px)">p { width: 100% !important }</style></head><body><p>x</p></body></html>"#;
+    "kept with keep_at_rules without inlining style tags"
+)]
+fn style_media_attribute_not_applying(options: InlineOptions, expected: &str) {
+    assert_eq!(
+        CSSInliner::new(options).inline(RESPONSIVE).unwrap(),
+        expected
+    );
+}
+
+#[test]
+fn style_media_attribute_keeps_nested_at_rules_in_place() {
+    let inliner = CSSInliner::options().keep_at_rules(true).build();
+    let html = r#"<html><head><style media="print">@media (min-width: 1px) { p { margin: 0 } } p { color: red }</style></head><body><p>x</p></body></html>"#;
+    assert_eq!(
+        inliner.inline(html).unwrap(),
+        r#"<html><head><style media="print">@media (min-width: 1px) { p { margin: 0 } } p { color: red }</style></head><body><p>x</p></body></html>"#
+    );
+}
+
+#[test_case(InlineOptions::default(), "<html><head></head><body><h1>x</h1></body></html>"; "dropped")]
+#[test_case(
+    InlineOptions { keep_at_rules: true, ..Default::default() },
+    r#"<html><head><link rel="stylesheet" href="tests/external.css" media="print"></head><body><h1>x</h1></body></html>"#;
+    "kept with keep_at_rules"
+)]
+#[test_case(
+    InlineOptions { keep_link_tags: true, ..Default::default() },
+    r#"<html><head><link rel="stylesheet" href="tests/external.css" media="print"></head><body><h1>x</h1></body></html>"#;
+    "kept with keep_link_tags"
+)]
+fn link_media_attribute_not_applying(options: InlineOptions, expected: &str) {
+    let html = r#"<html><head><link rel="stylesheet" href="tests/external.css" media="print"></head><body><h1>x</h1></body></html>"#;
+    assert_eq!(CSSInliner::new(options).inline(html).unwrap(), expected);
+}
+
+#[test_case("all"; "all")]
+#[test_case("screen"; "screen")]
+fn link_media_attribute_applying(media: &str) {
+    let html = format!(
+        r#"<html><head><link rel="stylesheet" href="tests/external.css" media="{media}"></head><body><h1>x</h1></body></html>"#
+    );
+    assert_file(
+        inline(&html),
+        r#"<body><h1 style="color: blue;">x</h1></body></html>"#,
+    );
+}
+
 #[test_case(
     "@media print { .h { color: red } .zzz { color: blue } }",
     "@media print { .h { color: red } }";

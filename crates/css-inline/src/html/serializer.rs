@@ -271,11 +271,13 @@ impl<'a> Sink<'a> {
     #[inline]
     fn should_skip_element(&self, element: &ElementData) -> bool {
         if element.name.local == local_name!("style") {
-            !self.keep_style_tags && element.attributes.get_css_inline() != Some("keep")
+            !self.keep_style_tags
+                && element.attributes.get_css_inline() != Some("keep")
+                && !self.document.is_kept_stylesheet(self.node)
         } else if element.name.local == local_name!("link")
             && element.attributes.get(local_name!("rel")) == Some("stylesheet")
         {
-            !self.keep_link_tags
+            !self.keep_link_tags && !self.document.is_kept_stylesheet(self.node)
         } else if element.name.local == local_name!("html") {
             matches!(self.inlining_mode, InliningMode::Fragment)
         } else {
