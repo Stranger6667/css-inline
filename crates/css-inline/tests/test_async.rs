@@ -52,6 +52,16 @@ impl StylesheetResolver for Blocking {
 }
 
 #[tokio::test]
+async fn skips_stylesheets_for_other_media() {
+    let resolver = Arc::new(Counting::default());
+    let inliner = CSSInliner::options().resolver(resolver.clone()).build();
+    let html = r#"<link href="a.css" rel="stylesheet" media="print"><link href="b.css" rel="stylesheet"><h1>Big Text</h1><h2>Smaller Text</h2>"#;
+    let inlined = inliner.inline_async(html).await.expect("Inlining failed");
+    assert_eq!(resolver.hits.load(Ordering::SeqCst), 1);
+    assert!(inlined.contains(r#"<h1>Big Text</h1><h2 style="color: red;">Smaller Text</h2>"#));
+}
+
+#[tokio::test]
 async fn fetches_stylesheets_concurrently() {
     let resolver = Arc::new(Counting::default());
     let inliner = CSSInliner::options().resolver(resolver.clone()).build();

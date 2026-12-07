@@ -423,6 +423,14 @@ fn media_applies(input: &mut cssparser::Parser<'_>, media_type: &str) -> bool {
     }
 }
 
+/// Whether a `media` attribute applies to `media_type`; an empty one applies to all media.
+pub(crate) fn media_attribute_applies(media: &str, media_type: &str) -> bool {
+    if media.trim().is_empty() {
+        return true;
+    }
+    media_applies(&mut cssparser::Parser::new(media), media_type)
+}
+
 /// `[ not | only ]? <media-type>`; a query with media features is an error, as there is no
 /// viewport to evaluate it against.
 fn media_query_applies(
