@@ -106,6 +106,13 @@ export interface InlineOptions {
   keepIds?: boolean
   /** Rewrite relative URLs to absolute ones against this base. */
   rewriteUrlsAgainst?: string
+  /**
+   * Keep template code in these syntaxes as written: `handlebars`, `jinja`, `erb`, `php`,
+   * `blade` or `freemarker`.
+   */
+  templateSyntax?: Array<string>
+  /** Keep template code between these start and end delimiters as written. */
+  templateDelimiters?: Array<[string, string]>
 }
 
 export interface StylesheetCache {

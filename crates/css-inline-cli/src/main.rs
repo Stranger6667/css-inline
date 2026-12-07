@@ -1,6 +1,6 @@
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     use core::fmt;
-    use css_inline::{CssInliner, InlineOptions, Url};
+    use css_inline::{CssInliner, InlineOptions, TemplateSyntax, Url};
     use std::{
         borrow::Cow,
         error::Error,
@@ -70,6 +70,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         keep_classes: bool,
         keep_ids: bool,
         rewrite_urls_against: Option<String>,
+        template_syntax: Vec<TemplateSyntax>,
     }
 
     impl Default for ParsedArgs {
@@ -98,6 +99,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 keep_classes: true,
                 keep_ids: true,
                 rewrite_urls_against: None,
+                template_syntax: Vec::new(),
             }
         }
     }
@@ -160,6 +162,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 Long("extra-css") => parsed.extra_css = Some(parser.value()?.string()?),
                 Long("media-type") => parsed.media_type = Some(parser.value()?.string()?),
+                Long("template-syntax") => parsed
+                    .template_syntax
+                    .push(parse_value(parser.value()?, "template-syntax")?),
+                Long("template-delimiters") => {
+                    let start = parser.value()?.string()?;
+                    let end = parser.value()?.string()?;
+                    parsed
+                        .template_syntax
+                        .push(TemplateSyntax::custom(start, end));
+                }
                 Long("extra-css-file") => parsed.extra_css_files.push(parser.value()?.into()),
                 Long("output-filename-prefix") => {
                     parsed.output_filename_prefix = Some(parser.value()?);
@@ -303,6 +315,15 @@ OPTIONS:
         Inline rules from "@media" blocks that apply to the given media type, e.g. `print`.
         Queries with media features, such as `(min-width: 600px)`, never apply.
 
+    --template-syntax <NAME>
+        Keep template code in this syntax as written, for HTML that a template engine renders
+        after inlining: `handlebars`, `jinja`, `erb`, `php`, `blade` or `freemarker`.
+        Can be used multiple times.
+
+    --template-delimiters <START> <END>
+        Keep template code from START to the nearest END as written, e.g. `{` `}` for Smarty.
+        Can be used multiple times.
+
     --output-filename-prefix
         Custom prefix for output files. Defaults to `inlined.`.
 "#
@@ -362,7 +383,8 @@ OPTIONS:
                 .resolve_css_variables(args.resolve_css_variables)
                 .keep_classes(args.keep_classes)
                 .keep_ids(args.keep_ids)
-                .rewrite_urls_against(rewrite_urls_against.clone());
+                .rewrite_urls_against(rewrite_urls_against.clone())
+                .template_syntax(args.template_syntax.iter().cloned());
             {
                 options = options.cache(
                     args.cache_size

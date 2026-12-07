@@ -6,12 +6,15 @@ mod node;
 mod parser;
 mod selectors;
 mod serializer;
+mod templates;
 mod variables;
 
 pub(crate) use self::selectors::Specificity;
 pub(crate) use document::Document;
 pub(crate) use node::{NodeData, NodeId, Text};
 pub(crate) use parser::InliningMode;
+pub(crate) use templates::TemplateDelimiters;
+pub use templates::{ParseTemplateSyntaxError, TemplateSyntax};
 pub(crate) use variables::{contains_var, CssVariables};
 
 use crate::parser::Declaration;

@@ -358,6 +358,19 @@ static void test_media_type(void) {
   css_inliner_options_free(options);
 }
 
+static void test_template_syntax(void) {
+  char html[] = "<html><head><style>td { color: red; }</style></head><body><table>{% for x in xs %}<tr><td>[[ x ]]</td></tr>{% endfor %}</table></body></html>";
+  CssInlinerOptions *options = css_inliner_options_new();
+  assert(css_inliner_options_add_template_syntax(options, "jinja") == CSS_RESULT_OK);
+  assert(css_inliner_options_add_template_delimiters(options, "[[", "]]") == CSS_RESULT_OK);
+  assert(css_inliner_options_add_template_syntax(options, "django") == CSS_RESULT_INVALID_TEMPLATE_SYNTAX);
+  assert(css_inliner_options_add_template_delimiters(options, NULL, "]]") == CSS_RESULT_INVALID_TEMPLATE_SYNTAX);
+  char output[MAX_SIZE];
+  assert(css_inline_to(options, html, output, sizeof(output)) == CSS_RESULT_OK);
+  assert(strcmp(output, "<html><head></head><body><table>{% for x in xs %}<tbody><tr><td style=\"color: red;\">[[ x ]]</td></tr>{% endfor %}</tbody></table></body></html>") == 0);
+  css_inliner_options_free(options);
+}
+
 static void test_remove_unused_at_rules(void) {
   char html[] = "<html><head><style>@media print { h1 { color: blue; } h2 { color: red; } }</style></head><body><h1>Test</h1></body></html>";
   CssInlinerOptions *options = css_inliner_options_new();
@@ -513,6 +526,7 @@ int main(void) {
   test_keep_ids();
   test_resolve_css_variables();
   test_media_type();
+  test_template_syntax();
   test_remove_unused_at_rules();
   test_inliner_reuse_with_extra_css();
   test_inliner_fragment();

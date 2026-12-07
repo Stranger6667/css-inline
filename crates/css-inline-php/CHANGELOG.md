@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- `templateSyntax` and `templateDelimiters` options to keep template code, such as `<?php foreach ($rows as $row): ?>` around table rows or `<?php if ($a > 1): ?>`, as written for HTML that PHP or a template engine renders after inlining.
+
 ### Fixed
 
 - Wrong value inlined when declarations of one property differ in letter case, such as `color` and `COLOR`.

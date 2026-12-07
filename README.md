@@ -203,7 +203,29 @@ fn main() -> css_inline::Result<()> {
 - `media_type`. Inline rules from `@media` blocks whose query lists this media type or `all`, e.g. `@media print` or `@media screen, print` for `print`. Queries with media features, such as `print and (min-width: 600px)`, never apply. An inlined block is not kept as an at-rule. Ignored when `keep_at_rules` is enabled and `inline_style_tags` is disabled. `style` and `link` tags follow the same rule for their `media` attribute, matched against `screen` when this option is unset. Default: `None`
 - `keep_classes`. Keep `class` attributes in the output. When disabled, class selectors in kept `<style>` blocks and at-rules match nothing. Default: `true`
 - `keep_ids`. Keep `id` attributes in the output. When disabled, id selectors in kept `<style>` blocks and at-rules match nothing. Default: `true`
+- `template_syntax`. Keep template code in these syntaxes as written, for HTML that a template engine renders after inlining. Presets: `Handlebars`, `Jinja` (also Django, Nunjucks, Twig, Liquid), `Erb` (also EJS), `Php`, `Blade`, `Freemarker`; `TemplateSyntax::custom(start, end)` for other delimiters. Default: none
 - `remove_unused_at_rules`. Remove rules that match no element from kept at-rules (`@media`, `@supports`, ...), along with blocks left empty. Needs `keep_at_rules` or `remove_inlined_selectors`. Matching ignores `:hover`, `::before` and similar. This also removes rules that target markup injected by an email client (e.g. Gmail's `u ~ div .x`). Default: `false`
+
+The HTML parser moves text out of tables and reads `<` as the start of a tag, so template code breaks unless you list its syntax:
+
+```rust
+use css_inline::{CssInliner, TemplateSyntax};
+
+const HTML: &str = r#"<html><head><style>td { color: red; }</style></head>
+<body><table>{% for row in rows %}<tr><td {% if row.wide %}width="100"{% endif %}>{{ row.name }}</td></tr>{% endfor %}</table></body></html>"#;
+
+fn main() -> css_inline::Result<()> {
+    let inlined = CssInliner::options()
+        .template_syntax([TemplateSyntax::Jinja])
+        .build()
+        .inline(HTML)?;
+    // The loop stays inside the table, and the condition between attributes stays as written
+    assert!(inlined.contains(r#"<table>{% for row in rows %}<tbody><tr><td {% if row.wide %}width="100"{% endif %} style="color: red;">"#));
+    Ok(())
+}
+```
+
+Blade directives such as `@foreach` have no closing delimiter and are not supported.
 
 Add `data-css-inline="ignore"` to a tag to skip inlining styles into it. `rewrite_urls_against` leaves its URLs as written:
 
@@ -447,6 +469,7 @@ Key flags:
 - `--base-url`: base URL for relative stylesheet links
 - `--extra-css-file <PATH>`: inline extra CSS from a file (repeatable)
 - `--media-type <TYPE>`: inline rules from `@media` blocks that apply to the media type, e.g. `print`
+- `--template-syntax <NAME>`: keep template code in this syntax as written, e.g. `jinja` (repeatable)
 - `--output-filename-prefix`: output prefix instead of `inlined.`
 
 List all options with `--help`:

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- `templateSyntax` and `templateDelimiters` options to keep template code, such as `{% for %}` around table rows or `<% if a < b %>`, as written for HTML that a template engine renders after inlining.
+
 ### Fixed
 
 - Wrong value inlined when declarations of one property differ in letter case, such as `color` and `COLOR`.

@@ -50,6 +50,29 @@ fn parse_base_url(url: Option<String>) -> std::result::Result<Option<css_inline:
     })
 }
 
+/// Template syntaxes from preset names and start and end delimiter pairs.
+fn template_syntax(
+    names: Option<Vec<String>>,
+    delimiters: Option<Vec<Vec<String>>>,
+) -> std::result::Result<Vec<css_inline::TemplateSyntax>, JsError> {
+    let mut syntax = Vec::new();
+    for name in names.unwrap_or_default() {
+        syntax.push(
+            name.parse()
+                .map_err(|error: css_inline::ParseTemplateSyntaxError| {
+                    generic_failure(&error.to_string())
+                })?,
+        );
+    }
+    for pair in delimiters.unwrap_or_default() {
+        let [start, end] = <[String; 2]>::try_from(pair).map_err(|_| {
+            generic_failure("templateDelimiters entries must be [start, end] pairs")
+        })?;
+        syntax.push(css_inline::TemplateSyntax::custom(start, end));
+    }
+    Ok(syntax)
+}
+
 /// Names of the `Options` fields as written in JavaScript.
 const OPTION_NAMES: &[&str] = &[
     "inlineStyleTags",
@@ -70,6 +93,8 @@ const OPTION_NAMES: &[&str] = &[
     "removeUnusedAtRules",
     "keepIds",
     "rewriteUrlsAgainst",
+    "templateSyntax",
+    "templateDelimiters",
 ];
 
 pub(crate) fn check_option_names(
@@ -152,6 +177,12 @@ pub struct Options {
     pub keep_ids: Option<bool>,
     /// Rewrite relative URLs to absolute ones against this base.
     pub rewrite_urls_against: Option<String>,
+    /// Keep template code in these syntaxes as written: `handlebars`, `jinja`, `erb`, `php`,
+    /// `blade` or `freemarker`.
+    pub template_syntax: Option<Vec<String>>,
+    /// Keep template code between these start and end delimiters as written.
+    #[cfg_attr(not(target_arch = "wasm32"), napi(ts_type = "Array<[string, string]>"))]
+    pub template_delimiters: Option<Vec<Vec<String>>>,
 }
 
 /// `Options` that reject property names `Options` does not define.
@@ -291,7 +322,12 @@ impl TryFrom<Options> for css_inline::InlineOptions<'_> {
             .remove_unused_at_rules(value.remove_unused_at_rules.unwrap_or(false))
             .keep_ids(value.keep_ids.unwrap_or(true))
             .rewrite_urls_against(parse_base_url(value.rewrite_urls_against)?);
-        options = options.media_type(value.media_type.map(Cow::Owned));
+        options = options
+            .media_type(value.media_type.map(Cow::Owned))
+            .template_syntax(template_syntax(
+                value.template_syntax,
+                value.template_delimiters,
+            )?);
         Ok(options)
     }
 }

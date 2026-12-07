@@ -440,6 +440,29 @@ class CssInlineTest extends TestCase
         );
     }
 
+    public function testTemplateSyntax(): void
+    {
+        $inliner = new CssInliner(
+            templateSyntax: ['jinja'],
+            templateDelimiters: [['[[', ']]']],
+        );
+
+        $html = '<html><head><style>td { color: red; }</style></head><body><table>{% for x in xs %}<tr><td>[[ x ]]</td></tr>{% endfor %}</table></body></html>';
+
+        $this->assertEquals(
+            '<html><head></head><body><table>{% for x in xs %}<tbody><tr><td style="color: red;">[[ x ]]</td></tr>{% endfor %}</tbody></table></body></html>',
+            $inliner->inline($html)
+        );
+    }
+
+    public function testUnknownTemplateSyntax(): void
+    {
+        $this->expectException(\ValueError::class);
+        $this->expectExceptionMessage('unknown template syntax `django`, expected one of: handlebars, jinja, erb, php, blade, freemarker');
+
+        new CssInliner(templateSyntax: ['django']);
+    }
+
     public function testResolveCssVariablesDefault(): void
     {
         $inliner = new CssInliner();

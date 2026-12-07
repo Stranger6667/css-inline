@@ -384,6 +384,8 @@ const INLINE: &'static str = r#"export interface InlineOptions {
     removeUnusedAtRules?: boolean,
     keepIds?: boolean,
     rewriteUrlsAgainst?: string,
+    templateSyntax?: string[],
+    templateDelimiters?: [string, string][],
 }
 
 export function inline(html: string, options?: InlineOptions): string;

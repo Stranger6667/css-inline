@@ -357,4 +357,14 @@ h2 { color: red; }
     expect(inliner.inline(html)).to eq('<html><head></head><body><h1 style="color: red;">Test</h1></body></html>')
   end
 
+  it 'Keeps template code in the listed syntaxes as written' do
+    html = '<html><head><style>td { color: red; }</style></head><body><table>{% for x in xs %}<tr><td>[[ x ]]</td></tr>{% endfor %}</table></body></html>'
+    inliner = CSSInline::CSSInliner.new(template_syntax: ['jinja'], template_delimiters: [['[[', ']]']])
+    expect(inliner.inline(html)).to eq('<html><head></head><body><table>{% for x in xs %}<tbody><tr><td style="color: red;">[[ x ]]</td></tr>{% endfor %}</tbody></table></body></html>')
+  end
+
+  it 'Rejects an unknown template syntax' do
+    expect { CSSInline::CSSInliner.new(template_syntax: ['django']) }.to raise_error(ArgumentError, 'unknown template syntax `django`, expected one of: handlebars, jinja, erb, php, blade, freemarker')
+  end
+
 end

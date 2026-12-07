@@ -1,5 +1,7 @@
 #![cfg(feature = "async")]
-use css_inline::{CssInliner, InlineError, RetrieveFuture, StylesheetResolver, Url};
+use css_inline::{
+    CssInliner, InlineError, RetrieveFuture, StylesheetResolver, TemplateSyntax, Url,
+};
 use std::sync::{
     atomic::{AtomicUsize, Ordering},
     Arc,
@@ -345,4 +347,17 @@ fn default_resolver_reads_files_without_blocking_executor() {
         .expect("Reading a local stylesheet blocked the executor")
         .expect("Inlining failed");
     assert!(inlined.contains(r#"<h1 style="color: blue;">"#));
+}
+
+#[tokio::test]
+async fn keeps_template_code() {
+    let html = r#"<html><head><link href="a.css" rel="stylesheet"></head><body><table>{% for x in xs %}<tr><td><h1>{{ x }}</h1></td></tr>{% endfor %}</table></body></html>"#;
+    let inliner = CssInliner::options()
+        .resolver(Arc::new(Counting::default()))
+        .template_syntax([TemplateSyntax::Jinja])
+        .build();
+    assert_eq!(
+        inliner.inline_async(html).await.expect("Inlining failed"),
+        r#"<html><head></head><body><table>{% for x in xs %}<tbody><tr><td><h1 style="color: blue;">{{ x }}</h1></td></tr>{% endfor %}</tbody></table></body></html>"#
+    );
 }

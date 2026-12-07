@@ -2,6 +2,7 @@ use super::{
     attributes::Attributes,
     document::Document,
     node::{ElementData, NodeData, NodeId},
+    templates::{HiddenAttributes, Templates},
     variables::{
         contains_var, skip_comment, CssVariables, CustomProperties, DropDefinitions, NoVariables,
         VariableScope,
@@ -322,6 +323,7 @@ impl<'a> Sink<'a> {
                     self.apply_height_attributes,
                     self.keep_classes,
                     self.keep_ids,
+                    self.document.templates.as_ref(),
                 )?;
 
                 if element.name.local == local_name!("head") {
@@ -357,8 +359,14 @@ impl<'a> Sink<'a> {
             }
             NodeData::Document => self.serialize_children(serializer),
             NodeData::Doctype { name } => serializer.write_doctype(name),
-            NodeData::Text { text } => serializer.write_text(text.as_str(self.document.input)),
-            NodeData::Comment { text } => serializer.write_comment(text),
+            NodeData::Text { text } => serializer.write_text(
+                text.as_str(self.document.input),
+                self.document.templates.as_ref(),
+            ),
+            NodeData::Comment { text } => {
+                serializer.write_comment(text, self.document.templates.as_ref())
+            }
+            NodeData::Template { text } => serializer.write_raw(text),
         }
     }
 }
@@ -450,6 +458,101 @@ impl<'a, W: Write, V: VariableScope> HtmlSerializer<'a, W, V> {
         Ok(())
     }
 
+    /// Write a space and the attribute name with its namespace prefix.
+    fn write_attribute_name(
+        &mut self,
+        name: &QualName,
+        templates: Option<&Templates>,
+    ) -> Result<(), InlineError> {
+        self.writer.write_all(b" ")?;
+        match name.ns {
+            ns!() => (),
+            ns!(xml) => self.writer.write_all(b"xml:")?,
+            ns!(xmlns) => {
+                if name.local != local_name!("xmlns") {
+                    self.writer.write_all(b"xmlns:")?;
+                }
+            }
+            ns!(xlink) => self.writer.write_all(b"xlink:")?,
+            _ => {
+                self.writer.write_all(b"unknown_namespace:")?;
+            }
+        }
+        let mut rest = &*name.local;
+        if let Some(templates) = templates {
+            while let Some((before, block, after)) = templates.split_text(rest) {
+                self.writer.write_all(before.as_bytes())?;
+                self.writer.write_all(block.as_bytes())?;
+                rest = after;
+            }
+        }
+        self.writer.write_all(rest.as_bytes())?;
+        Ok(())
+    }
+
+    /// Write a `style` attribute with the inlined declarations, followed by template code from the
+    /// original value, so the declarations it renders win.
+    fn write_merged_style(
+        &mut self,
+        inlined: &[u8],
+        template_style: Option<&str>,
+        rewrite_urls_against: Option<&Url>,
+        minify_css: bool,
+    ) -> Result<(), InlineError> {
+        // A quoted value keeps its quotes, as the template code inside may hold the other kind
+        let (quote, code) = match template_style {
+            Some(code) => {
+                let (quote, code) = unquote(code);
+                (quote, Some(code))
+            }
+            None => (b'"', None),
+        };
+        self.writer.write_all(b" style=")?;
+        self.writer.write_all(&[quote])?;
+        if quote == b'\'' {
+            let mut css = Vec::with_capacity(inlined.len());
+            match rewrite_urls_against {
+                Some(base) => write_css_with_absolute_urls(&mut css, inlined, base, true)?,
+                None => css.extend_from_slice(inlined),
+            }
+            for (index, part) in css.split(|byte| *byte == b'\'').enumerate() {
+                if index > 0 {
+                    self.writer.write_all(b"&#39;")?;
+                }
+                self.writer.write_all(part)?;
+            }
+        } else if let Some(base) = rewrite_urls_against {
+            write_css_with_absolute_urls(&mut self.writer, inlined, base, true)?;
+        } else {
+            self.writer.write_all(inlined)?;
+        }
+        if let Some(code) = code {
+            if minify_css {
+                self.writer.write_all(b";")?;
+            }
+            self.writer.write_all(code.as_bytes())?;
+        }
+        self.writer.write_all(&[quote])?;
+        Ok(())
+    }
+
+    /// Write an attribute value, with template code from placeholders the parser put there.
+    fn write_attribute_value_with_templates(
+        &mut self,
+        value: &str,
+        templates: Option<&Templates>,
+    ) -> Result<(), InlineError> {
+        let mut rest = value;
+        if let Some(templates) = templates {
+            while let Some((before, block, after)) = templates.split_text(rest) {
+                self.write_attributes(before)?;
+                self.writer.write_all(block.as_bytes())?;
+                rest = after;
+            }
+        }
+        self.write_attributes(rest)
+    }
+
     fn write_attributes(&mut self, text: &str) -> Result<(), InlineError> {
         write_attribute_value(&mut self.writer, text)
     }
@@ -469,6 +572,7 @@ impl<'a, W: Write, V: VariableScope> HtmlSerializer<'a, W, V> {
         apply_height_attributes: bool,
         keep_classes: bool,
         keep_ids: bool,
+        templates: Option<&Templates>,
     ) -> Result<(), InlineError> {
         let html_name = match name.ns {
             ns!(html) => Some(name.local.clone()),
@@ -490,6 +594,19 @@ impl<'a, W: Write, V: VariableScope> HtmlSerializer<'a, W, V> {
         let mut all_styles = std::mem::take(&mut self.styles);
         let mut styles = style_node_id.and_then(|node_id| all_styles.sorted(node_id));
 
+        // Attributes in kept template code take precedence over generated ones
+        let mut hidden = HiddenAttributes::default();
+        if let Some(templates) = templates.filter(|templates| templates.in_tags()) {
+            for attr in &attrs.attributes {
+                if let Some(found) = templates.hidden(&attr.name.local) {
+                    hidden.merge(found);
+                }
+            }
+            if hidden.style {
+                styles = None;
+            }
+        }
+
         // Elements with `data-css-inline="ignore"` keep their URLs as written.
         let rewrite_urls_against = self
             .rewrite_urls_against
@@ -497,9 +614,14 @@ impl<'a, W: Write, V: VariableScope> HtmlSerializer<'a, W, V> {
         self.writer.write_all(b"<")?;
         self.writer.write_all(name.local.as_bytes())?;
         if let Some(class) = attrs.class.as_ref().filter(|_| keep_classes) {
-            self.writer.write_all(b" class=\"")?;
-            self.write_attributes(&class.value)?;
-            self.writer.write_all(b"\"")?;
+            if let Some(block) = templates.and_then(|templates| templates.block(&class.value)) {
+                self.writer.write_all(b" class=")?;
+                self.writer.write_all(block.as_bytes())?;
+            } else {
+                self.writer.write_all(b" class=\"")?;
+                self.write_attribute_value_with_templates(&class.value, templates)?;
+                self.writer.write_all(b"\"")?;
+            }
         }
 
         // Extract and write width/height HTML attributes before styles is consumed
@@ -507,8 +629,14 @@ impl<'a, W: Write, V: VariableScope> HtmlSerializer<'a, W, V> {
             if supports_dimension_attrs(html_name) {
                 let allow_percent = is_table_element(html_name);
                 // Resolve the cascade-effective value across the inline `style` and stylesheet.
-                let style_attr = attrs.get(local_name!("style"));
-                if apply_width_attributes && !attrs.contains(local_name!("width")) {
+                // Template code as the `style` value holds its declarations
+                let style_attr = attrs.get(local_name!("style")).map(|value| {
+                    templates
+                        .and_then(|templates| templates.block(value))
+                        .map_or(value, |code| unquote(code).1)
+                });
+                if apply_width_attributes && !hidden.width && !attrs.contains(local_name!("width"))
+                {
                     if let Some(dim) = effective_dimension(
                         style_attr.and_then(|s| find_inline_style_value(s, "width")),
                         styles.and_then(|s| find_style_value(s, "width")),
@@ -520,7 +648,10 @@ impl<'a, W: Write, V: VariableScope> HtmlSerializer<'a, W, V> {
                         self.writer.write_all(b"\"")?;
                     }
                 }
-                if apply_height_attributes && !attrs.contains(local_name!("height")) {
+                if apply_height_attributes
+                    && !hidden.height
+                    && !attrs.contains(local_name!("height"))
+                {
                     if let Some(dim) = effective_dimension(
                         style_attr.and_then(|s| find_inline_style_value(s, "height")),
                         styles.and_then(|s| find_style_value(s, "height")),
@@ -535,27 +666,31 @@ impl<'a, W: Write, V: VariableScope> HtmlSerializer<'a, W, V> {
             }
         }
 
+        // Template code as the `style` value, written after the inlined declarations
+        let mut template_style = None;
         for attr in &attrs.attributes {
             if !keep_ids && attr.name.local == local_name!("id") {
                 continue;
             }
-            self.writer.write_all(b" ")?;
-
-            match attr.name.ns {
-                ns!() => (),
-                ns!(xml) => self.writer.write_all(b"xml:")?,
-                ns!(xmlns) => {
-                    if attr.name.local != local_name!("xmlns") {
-                        self.writer.write_all(b"xmlns:")?;
-                    }
+            if let Some(templates) = templates {
+                // Template code between attributes, or as an unquoted value, is written as is
+                if let Some(block) = templates.block(&attr.name.local) {
+                    self.writer.write_all(b" ")?;
+                    self.writer.write_all(block.as_bytes())?;
+                    continue;
                 }
-                ns!(xlink) => self.writer.write_all(b"xlink:")?,
-                _ => {
-                    self.writer.write_all(b"unknown_namespace:")?;
+                if let Some(block) = templates.block(&attr.value) {
+                    if attr.name.local == local_name!("style") && styles.is_some() {
+                        template_style = Some(block);
+                        continue;
+                    }
+                    self.write_attribute_name(&attr.name, Some(templates))?;
+                    self.writer.write_all(b"=")?;
+                    self.writer.write_all(block.as_bytes())?;
+                    continue;
                 }
             }
-
-            self.writer.write_all(attr.name.local.as_bytes())?;
+            self.write_attribute_name(&attr.name, templates)?;
             self.writer.write_all(b"=\"")?;
             if attr.name.local == local_name!("style") {
                 if let Some(base) = rewrite_urls_against {
@@ -596,27 +731,33 @@ impl<'a, W: Write, V: VariableScope> HtmlSerializer<'a, W, V> {
             {
                 self.write_attributes(&resolved)?;
             } else {
-                self.write_attributes(&attr.value)?;
+                self.write_attribute_value_with_templates(&attr.value, templates)?;
             }
             self.writer.write_all(b"\"")?;
         }
         if let Some(styles) = styles {
-            if let Some(base) = rewrite_urls_against {
+            if rewrite_urls_against.is_none() && template_style.is_none() {
+                write_style_attribute(&mut self.writer, styles, minify_css, &mut self.variables)?;
+            } else {
                 let mut css = std::mem::take(&mut self.css_buffer);
                 css.clear();
                 write_style_attribute(&mut css, styles, minify_css, &mut self.variables)?;
                 // The buffer holds the whole ` style="..."` attribute, or nothing.
-                if let Some(value) = css
+                if let Some(inlined) = css
                     .strip_prefix(b" style=\"")
                     .and_then(|value| value.strip_suffix(b"\""))
                 {
-                    self.writer.write_all(b" style=\"")?;
-                    write_css_with_absolute_urls(&mut self.writer, value, base, true)?;
-                    self.writer.write_all(b"\"")?;
+                    self.write_merged_style(
+                        inlined,
+                        template_style,
+                        rewrite_urls_against,
+                        minify_css,
+                    )?;
+                } else if let Some(template_style) = template_style {
+                    self.writer.write_all(b" style=")?;
+                    self.writer.write_all(template_style.as_bytes())?;
                 }
                 self.css_buffer = css;
-            } else {
-                write_style_attribute(&mut self.writer, styles, minify_css, &mut self.variables)?;
             }
         }
         self.styles = all_styles;
@@ -669,7 +810,7 @@ impl<'a, W: Write, V: VariableScope> HtmlSerializer<'a, W, V> {
         Ok(())
     }
 
-    fn write_text(&mut self, text: &str) -> Result<(), InlineError> {
+    fn write_text(&mut self, text: &str, templates: Option<&Templates>) -> Result<(), InlineError> {
         let parent = self.parent();
         let is_style = parent.html_name == Some(local_name!("style")) && !parent.inlining_ignored;
         let parent = &parent.html_name;
@@ -687,6 +828,23 @@ impl<'a, W: Write, V: VariableScope> HtmlSerializer<'a, W, V> {
             ),
         );
 
+        let mut rest = text;
+        if let Some(templates) = templates {
+            while let Some((before, block, after)) = templates.split_text(rest) {
+                self.write_text_part(before, escape, is_style)?;
+                self.writer.write_all(block.as_bytes())?;
+                rest = after;
+            }
+        }
+        self.write_text_part(rest, escape, is_style)
+    }
+
+    fn write_text_part(
+        &mut self,
+        text: &str,
+        escape: bool,
+        is_style: bool,
+    ) -> Result<(), InlineError> {
         if escape {
             self.write_escaped(text)?;
         } else if let Some(base) = self.rewrite_urls_against.filter(|_| is_style) {
@@ -713,10 +871,27 @@ impl<'a, W: Write, V: VariableScope> HtmlSerializer<'a, W, V> {
         Ok(())
     }
 
-    fn write_comment(&mut self, text: &str) -> Result<(), InlineError> {
+    fn write_comment(
+        &mut self,
+        text: &str,
+        templates: Option<&Templates>,
+    ) -> Result<(), InlineError> {
         self.writer.write_all(b"<!--")?;
-        self.writer.write_all(text.as_bytes())?;
+        let mut rest = text;
+        if let Some(templates) = templates {
+            while let Some((before, block, after)) = templates.split_text(rest) {
+                self.writer.write_all(before.as_bytes())?;
+                self.writer.write_all(block.as_bytes())?;
+                rest = after;
+            }
+        }
+        self.writer.write_all(rest.as_bytes())?;
         self.writer.write_all(b"-->")?;
+        Ok(())
+    }
+
+    fn write_raw(&mut self, text: &str) -> Result<(), InlineError> {
+        self.writer.write_all(text.as_bytes())?;
         Ok(())
     }
 
@@ -906,6 +1081,17 @@ fn write_style_attribute_value<Wr: Write, V: VariableScope>(
     } else {
         write_attribute_value(writer, value)
     }
+}
+
+/// The quote around a quoted attribute value, or `"` for an unquoted one, and the value inside.
+fn unquote(value: &str) -> (u8, &str) {
+    ['"', '\'']
+        .into_iter()
+        .find_map(|quote| {
+            let inner = value.strip_prefix(quote)?.strip_suffix(quote)?;
+            Some((quote as u8, inner))
+        })
+        .unwrap_or((b'"', value))
 }
 
 /// Write a `style` attribute for an element that has inlined styles but no `style` attribute.

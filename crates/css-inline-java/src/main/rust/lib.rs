@@ -1,5 +1,5 @@
 use core::fmt;
-use css_inline::{CssInliner, StylesheetCache};
+use css_inline::{CssInliner, StylesheetCache, TemplateSyntax};
 use jni::{
     Env, EnvUnowned,
     errors::{ErrorPolicy, Result as JNIResult},
@@ -147,6 +147,18 @@ fn parse_url(option: &'static str, url: String) -> Result<css_inline::Url, Error
     css_inline::Url::parse(&url).map_err(|error| Error::InvalidUrl { option, error, url })
 }
 
+fn get_string_array_field(
+    env: &mut Env,
+    cfg: &JObject,
+    name: &JNIStr,
+) -> Result<Vec<String>, Error> {
+    let value = env
+        .get_field(cfg, name, jni_sig!("[Ljava/lang/String;"))?
+        .l()?;
+    let array = env.new_cast_local_ref::<JObjectArray<JString>>(&value)?;
+    get_rust_strings(env, &array)
+}
+
 fn build_inliner(env: &mut Env, cfg: &JObject) -> Result<CssInliner<'static>, Error> {
     let inline_style_tags = env.get_bool_field(cfg, jni_str!("inlineStyleTags"))?;
     let keep_style_tags = env.get_bool_field(cfg, jni_str!("keepStyleTags"))?;
@@ -168,6 +180,8 @@ fn build_inliner(env: &mut Env, cfg: &JObject) -> Result<CssInliner<'static>, Er
     let base_url = env.get_string_field_opt(cfg, jni_str!("baseUrl"))?;
     let media_type = env.get_string_field_opt(cfg, jni_str!("mediaType"))?;
     let rewrite_urls_against = env.get_string_field_opt(cfg, jni_str!("rewriteUrlsAgainst"))?;
+    let template_syntax = get_string_array_field(env, cfg, jni_str!("templateSyntax"))?;
+    let template_delimiters = get_string_array_field(env, cfg, jni_str!("templateDelimiters"))?;
     let mut builder = CssInliner::options()
         .inline_style_tags(inline_style_tags)
         .keep_style_tags(keep_style_tags)
@@ -184,7 +198,22 @@ fn build_inliner(env: &mut Env, cfg: &JObject) -> Result<CssInliner<'static>, Er
         .keep_classes(keep_classes)
         .remove_unused_at_rules(remove_unused_at_rules)
         .keep_ids(keep_ids)
-        .media_type(media_type.map(Cow::Owned));
+        .media_type(media_type.map(Cow::Owned))
+        .template_syntax(
+            template_syntax
+                .iter()
+                .map(|name| {
+                    name.parse::<TemplateSyntax>()
+                        .expect("Names come from the `TemplateSyntax` enum")
+                })
+                .chain(
+                    template_delimiters
+                        .as_chunks::<2>()
+                        .0
+                        .iter()
+                        .map(|[start, end]| TemplateSyntax::custom(start.as_str(), end.as_str())),
+                ),
+        );
 
     if let Some(url) = base_url {
         builder = builder.base_url(parse_url("baseUrl", url)?);

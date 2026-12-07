@@ -1,5 +1,5 @@
 use codspeed_criterion_compat::{black_box, criterion_group, criterion_main, Criterion};
-use css_inline::{inline_to, CssInliner};
+use css_inline::{inline_to, CssInliner, TemplateSyntax};
 use std::fs;
 
 #[derive(serde::Deserialize, Debug)]
@@ -97,6 +97,9 @@ fn inlining_templates(c: &mut Criterion) {
     .expect("Failed to load benchmarks");
     let benchmarks: Vec<Benchmark> =
         serde_json::from_str(&benchmarks_str).expect("Failed to load benchmarks");
+    let inliner = CssInliner::options()
+        .template_syntax([TemplateSyntax::Handlebars, TemplateSyntax::Jinja])
+        .build();
     for benchmark in benchmarks.iter() {
         let html = black_box(&benchmark.html);
         c.bench_function(&benchmark.name, |b| {
@@ -105,6 +108,17 @@ fn inlining_templates(c: &mut Criterion) {
             );
             b.iter(|| {
                 inline_to(html, &mut output).expect("Inlining failed");
+                output.clear();
+            })
+        });
+        c.bench_function(&format!("{}_template_syntax", benchmark.name), |b| {
+            let mut output = Vec::with_capacity(
+                (html.len() as f64 * 1.5).min(usize::MAX as f64).round() as usize,
+            );
+            b.iter(|| {
+                inliner
+                    .inline_to(html, &mut output)
+                    .expect("Inlining failed");
                 output.clear();
             })
         });

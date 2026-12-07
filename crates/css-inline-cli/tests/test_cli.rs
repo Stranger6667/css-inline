@@ -569,4 +569,26 @@ pub mod tests {
         .failure()
         .stderr("Failed to parse value 'invalid' for flag 'cache-size': invalid digit found in string\n");
     }
+
+    #[test_case(&["--template-syntax", "jinja", "--template-syntax", "erb"], "<table>{% for r in rows %}<tr><td><%= r %></td></tr>{% endfor %}</table>", r#"<table>{% for r in rows %}<tbody><tr><td style="color: red;"><%= r %></td></tr>{% endfor %}</tbody></table>"#; "presets")]
+    #[test_case(&["--template-delimiters", "{", "}"], "<table>{foreach $rows as $r}<tr><td>{$r}</td></tr>{/foreach}</table>", r#"<table>{foreach $rows as $r}<tbody><tr><td style="color: red;">{$r}</td></tr>{/foreach}</tbody></table>"#; "custom delimiters")]
+    fn template_syntax(flags: &[&str], body: &str, expected: &str) {
+        css_inline()
+            .args(flags)
+            .write_stdin(format!(
+                "<html><head><style>td{{color:red}}</style></head><body>{body}</body></html>"
+            ))
+            .assert()
+            .success()
+            .stdout(format!("<html><head></head><body>{expected}</body></html>"));
+    }
+
+    #[test]
+    fn template_syntax_invalid() {
+        css_inline()
+            .args(["--template-syntax", "django"])
+            .assert()
+            .failure()
+            .stderr("Failed to parse value 'django' for flag 'template-syntax': unknown template syntax `django`, expected one of: handlebars, jinja, erb, php, blade, freemarker\n");
+    }
 }

@@ -148,6 +148,26 @@ fn parse_base_url(url: Option<String>) -> PyResult<Option<rust_inline::Url>> {
     })
 }
 
+/// Template syntaxes from preset names and start and end delimiter pairs.
+fn template_syntax(
+    names: Option<Vec<String>>,
+    delimiters: Option<Vec<(String, String)>>,
+) -> PyResult<Vec<rust_inline::TemplateSyntax>> {
+    let mut syntax = Vec::new();
+    for name in names.unwrap_or_default() {
+        syntax.push(
+            name.parse()
+                .map_err(|error: rust_inline::ParseTemplateSyntaxError| {
+                    exceptions::PyValueError::new_err(error.to_string())
+                })?,
+        );
+    }
+    for (start, end) in delimiters.unwrap_or_default() {
+        syntax.push(rust_inline::TemplateSyntax::custom(start, end));
+    }
+    Ok(syntax)
+}
+
 fn node_capacity(capacity: Option<i64>) -> PyResult<usize> {
     capacity.map_or(Ok(32), |capacity| {
         usize::try_from(capacity).map_err(|_| {
@@ -204,7 +224,7 @@ async fn run_on_runtime(
     }
 }
 
-/// `CSSInliner(*, inline_style_tags=True, keep_style_tags=False, keep_link_tags=False, keep_at_rules=False, minify_css=False, base_url=None, load_remote_stylesheets=True, cache=None, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=False, apply_width_attributes=False, apply_height_attributes=False, resolve_css_variables=False, media_type=None, keep_classes=True, remove_unused_at_rules=False, keep_ids=True, rewrite_urls_against=None)`
+/// `CSSInliner(*, inline_style_tags=True, keep_style_tags=False, keep_link_tags=False, keep_at_rules=False, minify_css=False, base_url=None, load_remote_stylesheets=True, cache=None, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=False, apply_width_attributes=False, apply_height_attributes=False, resolve_css_variables=False, media_type=None, keep_classes=True, remove_unused_at_rules=False, keep_ids=True, rewrite_urls_against=None, template_syntax=None, template_delimiters=None)`
 ///
 /// Customizable CSS inliner.
 #[pyclass(module = "css_inline", frozen)]
@@ -213,7 +233,7 @@ struct CSSInliner {
 }
 
 macro_rules! inliner {
-    ($inline_style_tags:expr, $keep_style_tags:expr, $keep_link_tags:expr, $keep_at_rules:expr, $minify_css:expr, $base_url:expr, $load_remote_stylesheets:expr, $cache:expr, $extra_css:expr, $preallocate_node_capacity:expr, $remove_inlined_selectors:expr, $apply_width_attributes:expr, $apply_height_attributes:expr, $resolve_css_variables:expr, $media_type:expr, $keep_classes:expr, $remove_unused_at_rules:expr, $keep_ids:expr, $rewrite_urls_against:expr) => {{
+    ($inline_style_tags:expr, $keep_style_tags:expr, $keep_link_tags:expr, $keep_at_rules:expr, $minify_css:expr, $base_url:expr, $load_remote_stylesheets:expr, $cache:expr, $extra_css:expr, $preallocate_node_capacity:expr, $remove_inlined_selectors:expr, $apply_width_attributes:expr, $apply_height_attributes:expr, $resolve_css_variables:expr, $media_type:expr, $keep_classes:expr, $remove_unused_at_rules:expr, $keep_ids:expr, $rewrite_urls_against:expr, $template_syntax:expr, $template_delimiters:expr) => {{
         let options = rust_inline::InlineOptions::default()
             .inline_style_tags($inline_style_tags.unwrap_or(true))
             .keep_style_tags($keep_style_tags.unwrap_or(false))
@@ -233,7 +253,11 @@ macro_rules! inliner {
             .remove_unused_at_rules($remove_unused_at_rules.unwrap_or(false))
             .keep_ids($keep_ids.unwrap_or(true))
             .rewrite_urls_against($crate::parse_base_url($rewrite_urls_against)?)
-            .media_type($media_type.map(Cow::Owned));
+            .media_type($media_type.map(Cow::Owned))
+            .template_syntax($crate::template_syntax(
+                $template_syntax,
+                $template_delimiters,
+            )?);
         rust_inline::CssInliner::new(options)
     }};
 }
@@ -242,7 +266,7 @@ macro_rules! inliner {
 impl CSSInliner {
     #[new]
     #[pyo3(
-        signature = (*, inline_style_tags=true, keep_style_tags=false, keep_link_tags=false, keep_at_rules=false, minify_css=false, base_url=None, load_remote_stylesheets=true, cache=None, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=false, apply_width_attributes=false, apply_height_attributes=false, resolve_css_variables=false, media_type=None, keep_classes=true, remove_unused_at_rules=false, keep_ids=true, rewrite_urls_against=None)
+        signature = (*, inline_style_tags=true, keep_style_tags=false, keep_link_tags=false, keep_at_rules=false, minify_css=false, base_url=None, load_remote_stylesheets=true, cache=None, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=false, apply_width_attributes=false, apply_height_attributes=false, resolve_css_variables=false, media_type=None, keep_classes=true, remove_unused_at_rules=false, keep_ids=true, rewrite_urls_against=None, template_syntax=None, template_delimiters=None)
     )]
     #[allow(clippy::too_many_arguments)]
     fn new(
@@ -265,6 +289,8 @@ impl CSSInliner {
         remove_unused_at_rules: Option<bool>,
         keep_ids: Option<bool>,
         rewrite_urls_against: Option<String>,
+        template_syntax: Option<Vec<String>>,
+        template_delimiters: Option<Vec<(String, String)>>,
     ) -> PyResult<Self> {
         let inner = inliner!(
             inline_style_tags,
@@ -285,7 +311,9 @@ impl CSSInliner {
             keep_classes,
             remove_unused_at_rules,
             keep_ids,
-            rewrite_urls_against
+            rewrite_urls_against,
+            template_syntax,
+            template_delimiters
         );
         Ok(CSSInliner {
             inner: Arc::new(inner),
@@ -352,12 +380,12 @@ impl CSSInliner {
     }
 }
 
-/// `inline(html, *, inline_style_tags=True, keep_style_tags=False, keep_link_tags=False, keep_at_rules=False, minify_css=False, base_url=None, load_remote_stylesheets=True, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=False, apply_width_attributes=False, apply_height_attributes=False, resolve_css_variables=False, media_type=None, keep_classes=True, remove_unused_at_rules=False, keep_ids=True, rewrite_urls_against=None)`
+/// `inline(html, *, inline_style_tags=True, keep_style_tags=False, keep_link_tags=False, keep_at_rules=False, minify_css=False, base_url=None, load_remote_stylesheets=True, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=False, apply_width_attributes=False, apply_height_attributes=False, resolve_css_variables=False, media_type=None, keep_classes=True, remove_unused_at_rules=False, keep_ids=True, rewrite_urls_against=None, template_syntax=None, template_delimiters=None)`
 ///
 /// Inline CSS in the given HTML document
 #[pyfunction]
 #[pyo3(
-    signature = (html, *, inline_style_tags=true, keep_style_tags=false, keep_link_tags=false, keep_at_rules=false, minify_css=false, base_url=None, load_remote_stylesheets=true, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=false, apply_width_attributes=false, apply_height_attributes=false, resolve_css_variables=false, media_type=None, keep_classes=true, remove_unused_at_rules=false, keep_ids=true, rewrite_urls_against=None)
+    signature = (html, *, inline_style_tags=true, keep_style_tags=false, keep_link_tags=false, keep_at_rules=false, minify_css=false, base_url=None, load_remote_stylesheets=true, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=false, apply_width_attributes=false, apply_height_attributes=false, resolve_css_variables=false, media_type=None, keep_classes=true, remove_unused_at_rules=false, keep_ids=true, rewrite_urls_against=None, template_syntax=None, template_delimiters=None)
 )]
 #[allow(clippy::too_many_arguments)]
 fn inline(
@@ -381,6 +409,8 @@ fn inline(
     remove_unused_at_rules: Option<bool>,
     keep_ids: Option<bool>,
     rewrite_urls_against: Option<String>,
+    template_syntax: Option<Vec<String>>,
+    template_delimiters: Option<Vec<(String, String)>>,
 ) -> PyResult<String> {
     let inliner = inliner!(
         inline_style_tags,
@@ -401,19 +431,21 @@ fn inline(
         keep_classes,
         remove_unused_at_rules,
         keep_ids,
-        rewrite_urls_against
+        rewrite_urls_against,
+        template_syntax,
+        template_delimiters
     );
     Ok(py
         .detach(move || inliner.inline(&html))
         .map_err(InlineErrorWrapper)?)
 }
 
-/// `inline_fragment(html, css, *, inline_style_tags=True, keep_style_tags=False, keep_link_tags=False, keep_at_rules=False, minify_css=False, base_url=None, load_remote_stylesheets=True, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=False, apply_width_attributes=False, apply_height_attributes=False, resolve_css_variables=False, media_type=None, keep_classes=True, remove_unused_at_rules=False, keep_ids=True, rewrite_urls_against=None)`
+/// `inline_fragment(html, css, *, inline_style_tags=True, keep_style_tags=False, keep_link_tags=False, keep_at_rules=False, minify_css=False, base_url=None, load_remote_stylesheets=True, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=False, apply_width_attributes=False, apply_height_attributes=False, resolve_css_variables=False, media_type=None, keep_classes=True, remove_unused_at_rules=False, keep_ids=True, rewrite_urls_against=None, template_syntax=None, template_delimiters=None)`
 ///
 /// Inline CSS in the given HTML fragment
 #[pyfunction]
 #[pyo3(
-    signature = (html, css, *, inline_style_tags=true, keep_style_tags=false, keep_link_tags=false, keep_at_rules=false, minify_css=false, base_url=None, load_remote_stylesheets=true, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=false, apply_width_attributes=false, apply_height_attributes=false, resolve_css_variables=false, media_type=None, keep_classes=true, remove_unused_at_rules=false, keep_ids=true, rewrite_urls_against=None)
+    signature = (html, css, *, inline_style_tags=true, keep_style_tags=false, keep_link_tags=false, keep_at_rules=false, minify_css=false, base_url=None, load_remote_stylesheets=true, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=false, apply_width_attributes=false, apply_height_attributes=false, resolve_css_variables=false, media_type=None, keep_classes=true, remove_unused_at_rules=false, keep_ids=true, rewrite_urls_against=None, template_syntax=None, template_delimiters=None)
 )]
 #[allow(clippy::too_many_arguments)]
 fn inline_fragment(
@@ -438,6 +470,8 @@ fn inline_fragment(
     remove_unused_at_rules: Option<bool>,
     keep_ids: Option<bool>,
     rewrite_urls_against: Option<String>,
+    template_syntax: Option<Vec<String>>,
+    template_delimiters: Option<Vec<(String, String)>>,
 ) -> PyResult<String> {
     let inliner = inliner!(
         inline_style_tags,
@@ -458,19 +492,21 @@ fn inline_fragment(
         keep_classes,
         remove_unused_at_rules,
         keep_ids,
-        rewrite_urls_against
+        rewrite_urls_against,
+        template_syntax,
+        template_delimiters
     );
     Ok(py
         .detach(move || inliner.inline_fragment(&html, &css))
         .map_err(InlineErrorWrapper)?)
 }
 
-/// `inline_many(htmls, *, inline_style_tags=True, keep_style_tags=False, keep_link_tags=False, keep_at_rules=False, minify_css=False, base_url=None, load_remote_stylesheets=True, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=False, apply_width_attributes=False, apply_height_attributes=False, resolve_css_variables=False, media_type=None, keep_classes=True, remove_unused_at_rules=False, keep_ids=True, rewrite_urls_against=None)`
+/// `inline_many(htmls, *, inline_style_tags=True, keep_style_tags=False, keep_link_tags=False, keep_at_rules=False, minify_css=False, base_url=None, load_remote_stylesheets=True, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=False, apply_width_attributes=False, apply_height_attributes=False, resolve_css_variables=False, media_type=None, keep_classes=True, remove_unused_at_rules=False, keep_ids=True, rewrite_urls_against=None, template_syntax=None, template_delimiters=None)`
 ///
 /// Inline CSS in multiple HTML documents
 #[pyfunction]
 #[pyo3(
-    signature = (htmls, *, inline_style_tags=true, keep_style_tags=false, keep_link_tags=false, keep_at_rules=false, minify_css=false, base_url=None, load_remote_stylesheets=true, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=false, apply_width_attributes=false, apply_height_attributes=false, resolve_css_variables=false, media_type=None, keep_classes=true, remove_unused_at_rules=false, keep_ids=true, rewrite_urls_against=None)
+    signature = (htmls, *, inline_style_tags=true, keep_style_tags=false, keep_link_tags=false, keep_at_rules=false, minify_css=false, base_url=None, load_remote_stylesheets=true, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=false, apply_width_attributes=false, apply_height_attributes=false, resolve_css_variables=false, media_type=None, keep_classes=true, remove_unused_at_rules=false, keep_ids=true, rewrite_urls_against=None, template_syntax=None, template_delimiters=None)
 )]
 #[allow(clippy::too_many_arguments)]
 fn inline_many(
@@ -494,6 +530,8 @@ fn inline_many(
     remove_unused_at_rules: Option<bool>,
     keep_ids: Option<bool>,
     rewrite_urls_against: Option<String>,
+    template_syntax: Option<Vec<String>>,
+    template_delimiters: Option<Vec<(String, String)>>,
 ) -> PyResult<Vec<String>> {
     let inliner = inliner!(
         inline_style_tags,
@@ -514,7 +552,9 @@ fn inline_many(
         keep_classes,
         remove_unused_at_rules,
         keep_ids,
-        rewrite_urls_against
+        rewrite_urls_against,
+        template_syntax,
+        template_delimiters
     );
     inline_many_impl(py, &inliner, htmls)
 }
@@ -542,12 +582,12 @@ fn inline_many_impl(
     collect_batch(results)
 }
 
-/// `inline_many_fragments(htmls, css, *, inline_style_tags=True, keep_style_tags=False, keep_link_tags=False, keep_at_rules=False, minify_css=False, base_url=None, load_remote_stylesheets=True, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=False, apply_width_attributes=False, apply_height_attributes=False, resolve_css_variables=False, media_type=None, keep_classes=True, remove_unused_at_rules=False, keep_ids=True, rewrite_urls_against=None)`
+/// `inline_many_fragments(htmls, css, *, inline_style_tags=True, keep_style_tags=False, keep_link_tags=False, keep_at_rules=False, minify_css=False, base_url=None, load_remote_stylesheets=True, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=False, apply_width_attributes=False, apply_height_attributes=False, resolve_css_variables=False, media_type=None, keep_classes=True, remove_unused_at_rules=False, keep_ids=True, rewrite_urls_against=None, template_syntax=None, template_delimiters=None)`
 ///
 /// Inline CSS in multiple HTML fragments
 #[pyfunction]
 #[pyo3(
-    signature = (htmls, css, *, inline_style_tags=true, keep_style_tags=false, keep_link_tags=false, keep_at_rules=false, minify_css=false, base_url=None, load_remote_stylesheets=true, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=false, apply_width_attributes=false, apply_height_attributes=false, resolve_css_variables=false, media_type=None, keep_classes=true, remove_unused_at_rules=false, keep_ids=true, rewrite_urls_against=None)
+    signature = (htmls, css, *, inline_style_tags=true, keep_style_tags=false, keep_link_tags=false, keep_at_rules=false, minify_css=false, base_url=None, load_remote_stylesheets=true, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=false, apply_width_attributes=false, apply_height_attributes=false, resolve_css_variables=false, media_type=None, keep_classes=true, remove_unused_at_rules=false, keep_ids=true, rewrite_urls_against=None, template_syntax=None, template_delimiters=None)
 )]
 #[allow(clippy::too_many_arguments)]
 fn inline_many_fragments(
@@ -572,6 +612,8 @@ fn inline_many_fragments(
     remove_unused_at_rules: Option<bool>,
     keep_ids: Option<bool>,
     rewrite_urls_against: Option<String>,
+    template_syntax: Option<Vec<String>>,
+    template_delimiters: Option<Vec<(String, String)>>,
 ) -> PyResult<Vec<String>> {
     let inliner = inliner!(
         inline_style_tags,
@@ -592,7 +634,9 @@ fn inline_many_fragments(
         keep_classes,
         remove_unused_at_rules,
         keep_ids,
-        rewrite_urls_against
+        rewrite_urls_against,
+        template_syntax,
+        template_delimiters
     );
     inline_many_fragments_impl(py, &inliner, htmls, css)
 }
