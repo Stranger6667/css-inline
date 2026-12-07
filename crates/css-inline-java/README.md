@@ -46,7 +46,7 @@ The package is published to Maven Central.
 **Gradle (Groovy DSL):**
 ```gradle
 dependencies {
-    implementation 'org.css-inline:css-inline:0.26.0'
+    implementation 'org.css-inline:css-inline:0.27.0'
 }
 ```
 
@@ -55,7 +55,7 @@ dependencies {
 <dependency>
     <groupId>org.css-inline</groupId>
     <artifactId>css-inline</artifactId>
-    <version>0.26.0</version>
+    <version>0.27.0</version>
 </dependency>
 ```
 
@@ -250,7 +250,7 @@ The `style` tags that hold these at-rules stay even with `setKeepStyleTags(false
 
 `css-inline` against [CSSBox](https://github.com/radkovo/CSSBox), average time per call (lower is better). Bold numbers show how many times slower CSSBox is:
 
-|             | Size    | `css-inline 0.26.0` | `CSSBox 5.0.2`          |
+|             | Size    | `css-inline 0.27.0` | `CSSBox 5.0.2`          |
 |-------------|---------|---------------------|-------------------------|
 | Basic       | 230 B   | 6.59 µs             | 59.36 µs (**9.01x**)    |
 | Realistic-1 | 8.58 KB | 91.37 µs            | 1.66 ms (**18.13x**)    |
