@@ -601,7 +601,11 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-22.04, macos-15, windows-2022]
-        ruby-version: ["3.2", "3.3", "3.4", "4.0"]
+        ruby-version: ["3.2", "3.3", "3.4", "4.0", "4.1.0-preview2"]
+        exclude:
+          # No Windows build of Ruby 4.1 previews
+          - os: windows-2022
+            ruby-version: "4.1.0-preview2"
 
     name: Ruby ${{ matrix.ruby-version }} on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
@@ -650,7 +654,11 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-22.04, macos-15, windows-2022]
-        ruby-version: ["3.2", "3.3", "3.4", "4.0"]
+        ruby-version: ["3.2", "3.3", "3.4", "4.0", "4.1.0-preview2"]
+        exclude:
+          # No Windows build of Ruby 4.1 previews
+          - os: windows-2022
+            ruby-version: "4.1.0-preview2"
 
     steps:
       - uses: actions/checkout@v7
