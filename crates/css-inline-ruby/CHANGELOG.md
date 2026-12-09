@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.27.1] - 2026-12-09
+
 ### Fixed
 
 - Build failure on Ruby 4.1 when installing from source.
@@ -447,7 +449,8 @@
 
 - Initial public release
 
-[Unreleased]: https://github.com/Stranger6667/css-inline/compare/ruby-v0.27.0...HEAD
+[Unreleased]: https://github.com/Stranger6667/css-inline/compare/ruby-v0.27.1...HEAD
+[0.27.1]: https://github.com/Stranger6667/css-inline/compare/ruby-v0.27.0...ruby-v0.27.1
 [0.27.0]: https://github.com/Stranger6667/css-inline/compare/ruby-v0.26.0...ruby-v0.27.0
 [0.26.0]: https://github.com/Stranger6667/css-inline/compare/ruby-v0.25.0...ruby-v0.26.0
 [0.25.0]: https://github.com/Stranger6667/css-inline/compare/ruby-v0.24.0...ruby-v0.25.0
