@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Build failure on Ruby 4.1 when installing from source.
+
 ## [0.27.0] - 2026-12-07
 
 ### Added

@@ -19,6 +19,8 @@ path = "../../src/lib.rs"
 [dependencies]
 magnus = "0.9"
 rayon = "1"
+# Compiles the C stable API on Ruby versions without a Rust one in rb-sys, such as 4.1
+rb-sys = { version = "0.9.130", features = ["stable-api-compiled-fallback"] }
 
 [dependencies.css-inline]
 version = "0.27.0"
