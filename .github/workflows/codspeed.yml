@@ -26,7 +26,7 @@ jobs:
 
       - run: cargo codspeed build -p css-inline
 
-      - uses: CodSpeedHQ/action@v5.8.0
+      - uses: CodSpeedHQ/action@v5.8.1
         with:
           run: cargo codspeed run -p css-inline
           mode: "instrumentation"
