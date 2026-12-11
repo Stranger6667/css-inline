@@ -104,6 +104,7 @@
   },
   "resolutions": {
     "@mapbox/node-pre-gyp/tar": "^8.0.2",
+    "css-what": "^8.1.0",
     "flat-cache/rimraf": "^6.1.4"
   },
   "packageManager": "yarn@4.9.2"
