@@ -7,11 +7,10 @@ keywords = ["css", "html", "email", "stylesheet", "inlining", "inliner", "inline
 authors = [
     { name = "Dmitry Dygalo", email = "dmitry@dygalo.dev" }
 ]
-license = { file = "LICENSE" }
+license = "MIT"
 classifiers=[
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
-    "License :: OSI Approved :: MIT License",
     "Operating System :: MacOS :: MacOS X",
     "Operating System :: Microsoft :: Windows",
     "Operating System :: POSIX",
@@ -46,7 +45,7 @@ known-third-party = ["hypothesis", "pytest"]
 skip-magic-trailing-comma = false
 
 [build-system]
-requires = ["maturin>=1.1"]
+requires = ["maturin>=1.9.2"]
 build-backend = "maturin"
 
 [tool.maturin]
