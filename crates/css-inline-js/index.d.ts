@@ -47,7 +47,7 @@ export interface InlineOptions {
    * Whether to inline CSS from "style" tags.
    *
    * Sometimes HTML may include a lot of boilerplate styles, that are not applicable in every
-   * scenario, and it is useful to ignore them and use `extra_css` instead.
+   * scenario, and it is useful to ignore them and use `extraCss` instead.
    */
   inlineStyleTags?: boolean
   /** Keep "style" tags after inlining. */
