@@ -31,20 +31,56 @@ use rayon::prelude::*;
 #[macro_use]
 extern crate pyo3_built;
 
-const INLINE_ERROR_DOCSTRING: &str = "An error that can occur during CSS inlining";
-
-create_exception!(css_inline, InlineError, exceptions::PyValueError);
+create_exception!(
+    css_inline,
+    InlineError,
+    exceptions::PyValueError,
+    "An error that can occur during CSS inlining"
+);
+create_exception!(
+    css_inline,
+    MissingStylesheetError,
+    InlineError,
+    "A stylesheet file does not exist"
+);
+create_exception!(
+    css_inline,
+    IoError,
+    InlineError,
+    "A stylesheet file cannot be read"
+);
+create_exception!(
+    css_inline,
+    NetworkError,
+    InlineError,
+    "A remote stylesheet cannot be loaded"
+);
+create_exception!(
+    css_inline,
+    UnsupportedFragmentOptionError,
+    InlineError,
+    "An option is not supported for fragment inlining"
+);
+create_exception!(
+    css_inline,
+    InvalidUrlError,
+    InlineError,
+    "`base_url` or `rewrite_urls_against` is not a valid URL"
+);
 
 struct InlineErrorWrapper(rust_inline::InlineError);
 
 impl From<InlineErrorWrapper> for PyErr {
     fn from(error: InlineErrorWrapper) -> Self {
+        let message = error.0.to_string();
         match error.0 {
-            rust_inline::InlineError::Io(error) => InlineError::new_err(error.to_string()),
-            rust_inline::InlineError::Network { .. } => InlineError::new_err(error.0.to_string()),
-            rust_inline::InlineError::MissingStyleSheet { .. }
-            | rust_inline::InlineError::UnsupportedFragmentOption => {
-                InlineError::new_err(error.0.to_string())
+            rust_inline::InlineError::MissingStyleSheet { .. } => {
+                MissingStylesheetError::new_err(message)
+            }
+            rust_inline::InlineError::Io(_) => IoError::new_err(message),
+            rust_inline::InlineError::Network { .. } => NetworkError::new_err(message),
+            rust_inline::InlineError::UnsupportedFragmentOption => {
+                UnsupportedFragmentOptionError::new_err(message)
             }
         }
     }
@@ -57,7 +93,7 @@ struct UrlError {
 
 impl From<UrlError> for PyErr {
     fn from(error: UrlError) -> Self {
-        exceptions::PyValueError::new_err(format!("{}: {}", error.error, error.url))
+        InvalidUrlError::new_err(format!("{}: {}", error.error, error.url))
     }
 }
 
@@ -538,9 +574,18 @@ fn css_inline(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_wrapped(wrap_pyfunction!(inline_fragment))?;
     module.add_wrapped(wrap_pyfunction!(inline_many))?;
     module.add_wrapped(wrap_pyfunction!(inline_many_fragments))?;
-    let inline_error = py.get_type::<InlineError>();
-    inline_error.setattr("__doc__", INLINE_ERROR_DOCSTRING)?;
-    module.add("InlineError", inline_error)?;
+    module.add("InlineError", py.get_type::<InlineError>())?;
+    module.add(
+        "MissingStylesheetError",
+        py.get_type::<MissingStylesheetError>(),
+    )?;
+    module.add("IoError", py.get_type::<IoError>())?;
+    module.add("NetworkError", py.get_type::<NetworkError>())?;
+    module.add(
+        "UnsupportedFragmentOptionError",
+        py.get_type::<UnsupportedFragmentOptionError>(),
+    )?;
+    module.add("InvalidUrlError", py.get_type::<InvalidUrlError>())?;
     module.add("__build__", pyo3_built::pyo3_built!(py, build))?;
     Ok(())
 }

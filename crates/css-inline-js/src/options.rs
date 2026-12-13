@@ -1,4 +1,4 @@
-use crate::errors::{JsError, UrlError};
+use crate::errors::{JsError, UrlError, generic_failure};
 #[cfg(not(target_arch = "wasm32"))]
 use napi::{
     Status, ValueType,
@@ -7,8 +7,6 @@ use napi::{
 #[cfg(not(target_arch = "wasm32"))]
 use napi_derive::napi;
 use std::{borrow::Cow, sync::Arc};
-#[cfg(target_arch = "wasm32")]
-use wasm_bindgen::prelude::JsValue;
 
 fn parse_url(url: Option<String>) -> std::result::Result<Option<css_inline::Url>, JsError> {
     Ok(if let Some(url) = url {
@@ -178,17 +176,7 @@ impl TryFrom<Options> for css_inline::InlineOptions<'_> {
 
     fn try_from(value: Options) -> std::result::Result<Self, Self::Error> {
         let preallocate_node_capacity = if let Some(capacity) = value.preallocate_node_capacity {
-            usize::try_from(capacity).map_err(|_| {
-                let reason = "Invalid capacity".to_string();
-                #[cfg(target_arch = "wasm32")]
-                {
-                    JsValue::from_str(reason.as_str())
-                }
-                #[cfg(not(target_arch = "wasm32"))]
-                {
-                    napi::Error::from_reason(reason)
-                }
-            })?
+            usize::try_from(capacity).map_err(|_| generic_failure("Invalid capacity"))?
         } else {
             32
         };
@@ -256,9 +244,7 @@ impl TryFrom<Options> for css_inline::InlineOptions<'_> {
         {
             if let Some(cache) = value.cache {
                 let size = std::num::NonZeroUsize::new(cache.size as usize).ok_or_else(|| {
-                    napi::Error::from_reason(
-                        "Cache size must be an integer greater than zero".to_string(),
-                    )
+                    generic_failure("Cache size must be an integer greater than zero")
                 })?;
                 options = options.cache(css_inline::StylesheetCache::new(size));
             }

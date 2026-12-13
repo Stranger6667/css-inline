@@ -49,7 +49,7 @@ test("invalid baseURL", (t) => {
       { baseUrl: "foo" },
     );
   });
-  t.is(error.code, "InvalidArg");
+  t.is(error.code, "InvalidUrl");
   t.is(error.message, "relative URL without a base: foo");
 });
 
@@ -78,7 +78,7 @@ test("invalid rewriteUrlsAgainst", (t) => {
       rewriteUrlsAgainst: "mail/",
     });
   });
-  t.is(error.code, "InvalidArg");
+  t.is(error.code, "InvalidUrl");
   t.is(error.message, "relative URL without a base: mail/");
 });
 
@@ -88,7 +88,7 @@ test("rewriteUrlsAgainst that cannot be a base", (t) => {
       rewriteUrlsAgainst: "mailto:user@example.com",
     });
   });
-  t.is(error.code, "InvalidArg");
+  t.is(error.code, "InvalidUrl");
   t.is(
     error.message,
     "relative URL with a cannot-be-a-base base: mailto:user@example.com",
@@ -101,8 +101,27 @@ test("invalid href", (t) => {
       "<html><head><link href='http:' rel='stylesheet' type='text/css'></head><body></body></html>",
     );
   });
-  t.is(error.code, "GenericFailure");
+  t.is(error.code, "Network");
   t.is(error.message, "builder error: http:");
+});
+
+test("missing stylesheet", (t) => {
+  const error = t.throws(() => {
+    inline(
+      "<html><head><link href='__test__/missing.css' rel='stylesheet'></head><body></body></html>",
+    );
+  });
+  t.is(error.code, "MissingStylesheet");
+  t.is(error.message, "Missing stylesheet file: __test__/missing.css");
+});
+
+test("unreadable stylesheet", (t) => {
+  const error = t.throws(() => {
+    inline(
+      "<html><head><link href='__test__' rel='stylesheet'></head><body></body></html>",
+    );
+  });
+  t.is(error.code, "Io");
 });
 
 const inlinedHtml = `<html><head>
@@ -234,6 +253,7 @@ test("inline fragment with keepAtRules", (t) => {
       keepAtRules: true,
     });
   });
+  t.is(error.code, "UnsupportedFragmentOption");
   t.is(error.message, "`keep_at_rules` is not supported for fragment inlining");
 });
 
@@ -378,14 +398,23 @@ test("async network error", async (t) => {
       '<html><head><link href="http://127.0.0.1:1/external.css" rel="stylesheet"></head><body></body></html>',
     ),
   );
-  t.is(error.code, "GenericFailure");
+  t.is(error.code, "Network");
   t.true(error.message.endsWith(": http://127.0.0.1:1/external.css"));
 });
 
 test("async invalid base URL", async (t) => {
   const error = await t.throwsAsync(inlineAsync("", { baseUrl: "foo" }));
-  t.is(error.code, "InvalidArg");
+  t.is(error.code, "InvalidUrl");
   t.is(error.message, "relative URL without a base: foo");
+});
+
+test("async inline fragment with keepAtRules", async (t) => {
+  const error = await t.throwsAsync(
+    inlineFragmentAsync("<h1>Hello</h1>", "h1 { color: blue; }", {
+      keepAtRules: true,
+    }),
+  );
+  t.is(error.code, "UnsupportedFragmentOption");
 });
 
 test("async does not block the event loop", async (t) => {
@@ -421,6 +450,17 @@ test("inliner reuses options across calls", (t) => {
   t.is(
     inliner.inlineFragment("<h1>Test</h1>", "h1 { margin: 0; }"),
     '<h1 style="color: blue;margin: 0;">Test</h1>',
+  );
+});
+
+test("inliner missing stylesheet", async (t) => {
+  const inliner = new CssInliner();
+  const html =
+    "<html><head><link href='__test__/missing.css' rel='stylesheet'></head><body></body></html>";
+  t.is(t.throws(() => inliner.inline(html)).code, "MissingStylesheet");
+  t.is(
+    (await t.throwsAsync(inliner.inlineAsync(html))).code,
+    "MissingStylesheet",
   );
 });
 

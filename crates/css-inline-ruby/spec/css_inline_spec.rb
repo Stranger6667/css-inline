@@ -94,7 +94,7 @@ RSpec.describe 'CssInline' do
   it 'Raises an error on HTML fragments with keep_at_rules' do
     expect {
       CSSInline::inline_fragment(FRAGMENT, CSS, keep_at_rules: true)
-    }.to raise_error('`keep_at_rules` is not supported for fragment inlining')
+    }.to raise_error(CSSInline::UnsupportedFragmentOptionError, '`keep_at_rules` is not supported for fragment inlining')
   end
 
   it 'Inlines CSS into multiple HTML fragments in parallel' do
@@ -168,7 +168,7 @@ h2 { color: red; }
   end
 
   it 'Shows the stylesheet location in base url errors' do
-    expect { CSSInline::CSSInliner.new(base_url: 'foo') }.to raise_error('relative URL without a base: foo')
+    expect { CSSInline::CSSInliner.new(base_url: 'foo') }.to raise_error(CSSInline::InvalidUrlError, 'relative URL without a base: foo')
   end
 
   it 'Shows the stylesheet location in network errors' do
@@ -182,7 +182,26 @@ h2 { color: red; }
         </body>
         </html>
         ''')
-    }.to raise_error('builder error: http:')
+    }.to raise_error(CSSInline::NetworkError, 'builder error: http:')
+  end
+
+  it 'Raises MissingStylesheetError for a missing stylesheet file' do
+    expect {
+      CSSInline::inline('<html><head><link href="spec/missing.css" rel="stylesheet"></head><body></body></html>')
+    }.to raise_error(CSSInline::MissingStylesheetError, 'Missing stylesheet file: spec/missing.css')
+  end
+
+  it 'Raises IoError for an unreadable stylesheet' do
+    expect {
+      CSSInline::inline('<html><head><link href="spec" rel="stylesheet"></head><body></body></html>')
+    }.to raise_error(CSSInline::IoError)
+  end
+
+  %w[MissingStylesheetError IoError NetworkError UnsupportedFragmentOptionError InvalidUrlError].each do |name|
+    it "#{name} is an InlineError and an ArgumentError" do
+      error = CSSInline.const_get(name)
+      expect(error.ancestors).to include(CSSInline::InlineError, ArgumentError)
+    end
   end
 
   it 'Removes inlined selectors' do
@@ -200,7 +219,7 @@ h2 { color: red; }
   end
 
   it 'Errors on a relative rewrite_urls_against value' do
-    expect { CSSInline::CSSInliner.new(rewrite_urls_against: 'mail/') }.to raise_error('relative URL without a base: mail/')
+    expect { CSSInline::CSSInliner.new(rewrite_urls_against: 'mail/') }.to raise_error(CSSInline::InvalidUrlError, 'relative URL without a base: mail/')
   end
 
   it 'Removes classes' do

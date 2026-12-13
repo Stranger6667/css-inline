@@ -7,6 +7,7 @@
 - `inlineMany` and `inlineManyFragments` for inlining several documents in parallel, on `CssInline` and `CssInliner`.
 - `Automatic-Module-Name` manifest entry for use on the module path.
 - `CssInliner` class that keeps its configuration, parsed `extraCss` and stylesheet cache across calls.
+- `CssInlineException` subclasses for each failure kind: `MissingStylesheetException`, `IoException`, `NetworkException`, `UnsupportedFragmentOptionException` and `InvalidUrlException`.
 
 ### Performance
 

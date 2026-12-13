@@ -1,7 +1,7 @@
 #![cfg_attr(windows, feature(abi_vectorcall))]
 #![allow(non_snake_case)]
 
-use std::{borrow::Cow, fmt::Display, num::NonZeroUsize};
+use std::{borrow::Cow, num::NonZeroUsize};
 
 use ext_php_rs::{exception::PhpException, prelude::*, zend::ce};
 use rayon::prelude::*;
@@ -16,8 +16,54 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 #[derive(Default)]
 pub struct InlineError;
 
-fn from_error<E: Display>(error: E) -> PhpException {
-    PhpException::from_class::<InlineError>(error.to_string())
+#[php_class]
+#[php(name = "CssInline\\MissingStylesheetError")]
+#[php(extends(InlineError))]
+#[derive(Default)]
+pub struct MissingStylesheetError;
+
+#[php_class]
+#[php(name = "CssInline\\IoError")]
+#[php(extends(InlineError))]
+#[derive(Default)]
+pub struct IoError;
+
+#[php_class]
+#[php(name = "CssInline\\NetworkError")]
+#[php(extends(InlineError))]
+#[derive(Default)]
+pub struct NetworkError;
+
+#[php_class]
+#[php(name = "CssInline\\UnsupportedFragmentOptionError")]
+#[php(extends(InlineError))]
+#[derive(Default)]
+pub struct UnsupportedFragmentOptionError;
+
+#[php_class]
+#[php(name = "CssInline\\InvalidUrlError")]
+#[php(extends(InlineError))]
+#[derive(Default)]
+pub struct InvalidUrlError;
+
+fn from_error(error: css_inline::InlineError) -> PhpException {
+    let message = error.to_string();
+    match error {
+        css_inline::InlineError::MissingStyleSheet { .. } => {
+            PhpException::from_class::<MissingStylesheetError>(message)
+        }
+        css_inline::InlineError::Io(_) => PhpException::from_class::<IoError>(message),
+        css_inline::InlineError::Network { .. } => {
+            PhpException::from_class::<NetworkError>(message)
+        }
+        css_inline::InlineError::UnsupportedFragmentOption => {
+            PhpException::from_class::<UnsupportedFragmentOptionError>(message)
+        }
+    }
+}
+
+fn from_url_error(error: url::ParseError) -> PhpException {
+    PhpException::from_class::<InvalidUrlError>(error.to_string())
 }
 
 #[php_class]
@@ -96,15 +142,15 @@ impl CssInliner {
         }
 
         let base_url = if let Some(url) = baseUrl {
-            Some(css_inline::Url::parse(&url).map_err(from_error)?)
+            Some(css_inline::Url::parse(&url).map_err(from_url_error)?)
         } else {
             None
         };
 
         let rewrite_urls_against = if let Some(url) = rewriteUrlsAgainst {
-            let url = css_inline::Url::parse(&url).map_err(from_error)?;
+            let url = css_inline::Url::parse(&url).map_err(from_url_error)?;
             if url.cannot_be_a_base() {
-                return Err(from_error(
+                return Err(from_url_error(
                     url::ParseError::RelativeUrlWithCannotBeABaseBase,
                 ));
             }
@@ -208,6 +254,11 @@ pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
         .name("css_inline")
         .constant(wrap_constant!(VERSION))
         .class::<InlineError>()
+        .class::<MissingStylesheetError>()
+        .class::<IoError>()
+        .class::<NetworkError>()
+        .class::<UnsupportedFragmentOptionError>()
+        .class::<InvalidUrlError>()
         .class::<StylesheetCache>()
         .class::<CssInliner>()
         .function(wrap_function!(inline))

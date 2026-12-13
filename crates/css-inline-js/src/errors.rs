@@ -1,7 +1,16 @@
 #[cfg(not(target_arch = "wasm32"))]
-use napi::bindgen_prelude::Status;
+use napi::{
+    Env,
+    bindgen_prelude::{PromiseRaw, Unknown},
+};
+#[cfg(not(target_arch = "wasm32"))]
+use std::future::Future;
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen::prelude::JsValue;
+
+const INVALID_URL: &str = "InvalidUrl";
+#[cfg(not(target_arch = "wasm32"))]
+const GENERIC_FAILURE: &str = "GenericFailure";
 
 pub(crate) struct UrlError {
     pub(crate) error: url::ParseError,
@@ -9,46 +18,89 @@ pub(crate) struct UrlError {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-impl From<UrlError> for napi::Error {
+impl From<UrlError> for JsError {
     fn from(error: UrlError) -> Self {
-        napi::Error::new(
-            Status::InvalidArg,
-            format!("{}: {}", error.error, error.url),
-        )
+        napi::Error::new(INVALID_URL, format!("{}: {}", error.error, error.url))
     }
 }
 
 #[cfg(target_arch = "wasm32")]
 impl From<UrlError> for JsValue {
     fn from(error: UrlError) -> Self {
-        JsValue::from_str(format!("{}: {}", error.error, error.url).as_str())
+        error_with_code(
+            &format!("{}: {}", error.error, error.url),
+            Some(INVALID_URL),
+        )
     }
 }
 
 pub(crate) struct InlineError(pub(crate) css_inline::InlineError);
 
+impl InlineError {
+    fn code(&self) -> &'static str {
+        match self.0 {
+            css_inline::InlineError::MissingStyleSheet { .. } => "MissingStylesheet",
+            css_inline::InlineError::Io(_) => "Io",
+            css_inline::InlineError::Network { .. } => "Network",
+            css_inline::InlineError::UnsupportedFragmentOption => "UnsupportedFragmentOption",
+        }
+    }
+}
+
 #[cfg(not(target_arch = "wasm32"))]
-impl From<InlineError> for napi::Error {
+impl From<InlineError> for JsError {
     fn from(error: InlineError) -> Self {
-        napi::Error::from_reason(error.0.to_string())
+        napi::Error::new(error.code(), error.0.to_string())
     }
 }
 
 #[cfg(target_arch = "wasm32")]
 impl From<InlineError> for JsValue {
     fn from(error: InlineError) -> Self {
-        match &error.0 {
-            css_inline::InlineError::Io(io_error)
-                if io_error.kind() == std::io::ErrorKind::Unsupported =>
-            {
-                JsValue::from_str(io_error.to_string().as_str())
-            }
-            _ => JsValue::from_str(error.0.to_string().as_str()),
-        }
+        error_with_code(&error.0.to_string(), Some(error.code()))
     }
+}
+
+/// An error with the default `GenericFailure` code.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn generic_failure(reason: &str) -> JsError {
+    napi::Error::new(GENERIC_FAILURE, reason)
+}
+
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn generic_failure(reason: &str) -> JsError {
+    error_with_code(reason, None)
+}
+
+#[cfg(target_arch = "wasm32")]
+fn error_with_code(message: &str, code: Option<&str>) -> JsValue {
+    let error = js_sys::Error::new(message);
+    if let Some(code) = code {
+        // Setting a property on a fresh `Error` object cannot fail
+        let _ = js_sys::Reflect::set(&error, &"code".into(), &code.into());
+    }
+    error.into()
+}
+
+/// Run `future` on the async runtime and settle the returned promise with its result.
+///
+/// A rejection built off the JS thread carries only a `napi::Status` code, so the error object
+/// is created here, on the JS thread, and passed on by reference to keep its `code`.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn spawn<'env>(
+    env: &'env Env,
+    future: impl Future<Output = Result<String, JsError>> + Send + 'static,
+) -> napi::Result<PromiseRaw<'env, String>> {
+    env.spawn_future_with_callback(async move { Ok(future.await) }, |env, result| {
+        result.map_err(|error| {
+            // SAFETY: `env` is the live environment of the JS thread running this callback
+            let value = unsafe { napi::JsError::from(error).into_value(env.raw()) };
+            napi::Error::from(unsafe { Unknown::from_raw_unchecked(env.raw(), value) })
+        })
+    })
 }
 
 #[cfg(target_arch = "wasm32")]
 pub(crate) type JsError = JsValue;
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) type JsError = napi::Error;
+pub(crate) type JsError = napi::Error<&'static str>;

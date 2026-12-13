@@ -204,12 +204,23 @@ Set `loadRemoteStylesheets: false` to skip all `link` tags.
 
 ### Errors
 
-`inline` and `inlineFragment` throw an `Error`, and `inlineAsync` and `inlineFragmentAsync` reject with the same `Error`:
+`inline` and `inlineFragment` throw an `Error`, and `inlineAsync` and `inlineFragmentAsync` reject with the same `Error`. Its `code` property names the failure:
 
-- Invalid `baseUrl`: `relative URL without a base: not a url`
-- Failed fetch: `error sending request for url (http://127.0.0.1:9/a.css): http://127.0.0.1:9/a.css`
-- Missing local file: `Missing stylesheet file: /path/to/missing.css`
-- `cache: { size: 0 }`: `Cache size must be an integer greater than zero`
+- `MissingStylesheet`: a stylesheet file does not exist
+- `Io`: a stylesheet file cannot be read
+- `Network`: a remote stylesheet cannot be loaded
+- `UnsupportedFragmentOption`: `keepAtRules: true` with fragment inlining
+- `InvalidUrl`: invalid `baseUrl` or `rewriteUrlsAgainst`
+
+```javascript
+try {
+  inline('<link href="missing.css" rel="stylesheet">');
+} catch (error) {
+  if (error.code === "MissingStylesheet") {
+    console.log(error.message); // Missing stylesheet file: missing.css
+  }
+}
+```
 
 ## WebAssembly
 

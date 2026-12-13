@@ -27,11 +27,13 @@
 )]
 use css_inline as rust_inline;
 use magnus::{
-    DataTypeFunctions, RHash, Ruby, Symbol, TryConvert, TypedData, Value, function, method,
+    DataTypeFunctions, ExceptionClass, RHash, Ruby, Symbol, TryConvert, TypedData, Value, function,
+    method,
     prelude::*,
     r_hash::ForEach,
     scan_args::{Args, get_kwargs, scan_args},
     typed_data::Obj,
+    value::Lazy,
 };
 use rayon::prelude::*;
 use std::{borrow::Cow, num::NonZeroUsize};
@@ -215,23 +217,49 @@ struct CSSInliner {
     inner: rust_inline::CssInliner<'static>,
 }
 
+fn define_error(ruby: &Ruby, name: &str, superclass: ExceptionClass) -> ExceptionClass {
+    ruby.define_module("CSSInline")
+        .and_then(|module| module.define_error(name, superclass))
+        .expect("Defining an error class under `CSSInline` does not fail")
+}
+
+static INLINE_ERROR: Lazy<ExceptionClass> =
+    Lazy::new(|ruby| define_error(ruby, "InlineError", ruby.exception_arg_error()));
+static MISSING_STYLESHEET_ERROR: Lazy<ExceptionClass> = Lazy::new(|ruby| {
+    define_error(
+        ruby,
+        "MissingStylesheetError",
+        ruby.get_inner(&INLINE_ERROR),
+    )
+});
+static IO_ERROR: Lazy<ExceptionClass> =
+    Lazy::new(|ruby| define_error(ruby, "IoError", ruby.get_inner(&INLINE_ERROR)));
+static NETWORK_ERROR: Lazy<ExceptionClass> =
+    Lazy::new(|ruby| define_error(ruby, "NetworkError", ruby.get_inner(&INLINE_ERROR)));
+static UNSUPPORTED_FRAGMENT_OPTION_ERROR: Lazy<ExceptionClass> = Lazy::new(|ruby| {
+    define_error(
+        ruby,
+        "UnsupportedFragmentOptionError",
+        ruby.get_inner(&INLINE_ERROR),
+    )
+});
+static INVALID_URL_ERROR: Lazy<ExceptionClass> =
+    Lazy::new(|ruby| define_error(ruby, "InvalidUrlError", ruby.get_inner(&INLINE_ERROR)));
+
 struct InlineErrorWrapper(rust_inline::InlineError);
 
 impl From<InlineErrorWrapper> for magnus::Error {
     fn from(error: InlineErrorWrapper) -> Self {
         let ruby = Ruby::get().expect("Always called from a Ruby thread");
-        match error.0 {
-            rust_inline::InlineError::Io(error) => {
-                magnus::Error::new(ruby.exception_arg_error(), error.to_string())
+        let class = match error.0 {
+            rust_inline::InlineError::MissingStyleSheet { .. } => &MISSING_STYLESHEET_ERROR,
+            rust_inline::InlineError::Io(_) => &IO_ERROR,
+            rust_inline::InlineError::Network { .. } => &NETWORK_ERROR,
+            rust_inline::InlineError::UnsupportedFragmentOption => {
+                &UNSUPPORTED_FRAGMENT_OPTION_ERROR
             }
-            rust_inline::InlineError::Network { error, location } => {
-                magnus::Error::new(ruby.exception_arg_error(), format!("{error}: {location}"))
-            }
-            rust_inline::InlineError::MissingStyleSheet { .. }
-            | rust_inline::InlineError::UnsupportedFragmentOption => {
-                magnus::Error::new(ruby.exception_arg_error(), error.0.to_string())
-            }
-        }
+        };
+        magnus::Error::new(ruby.get_inner(class), error.0.to_string())
     }
 }
 
@@ -244,7 +272,7 @@ impl From<UrlError> for magnus::Error {
     fn from(error: UrlError) -> magnus::Error {
         let ruby = Ruby::get().expect("Always called from a Ruby thread");
         magnus::Error::new(
-            ruby.exception_arg_error(),
+            ruby.get_inner(&INVALID_URL_ERROR),
             format!("{}: {}", error.error, error.url),
         )
     }
@@ -388,5 +416,15 @@ fn init(ruby: &Ruby) -> RubyResult<()> {
 
     let class = module.define_class("StylesheetCache", ruby.class_object())?;
     class.define_singleton_method("new", function!(StylesheetCache::new, -1))?;
+
+    for error in [
+        &MISSING_STYLESHEET_ERROR,
+        &IO_ERROR,
+        &NETWORK_ERROR,
+        &UNSUPPORTED_FRAGMENT_OPTION_ERROR,
+        &INVALID_URL_ERROR,
+    ] {
+        ruby.get_inner(error);
+    }
     Ok(())
 }

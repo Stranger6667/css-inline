@@ -90,4 +90,7 @@ export interface StylesheetCache {
 }
 
 /** Get the package version. */
+/** Value of `code` on errors thrown when inlining fails. */
+export type ErrorCode = "MissingStylesheet" | "Io" | "Network" | "UnsupportedFragmentOption" | "InvalidUrl"
+
 export declare function version(): string
