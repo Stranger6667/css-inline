@@ -54,12 +54,15 @@ public class CssInlineConfig {
 	public final boolean keepIds;
 	/** Rewrite relative URLs to absolute ones against this base. */
 	public final String rewriteUrlsAgainst;
+	/** Load remote stylesheets only from the cache and fail on any missing from it. */
+	public final boolean offline;
 
 	private CssInlineConfig(boolean inlineStyleTags, boolean keepStyleTags, boolean keepLinkTags,
 			boolean keepAtRules, boolean minifyCss, boolean loadRemoteStylesheets, String baseUrl, String extraCss,
 			int cacheSize, int preallocateNodeCapacity, boolean removeInlinedSelectors,
 			boolean applyWidthAttributes, boolean applyHeightAttributes, boolean resolveCssVariables,
-			String mediaType, boolean keepClasses, boolean removeUnusedAtRules, boolean keepIds, String rewriteUrlsAgainst) {
+			String mediaType, boolean keepClasses, boolean removeUnusedAtRules, boolean keepIds, String rewriteUrlsAgainst,
+			boolean offline) {
 		this.inlineStyleTags = inlineStyleTags;
 		this.keepStyleTags = keepStyleTags;
 		this.keepLinkTags = keepLinkTags;
@@ -79,6 +82,7 @@ public class CssInlineConfig {
 		this.removeUnusedAtRules = removeUnusedAtRules;
 		this.keepIds = keepIds;
 		this.rewriteUrlsAgainst = rewriteUrlsAgainst;
+		this.offline = offline;
 	}
 
 	/**
@@ -104,6 +108,7 @@ public class CssInlineConfig {
 		private boolean removeUnusedAtRules = false;
 		private boolean keepIds = true;
 		private String rewriteUrlsAgainst = null;
+		private boolean offline = false;
 
 		/**
 		 * Creates a new builder with default configuration values.
@@ -345,6 +350,18 @@ public class CssInlineConfig {
 		}
 
 		/**
+		 * Load remote stylesheets only from the cache. A remote stylesheet missing from it is an
+		 * error, while local files still load.
+		 *
+		 * @param b true to load remote stylesheets only from the cache
+		 * @return this builder instance for method chaining
+		 */
+		public Builder setOffline(boolean b) {
+			this.offline = b;
+			return this;
+		}
+
+		/**
 		 * Creates a new {@link CssInlineConfig} instance with the current builder settings.
 		 *
 		 * @return a new immutable configuration instance
@@ -352,7 +369,7 @@ public class CssInlineConfig {
 		public CssInlineConfig build() {
 			return new CssInlineConfig(inlineStyleTags, keepStyleTags, keepLinkTags, keepAtRules, minifyCss, loadRemoteStylesheets, baseUrl,
 					extraCss, cacheSize, preallocateNodeCapacity, removeInlinedSelectors, applyWidthAttributes, applyHeightAttributes,
-					resolveCssVariables, mediaType, keepClasses, removeUnusedAtRules, keepIds, rewriteUrlsAgainst);
+					resolveCssVariables, mediaType, keepClasses, removeUnusedAtRules, keepIds, rewriteUrlsAgainst, offline);
 		}
 	}
 }

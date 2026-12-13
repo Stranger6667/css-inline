@@ -217,6 +217,7 @@ Reuse one instance across calls: it parses `extraCss` once and shares its styles
 - `rewriteUrlsAgainst`. Rewrite relative URLs in `href`, `src`, `srcset`, `poster` and `background` attributes and in CSS `url()` values to absolute URLs against this base, e.g. `https://example.com/`. `url()` values from `link` stylesheets resolve against it too, not the stylesheet's own URL. Default: `null`
 - `loadRemoteStylesheets`. Load stylesheets from `link` tags, over the network or from local files. A `link` tag can point to any URL the process can reach or any file it can read, so disable this for untrusted HTML. Default: `true`
 - `cache`. Cache for external stylesheets, for example `new CssInline\StylesheetCache(size: 5)`. Default: `null`
+- `offline`. Load remote stylesheets only from `cache`. A remote stylesheet missing from it is an error; local files still load. Default: `false`
 - `extraCss`. Extra CSS to inline. Default: `null`
 - `preallocateNodeCapacity`. **Advanced**. Number of HTML nodes to preallocate during parsing. Set it near your document's node count to avoid reallocations. Default: `32`
 - `removeInlinedSelectors`. Remove selectors from `<style>` blocks once inlined. Default: `false`

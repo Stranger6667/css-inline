@@ -153,6 +153,12 @@ h2 { color: red; }
     expect(inliner.inline(SAMPLE_HTML)).to eq("<html><head></head><body>#{SAMPLE_INLINED}</body></html>")
   end
 
+  it 'Rejects uncached remote stylesheets in offline mode' do
+    expect {
+      CSSInline.inline('<html><head><link href="http://127.0.0.1:1234/external.css" rel="stylesheet"></head><body></body></html>', offline: true)
+    }.to raise_error(/is not in the stylesheet cache and offline mode is enabled/)
+  end
+
   [
     0,
     -1,

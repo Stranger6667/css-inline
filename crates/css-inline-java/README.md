@@ -131,6 +131,7 @@ public class ConfigExample {
 - **`setLoadRemoteStylesheets(boolean)`** - Load stylesheets from `link` tags, over the network or from local files. A `link` tag can point to any URL the process can reach or any file it can read, so disable this for untrusted HTML (default: `true`)
 - **`setExtraCss(String)`** - Extra CSS to inline (default: `null`)
 - **`setCacheSize(int)`** - External stylesheet cache size, `0` disables the cache; the setter throws `IllegalArgumentException` on negative values (default: `0`)
+- **`setOffline(boolean)`** - Load remote stylesheets only from the cache. A remote stylesheet missing from it is an error; local files still load (default: `false`)
 - **`setPreallocateNodeCapacity(int)`** - HTML node capacity; the setter throws `IllegalArgumentException` on values ≤ 0 (default: `32`)
 - **`setRemoveInlinedSelectors(boolean)`** - Remove inlined selectors from `<style>` blocks (default: `false`)
 - **`setApplyWidthAttributes(boolean)`** - Add `width` HTML attributes from CSS `width` properties on supported elements (`table`, `td`, `th`, `img`) (default: `false`)

@@ -314,6 +314,18 @@ class CssInlineTest extends TestCase
         $this->assertIsString($result);
     }
 
+    public function testOfflineRejectsUncachedRemoteStylesheet(): void
+    {
+        $inliner = new CssInliner(
+            offline: true,
+        );
+
+        $this->expectException(\CssInline\InlineError::class);
+        $this->expectExceptionMessage('is not in the stylesheet cache and offline mode is enabled');
+
+        $inliner->inline('<link rel="stylesheet" href="http://127.0.0.1:1234/external.css"><p>Test</p>');
+    }
+
     public function testApplyWidthAttributes(): void
     {
         $inliner = new CssInliner(

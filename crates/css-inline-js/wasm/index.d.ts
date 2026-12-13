@@ -10,6 +10,7 @@ export interface InlineOptions {
 	minifyCss?: boolean;
 	baseUrl?: string;
 	loadRemoteStylesheets?: boolean;
+	offline?: boolean;
 	extraCss?: string;
 	preallocateNodeCapacity?: number;
 	removeInlinedSelectors?: boolean;

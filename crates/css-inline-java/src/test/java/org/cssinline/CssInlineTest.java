@@ -209,6 +209,15 @@ class CssInlineTest {
   }
 
   @Test
+  void offlineRejectsUncachedRemoteStylesheet() {
+      CssInlineConfig cfg = new CssInlineConfig.Builder().setOffline(true).build();
+      String html = "<html><head><link href=\"http://127.0.0.1:1234/external.css\" rel=\"stylesheet\"></head><body></body></html>";
+
+      CssInlineException ex = assertThrows(CssInlineException.class, () -> CssInline.inline(html, cfg));
+      assertEquals("`http://127.0.0.1:1234/external.css` is not in the stylesheet cache and offline mode is enabled; disable offline mode to fetch it", ex.getMessage());
+  }
+
+  @Test
   void removeUnusedAtRules() {
       String html = "<html><head><style>@media print { h1 { color: blue; } h2 { color: red; } }</style></head><body><h1>Test</h1></body></html>";
 

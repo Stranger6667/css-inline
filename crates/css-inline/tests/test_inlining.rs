@@ -1,4 +1,10 @@
-use std::{error::Error, sync::Arc};
+use std::{
+    error::Error,
+    sync::{
+        atomic::{AtomicUsize, Ordering},
+        Arc,
+    },
+};
 
 #[macro_use]
 mod utils;
@@ -1459,7 +1465,7 @@ fn test_disable_cache() {
         .cache(None)
         .build();
     let debug = format!("{inliner:?}");
-    assert_eq!(debug, "CssInliner { options: InlineOptions { inline_style_tags: true, keep_style_tags: false, keep_link_tags: false, base_url: None, load_remote_stylesheets: true, cache: None, extra_css: None, preallocate_node_capacity: 32, remove_inlined_selectors: false, remove_unused_at_rules: false, apply_width_attributes: false, apply_height_attributes: false, resolve_css_variables: false, media_type: None, keep_classes: true, keep_ids: true, rewrite_urls_against: None, .. } }");
+    assert_eq!(debug, "CssInliner { options: InlineOptions { inline_style_tags: true, keep_style_tags: false, keep_link_tags: false, base_url: None, load_remote_stylesheets: true, cache: None, offline: false, extra_css: None, preallocate_node_capacity: 32, remove_inlined_selectors: false, remove_unused_at_rules: false, apply_width_attributes: false, apply_height_attributes: false, resolve_css_variables: false, media_type: None, keep_classes: true, keep_ids: true, rewrite_urls_against: None, .. } }");
 }
 
 #[test]
@@ -1496,6 +1502,80 @@ fn test_resolver_without_implementation() {
         );
     }
     assert!(error.source().is_some());
+}
+
+#[derive(Debug, Default)]
+struct CountingResolver {
+    hits: AtomicUsize,
+}
+
+impl css_inline::StylesheetResolver for CountingResolver {
+    fn retrieve(&self, _: &str) -> css_inline::Result<String> {
+        self.hits.fetch_add(1, Ordering::SeqCst);
+        Ok("h1 { color: blue; }".to_string())
+    }
+}
+
+const REMOTE_LINK: &str = r#"<html><head><link href="http://127.0.0.1:1234/external.css" rel="stylesheet"></head><body><h1>Big Text</h1></body></html>"#;
+
+#[test]
+fn offline_rejects_uncached_remote_stylesheet() {
+    let resolver = Arc::new(CountingResolver::default());
+    let inliner = CssInliner::options()
+        .resolver(resolver.clone())
+        .offline(true)
+        .build();
+    let error = inliner.inline(REMOTE_LINK).expect_err("Should fail");
+    assert!(matches!(
+        &error,
+        css_inline::InlineError::StylesheetNotCached { location }
+            if location == "http://127.0.0.1:1234/external.css"
+    ));
+    assert_eq!(
+        error.to_string(),
+        "`http://127.0.0.1:1234/external.css` is not in the stylesheet cache and offline mode is enabled; disable offline mode to fetch it"
+    );
+    assert!(matches!(
+        inliner.inline_fragment(REMOTE_LINK, ""),
+        Err(css_inline::InlineError::StylesheetNotCached { .. })
+    ));
+    assert_eq!(resolver.hits.load(Ordering::SeqCst), 0);
+}
+
+#[test]
+#[cfg(feature = "stylesheet-cache")]
+fn offline_uses_cached_stylesheet() {
+    let resolver = Arc::new(CountingResolver::default());
+    let cache =
+        css_inline::StylesheetCache::new(std::num::NonZeroUsize::new(3).expect("Invalid size"));
+    CssInliner::options()
+        .resolver(resolver.clone())
+        .cache(cache.clone())
+        .build()
+        .inline(REMOTE_LINK)
+        .expect("Inlining failed");
+    let inlined = CssInliner::options()
+        .resolver(resolver.clone())
+        .cache(cache)
+        .offline(true)
+        .build()
+        .inline(REMOTE_LINK)
+        .expect("Inlining failed");
+    assert!(inlined.contains(r#"<h1 style="color: blue;">"#));
+    assert_eq!(resolver.hits.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+#[cfg(feature = "file")]
+fn offline_loads_local_stylesheet() {
+    let html = r#"<html><head><link href="external.css" rel="stylesheet"></head><body><h1>Big Text</h1></body></html>"#;
+    let inlined = CssInliner::options()
+        .base_url(Some(Url::parse("file://tests/").expect("Invalid URL")))
+        .offline(true)
+        .build()
+        .inline(html)
+        .expect("Inlining failed");
+    assert!(inlined.contains(r#"<h1 style="color: blue;">"#));
 }
 
 const FRAGMENT: &str = r#"<main>

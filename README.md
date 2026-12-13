@@ -194,6 +194,7 @@ fn main() -> css_inline::Result<()> {
 - `rewrite_urls_against`. Rewrite relative URLs in `href`, `src`, `srcset`, `poster` and `background` attributes and in CSS `url()` values to absolute URLs against this base, e.g. `https://example.com/`. `url()` values from `link` stylesheets resolve against it too, not the stylesheet's own URL. Default: `None`
 - `load_remote_stylesheets`. Load stylesheets from `link` tags, over the network or from local files. A `link` tag can point to any URL the process can reach or any file it can read, so disable this for untrusted HTML or restrict it with a custom `StylesheetResolver`. Default: `true`
 - `cache`. Cache for external stylesheets. Default: `None`
+- `offline`. Load remote stylesheets only from `cache`. A remote stylesheet missing from it is an error; local files still load. Default: `false`
 - `extra_css`. Extra CSS to inline. Default: `None`
 - `preallocate_node_capacity`. **Advanced**. Number of HTML nodes to preallocate during parsing. Set it to your expected node count to avoid reallocations. Default: `32`
 - `remove_inlined_selectors`. Remove inlined selectors from `<style>` blocks and keep the blocks for rules that could not be inlined (e.g. `p:hover`), even when `keep_style_tags` is `false`. Default: `false`
@@ -446,6 +447,7 @@ Key flags:
 - `--extra-css-file <PATH>`: inline extra CSS from a file (repeatable)
 - `--media-type <TYPE>`: inline rules from `@media` blocks that apply to the media type, e.g. `print`
 - `--output-filename-prefix`: output prefix instead of `inlined.`
+- `--offline`: fail on remote stylesheets instead of fetching them; local files still load. Setting `CSS_INLINE_OFFLINE=1` does the same
 
 List all options with `--help`:
 

@@ -71,6 +71,8 @@ pub struct Options {
     #[cfg(not(target_arch = "wasm32"))]
     /// An LRU Cache for external stylesheets.
     pub cache: Option<StylesheetCache>,
+    /// Load remote stylesheets only from the cache and fail on any missing from it.
+    pub offline: Option<bool>,
     /// Additional CSS to inline.
     pub extra_css: Option<String>,
     /// Pre-allocate capacity for HTML nodes during parsing.
@@ -175,6 +177,7 @@ impl TryFrom<Options> for css_inline::InlineOptions<'_> {
             .minify_css(value.minify_css.unwrap_or(false))
             .base_url(parse_url(value.base_url)?)
             .load_remote_stylesheets(value.load_remote_stylesheets.unwrap_or(true))
+            .offline(value.offline.unwrap_or(false))
             .extra_css(value.extra_css.map(Cow::Owned))
             .preallocate_node_capacity(preallocate_node_capacity)
             .resolver(resolver)

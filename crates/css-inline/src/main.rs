@@ -10,6 +10,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     use css_inline::{CssInliner, InlineOptions, Url};
     use std::{
         borrow::Cow,
+        env,
         error::Error,
         ffi::OsString,
         fmt::Write as FmtWrite,
@@ -66,6 +67,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         extra_css_files: Vec<PathBuf>,
         output_filename_prefix: Option<OsString>,
         load_remote_stylesheets: bool,
+        offline: bool,
         #[cfg(feature = "stylesheet-cache")]
         cache_size: Option<usize>,
         minify_css: bool,
@@ -95,6 +97,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 extra_css_files: Vec::new(),
                 output_filename_prefix: None,
                 load_remote_stylesheets: true,
+                offline: false,
                 #[cfg(feature = "stylesheet-cache")]
                 cache_size: None,
                 minify_css: false,
@@ -130,11 +133,32 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         })
     }
 
+    const OFFLINE_ENV: &str = "CSS_INLINE_OFFLINE";
+
+    fn parse_offline_env() -> Result<bool, ParseError> {
+        let Some(value) = env::var_os(OFFLINE_ENV) else {
+            return Ok(false);
+        };
+        let value = value.to_string_lossy();
+        match value.to_ascii_lowercase().as_str() {
+            "1" | "true" | "yes" | "on" => Ok(true),
+            "" | "0" | "false" | "no" | "off" => Ok(false),
+            _ => Err(ParseError {
+                message: format!(
+                    "Failed to parse value '{value}' for environment variable '{OFFLINE_ENV}': expected one of `1`, `true`, `yes`, `on`, `0`, `false`, `no`, `off`"
+                ),
+            }),
+        }
+    }
+
     fn parse_args() -> Result<ParsedArgs, ParseError> {
         use lexopt::prelude::*;
 
         let mut parser = lexopt::Parser::from_env();
-        let mut parsed = ParsedArgs::default();
+        let mut parsed = ParsedArgs {
+            offline: parse_offline_env()?,
+            ..ParsedArgs::default()
+        };
         while let Some(arg) = parser.next()? {
             match arg {
                 Short('h') | Long("help") => parsed.help = true,
@@ -163,6 +187,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         None => true,
                     };
                 }
+                Long("offline") => parsed.offline = true,
                 Long("base-url") => parsed.base_url = Some(parser.value()?.string()?),
                 Long("rewrite-urls-against") => {
                     parsed.rewrite_urls_against = Some(parser.value()?.string()?);
@@ -302,6 +327,11 @@ OPTIONS:
     --cache-size
         Set the cache size for remote stylesheets.
 
+    --offline
+        Load remote stylesheets only from the cache and fail on any that is missing from it.
+        Local files still load. Also enabled by the `CSS_INLINE_OFFLINE` environment variable
+        set to `1`, `true`, `yes` or `on`.
+
     --extra-css
         Additional CSS to inline.
 
@@ -365,6 +395,7 @@ OPTIONS:
                 .minify_css(args.minify_css)
                 .base_url(base_url)
                 .load_remote_stylesheets(args.load_remote_stylesheets)
+                .offline(args.offline)
                 .extra_css(extra_css.as_deref().map(Cow::Borrowed))
                 .remove_inlined_selectors(args.remove_inlined_selectors)
                 .remove_unused_at_rules(args.remove_unused_at_rules)

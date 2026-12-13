@@ -23,6 +23,7 @@ class CSSInliner:
         remove_unused_at_rules: bool = False,
         keep_ids: bool = True,
         rewrite_urls_against: str | None = None,
+        offline: bool = False,
     ) -> None: ...
     def inline(self, html: str) -> str: ...
     def inline_fragment(self, html: str, css: str) -> str: ...
@@ -52,6 +53,7 @@ def inline(
     remove_unused_at_rules: bool = False,
     keep_ids: bool = True,
     rewrite_urls_against: str | None = None,
+    offline: bool = False,
 ) -> str: ...
 def inline_fragment(
     html: str,
@@ -75,6 +77,7 @@ def inline_fragment(
     remove_unused_at_rules: bool = False,
     keep_ids: bool = True,
     rewrite_urls_against: str | None = None,
+    offline: bool = False,
 ) -> str: ...
 def inline_many(
     html: list[str],
@@ -97,6 +100,7 @@ def inline_many(
     remove_unused_at_rules: bool = False,
     keep_ids: bool = True,
     rewrite_urls_against: str | None = None,
+    offline: bool = False,
 ) -> list[str]: ...
 def inline_many_fragments(
     html: list[str],
@@ -120,6 +124,7 @@ def inline_many_fragments(
     remove_unused_at_rules: bool = False,
     keep_ids: bool = True,
     rewrite_urls_against: str | None = None,
+    offline: bool = False,
 ) -> list[str]: ...
 
 class InlineError(ValueError): ...

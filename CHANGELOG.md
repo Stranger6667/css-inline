@@ -5,6 +5,7 @@
 ### Added
 
 - Sharing one `StylesheetCache` between inliners: clones of a cache share its entries.
+- `offline` option to load remote stylesheets only from the cache, with `InlineError::StylesheetNotCached` for missing ones, and the matching CLI `--offline` flag and `CSS_INLINE_OFFLINE` environment variable.
 
 ### Changed
 

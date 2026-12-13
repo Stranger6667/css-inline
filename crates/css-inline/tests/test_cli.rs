@@ -1,7 +1,9 @@
 use assert_cmd::{cargo::cargo_bin_cmd, Command};
 
 fn css_inline() -> Command {
-    cargo_bin_cmd!("css-inline")
+    let mut command = cargo_bin_cmd!("css-inline");
+    command.env_remove("CSS_INLINE_OFFLINE");
+    command
 }
 
 #[cfg(feature = "cli")]
@@ -190,6 +192,50 @@ pub mod tests {
             .assert()
             .success()
             .stdout("<html><head></head><body><h1 style=\"color: blue;\">Hello world!</h1></body></html>");
+    }
+
+    #[test_case(&["--offline"], None; "flag")]
+    #[test_case(&[], Some("1"); "env one")]
+    #[test_case(&[], Some("true"); "env true")]
+    #[test_case(&["--offline"], Some("false"); "flag overrides env")]
+    fn offline_rejects_remote_stylesheets(flags: &[&str], env: Option<&str>) {
+        let mut command = css_inline();
+        if let Some(value) = env {
+            command.env("CSS_INLINE_OFFLINE", value);
+        }
+        command
+            .args(flags)
+            .write_stdin(r#"<html><head><link href="http://127.0.0.1:1234/external.css" rel="stylesheet"></head><body><h1>Hello world!</h1></body></html>"#)
+            .assert()
+            .failure()
+            .stderr("Status: ERROR\nDetails: `http://127.0.0.1:1234/external.css` is not in the stylesheet cache and offline mode is enabled; disable offline mode to fetch it\n");
+    }
+
+    #[cfg(feature = "file")]
+    #[test_case(&["--offline"], None; "flag")]
+    #[test_case(&[], Some("0"); "env zero")]
+    fn offline_loads_local_stylesheets(flags: &[&str], env: Option<&str>) {
+        let mut command = css_inline();
+        if let Some(value) = env {
+            command.env("CSS_INLINE_OFFLINE", value);
+        }
+        command
+            .args(flags)
+            .arg("--base-url=file://tests/")
+            .write_stdin(r#"<html><head><link href="external.css" rel="stylesheet"></head><body><h1>Hello world!</h1></body></html>"#)
+            .assert()
+            .success()
+            .stdout("<html><head></head><body><h1 style=\"color: blue;\">Hello world!</h1></body></html>");
+    }
+
+    #[test]
+    fn invalid_offline_env_value() {
+        css_inline()
+            .env("CSS_INLINE_OFFLINE", "maybe")
+            .write_stdin("<html></html>")
+            .assert()
+            .code(2)
+            .stderr("Failed to parse value 'maybe' for environment variable 'CSS_INLINE_OFFLINE': expected one of `1`, `true`, `yes`, `on`, `0`, `false`, `no`, `off`\n");
     }
 
     #[test]

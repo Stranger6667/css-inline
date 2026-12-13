@@ -85,6 +85,20 @@ test("unsupported network operation", (t) => {
   );
 });
 
+test("offline rejects remote stylesheets", async (t) => {
+  const error = await t.throwsAsync(
+    inlineAsync(
+      "<html><head><link href='http://127.0.0.1:1234/external.css' rel='stylesheet' type='text/css'></head><body></body></html>",
+      { offline: true },
+    ),
+    { any: true },
+  );
+  t.is(
+    error,
+    "`http://127.0.0.1:1234/external.css` is not in the stylesheet cache and offline mode is enabled; disable offline mode to fetch it",
+  );
+});
+
 test("unsupported filesystem operation", (t) => {
   const error = t.throws(
     () => {

@@ -218,6 +218,12 @@ def test_cache():
     )
 
 
+def test_offline_rejects_uncached_remote_stylesheet():
+    html = '<html><head><link href="http://127.0.0.1:1234/external.css" rel="stylesheet"></head><body></body></html>'
+    with pytest.raises(css_inline.InlineError, match="is not in the stylesheet cache and offline mode is enabled"):
+        css_inline.inline(html, offline=True)
+
+
 FRAGMENT = """<main>
 <h1>Hello</h1>
 <section>

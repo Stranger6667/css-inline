@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- `offline` option to load remote stylesheets only from the cache.
+
 ### Performance
 
 - Up to 5x faster inlining with a large `extra_css` when one inliner instance is reused. [#432](https://github.com/Stranger6667/css-inline/issues/432)

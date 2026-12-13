@@ -185,6 +185,20 @@ test("invalid cache size", (t) => {
   t.is(error.message, "Cache size must be an integer greater than zero");
 });
 
+test("offline rejects uncached remote stylesheets", (t) => {
+  const error = t.throws(() => {
+    inline(
+      '<html><head><link href="http://127.0.0.1:1234/external.css" rel="stylesheet"></head><body></body></html>',
+      { offline: true },
+    );
+  });
+  t.is(error.code, "GenericFailure");
+  t.is(
+    error.message,
+    "`http://127.0.0.1:1234/external.css` is not in the stylesheet cache and offline mode is enabled; disable offline mode to fetch it",
+  );
+});
+
 test("inline fragment", (t) => {
   t.is(
     inlineFragment(

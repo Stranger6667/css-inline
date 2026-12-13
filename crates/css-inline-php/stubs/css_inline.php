@@ -76,6 +76,7 @@ class CssInliner
      * @param bool $removeUnusedAtRules Remove rules that match no element from the conditional at-rules (@media, @supports, ...) kept in the output
      * @param bool $keepIds Keep id attributes in the output
      * @param string|null $rewriteUrlsAgainst Rewrite relative URLs to absolute ones against this base
+     * @param bool $offline Load remote stylesheets only from the cache and fail on any missing from it
      */
     public function __construct(
         bool $inlineStyleTags = true,
@@ -97,6 +98,7 @@ class CssInliner
         bool $removeUnusedAtRules = false,
         bool $keepIds = true,
         ?string $rewriteUrlsAgainst = null,
+        bool $offline = false,
     ) {}
 
     /**

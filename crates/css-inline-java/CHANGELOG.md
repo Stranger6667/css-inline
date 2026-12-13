@@ -5,6 +5,7 @@
 ### Added
 
 - `CssInliner` class that keeps its configuration, parsed `extraCss` and stylesheet cache across calls.
+- `setOffline` option to load remote stylesheets only from the cache.
 
 ### Performance
 

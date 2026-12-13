@@ -249,6 +249,7 @@ All inlining functions return a `CssResult`. `CSS_RESULT_OK` is `0`; any other v
 | `CSS_RESULT_INVALID_CACHE_SIZE` | The stylesheet cache size is `0` |
 | `CSS_RESULT_INVALID_MEDIA_TYPE` | `media_type` is not UTF-8 |
 | `CSS_RESULT_UNSUPPORTED_FRAGMENT_OPTION` | `keep_at_rules` is set in fragment inlining |
+| `CSS_RESULT_STYLESHEET_NOT_CACHED` | `offline` is set and a remote stylesheet is not in the cache |
 
 ### Configuration
 
@@ -281,6 +282,7 @@ Fields:
 - `rewrite_urls_against` (`const char *`). Rewrite relative URLs in `href`, `src`, `srcset`, `poster` and `background` attributes and in CSS `url()` values to absolute URLs against this base, e.g. `https://example.com/`. `url()` values from `link` stylesheets resolve against it too, not the stylesheet's own URL. Default: `NULL`
 - `load_remote_stylesheets`. Load stylesheets from `link` tags, over the network or from local files. A `link` tag can point to any URL the process can reach or any file it can read, so disable this for untrusted HTML. Default: `true`
 - `cache` (`const StylesheetCache *`). Cache for external stylesheets. Default: `NULL` (no caching)
+- `offline`. Load remote stylesheets only from `cache`. A remote stylesheet missing from it fails with `CSS_RESULT_STYLESHEET_NOT_CACHED`; local files still load. Default: `false`
 - `extra_css` (`const char *`). Extra CSS to inline. Default: `NULL`
 - `preallocate_node_capacity`. **Advanced**. Number of HTML nodes to preallocate during parsing. Set it to your expected node count to avoid reallocations. Default: `32`
 - `remove_inlined_selectors`. Remove selectors from `<style>` blocks once inlined. Default: `false`

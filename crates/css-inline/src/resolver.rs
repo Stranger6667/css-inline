@@ -19,6 +19,11 @@ fn to_file_path(location: &str) -> Cow<'_, Path> {
     Cow::Borrowed(Path::new(location.trim_start_matches("file://")))
 }
 
+/// Whether the stylesheet is loaded over the network rather than from a file.
+pub(crate) fn is_remote(location: &str) -> bool {
+    location.starts_with("http")
+}
+
 /// The future returned by [`StylesheetResolver::retrieve_async`].
 #[cfg(all(feature = "async", not(target_family = "wasm")))]
 pub type RetrieveFuture<'a> = Pin<Box<dyn Future<Output = Result<String>> + Send + 'a>>;
@@ -34,7 +39,7 @@ pub trait StylesheetResolver: Send + Sync {
     ///
     /// Any network or filesystem related error, or an error during response parsing.
     fn retrieve(&self, location: &str) -> Result<String> {
-        if location.starts_with("https") || location.starts_with("http") {
+        if is_remote(location) {
             #[cfg(feature = "http")]
             {
                 self.retrieve_from_url(location)
@@ -165,7 +170,7 @@ impl StylesheetResolver for DefaultStylesheetResolver {
     #[cfg(feature = "async")]
     fn retrieve_async<'a>(&'a self, location: &'a str) -> RetrieveFuture<'a> {
         Box::pin(async move {
-            if !(location.starts_with("https") || location.starts_with("http")) {
+            if !is_remote(location) {
                 #[cfg(target_family = "wasm")]
                 return self.retrieve(location);
                 #[cfg(not(target_family = "wasm"))]

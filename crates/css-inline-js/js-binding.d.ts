@@ -47,6 +47,8 @@ export interface Options {
   loadRemoteStylesheets?: boolean
   /** An LRU Cache for external stylesheets. */
   cache?: StylesheetCache
+  /** Load remote stylesheets only from the cache and fail on any missing from it. */
+  offline?: boolean
   /** Additional CSS to inline. */
   extraCss?: string
   /**

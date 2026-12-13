@@ -158,6 +158,7 @@ The module functions accept the same keyword arguments, for example `CSSInline.i
 - `rewrite_urls_against`. Rewrite relative URLs in `href`, `src`, `srcset`, `poster` and `background` attributes and in CSS `url()` values to absolute URLs against this base, e.g. `https://example.com/`. `url()` values from `link` stylesheets resolve against it too, not the stylesheet's own URL. Default: `nil`
 - `load_remote_stylesheets`. Load stylesheets from `link` tags, over the network or from local files. A `link` tag can point to any URL the process can reach or any file it can read, so disable this for untrusted HTML. Default: `true`
 - `cache`. Cache for external stylesheets, for example `CSSInline::StylesheetCache.new(size: 5)`. Default: `nil`
+- `offline`. Load remote stylesheets only from `cache`. A remote stylesheet missing from it is an error; local files still load. Default: `false`
 - `extra_css`. Extra CSS to inline. Default: `nil`
 - `preallocate_node_capacity`. **Advanced**. Number of HTML nodes to preallocate during parsing. Set it to your expected node count to avoid reallocations. Default: `32`
 - `remove_inlined_selectors`. Remove inlined selectors from `<style>` blocks. Default: `false`

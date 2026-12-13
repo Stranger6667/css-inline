@@ -383,6 +383,14 @@ static void test_inliner_keeps_stylesheet_cache(void) {
 }
 #endif
 
+static void test_offline(void) {
+  char html[] = "<html><head><link href=\"http://127.0.0.1:1234/external.css\" rel=\"stylesheet\"></head><body><h1>Test</h1></body></html>";
+  CssInlinerOptions options = css_inliner_default_options();
+  options.offline = true;
+  char output[MAX_SIZE];
+  assert(css_inline_to(&options, html, output, sizeof(output)) == CSS_RESULT_STYLESHEET_NOT_CACHED);
+}
+
 int main(void) {
   test_default_options();
   test_output_size_too_small();
@@ -409,5 +417,6 @@ int main(void) {
 #ifndef _WIN32
   test_inliner_keeps_stylesheet_cache();
 #endif
+  test_offline();
   return 0;
 }

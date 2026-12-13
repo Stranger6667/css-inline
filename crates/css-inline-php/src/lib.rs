@@ -65,6 +65,7 @@ impl CssInliner {
         removeUnusedAtRules = false,
         keepIds = true,
         rewriteUrlsAgainst = None,
+        offline = false,
     ))]
     #[php(optional = inlineStyleTags)]
     #[allow(clippy::too_many_arguments)]
@@ -88,6 +89,7 @@ impl CssInliner {
         removeUnusedAtRules: bool,
         keepIds: bool,
         rewriteUrlsAgainst: Option<String>,
+        offline: bool,
     ) -> PhpResult<CssInliner> {
         if preallocateNodeCapacity < 0 {
             return Err(PhpException::from_message(
@@ -133,7 +135,8 @@ impl CssInliner {
             .remove_unused_at_rules(removeUnusedAtRules)
             .keep_ids(keepIds)
             .rewrite_urls_against(rewrite_urls_against)
-            .media_type(mediaType.map(Cow::Owned));
+            .media_type(mediaType.map(Cow::Owned))
+            .offline(offline);
 
         Ok(CssInliner {
             inner: css_inline::CssInliner::new(options),

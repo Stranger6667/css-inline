@@ -58,6 +58,8 @@ struct Options {
     load_remote_stylesheets: Option<bool>,
     /// An LRU Cache for external stylesheets.
     cache: Option<Obj<StylesheetCache>>,
+    /// Load remote stylesheets only from the cache.
+    offline: Option<bool>,
     /// Additional CSS to inline.
     extra_css: Option<String>,
     /// Pre-allocate capacity for HTML nodes during parsing.
@@ -98,6 +100,7 @@ impl TryConvert for Options {
             load_remote_stylesheets: h
                 .aref::<_, Option<bool>>(ruby.to_symbol("load_remote_stylesheets"))?,
             cache: h.aref::<_, Option<Obj<StylesheetCache>>>(ruby.to_symbol("cache"))?,
+            offline: h.aref::<_, Option<bool>>(ruby.to_symbol("offline"))?,
             extra_css: h.aref::<_, Option<String>>(ruby.to_symbol("extra_css"))?,
             preallocate_node_capacity: h
                 .aref::<_, Option<usize>>(ruby.to_symbol("preallocate_node_capacity"))?,
@@ -137,6 +140,7 @@ fn parse_options<Req>(
                 .cache
                 .map(|cache| rust_inline::StylesheetCache::new(cache.size)),
         )
+        .offline(kwargs.offline.unwrap_or(false))
         .extra_css(kwargs.extra_css.map(Cow::Owned))
         .preallocate_node_capacity(kwargs.preallocate_node_capacity.unwrap_or(32))
         .remove_inlined_selectors(kwargs.remove_inlined_selectors.unwrap_or(false))
@@ -193,7 +197,8 @@ impl From<InlineErrorWrapper> for magnus::Error {
                 magnus::Error::new(ruby.exception_arg_error(), format!("{error}: {location}"))
             }
             rust_inline::InlineError::MissingStyleSheet { .. }
-            | rust_inline::InlineError::UnsupportedFragmentOption => {
+            | rust_inline::InlineError::UnsupportedFragmentOption
+            | rust_inline::InlineError::StylesheetNotCached { .. } => {
                 magnus::Error::new(ruby.exception_arg_error(), error.0.to_string())
             }
         }

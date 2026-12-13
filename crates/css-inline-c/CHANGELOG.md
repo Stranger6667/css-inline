@@ -5,6 +5,7 @@
 ### Added
 
 - Reusable `CssInliner` handle (`css_inliner_new`, `css_inliner_inline_to`, `css_inliner_inline_fragment_to`, `css_inliner_free`) that validates options once and keeps its stylesheet cache across calls.
+- `offline` option to load remote stylesheets only from the cache, with the `CSS_RESULT_STYLESHEET_NOT_CACHED` result code for missing ones.
 
 ### Removed
 

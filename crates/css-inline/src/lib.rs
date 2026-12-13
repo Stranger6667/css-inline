@@ -112,6 +112,8 @@ pub struct InlineOptions<'a> {
     /// External stylesheet cache.
     #[cfg(feature = "stylesheet-cache")]
     cache: Option<StylesheetCache>,
+    /// Load remote stylesheets only from the cache. A remote stylesheet missing from it is an error.
+    offline: bool,
     // The point of using `Cow` here is Python bindings, where it is problematic to pass a reference
     // without dealing with memory leaks & unsafe. With `Cow` we can use moved values as `String` in
     // Python wrapper for `CssInliner` and `&str` in Rust & simple functions on the Python side
@@ -176,6 +178,7 @@ impl std::fmt::Debug for InlineOptions<'_> {
             debug.field("cache", &self.cache);
         }
         debug
+            .field("offline", &self.offline)
             .field("extra_css", &self.extra_css)
             .field("preallocate_node_capacity", &self.preallocate_node_capacity)
             .field("remove_inlined_selectors", &self.remove_inlined_selectors)
@@ -714,6 +717,14 @@ impl<'a> InlineOptions<'a> {
         self
     }
 
+    /// Load remote stylesheets only from the cache. A remote stylesheet missing from it is an
+    /// error, while local files still load.
+    #[must_use]
+    pub fn offline(mut self, offline: bool) -> Self {
+        self.offline = offline;
+        self
+    }
+
     /// Set additional CSS to inline.
     #[must_use]
     pub fn extra_css(mut self, extra_css: impl OptionalString<'a>) -> Self {
@@ -840,6 +851,7 @@ impl Default for InlineOptions<'_> {
             load_remote_stylesheets: true,
             #[cfg(feature = "stylesheet-cache")]
             cache: None,
+            offline: false,
             extra_css: None,
             preallocate_node_capacity: 32,
             resolver: Arc::new(DefaultStylesheetResolver),
@@ -977,6 +989,7 @@ impl<'a> CssInliner<'a> {
     #[inline]
     pub fn inline_to<W: Write>(&self, html: &str, target: &mut W) -> Result<()> {
         self.inline_to_impl(html, None, target, InliningMode::Document, &|url| {
+            self.check_offline(url)?;
             self.options.resolver.retrieve(url)
         })
     }
@@ -1035,8 +1048,19 @@ impl<'a> CssInliner<'a> {
     ) -> Result<()> {
         self.check_fragment_options()?;
         self.inline_to_impl(html, Some(css), target, InliningMode::Fragment, &|url| {
+            self.check_offline(url)?;
             self.options.resolver.retrieve(url)
         })
+    }
+
+    /// Reject a remote stylesheet that reached the resolver while offline.
+    fn check_offline(&self, url: &str) -> Result<()> {
+        if self.options.offline && resolver::is_remote(url) {
+            return Err(InlineError::StylesheetNotCached {
+                location: url.to_string(),
+            });
+        }
+        Ok(())
     }
 
     /// Kept `@`-rules go to `<head>`, which fragments do not have.
@@ -1154,6 +1178,7 @@ impl<'a> CssInliner<'a> {
                         continue;
                     }
                 }
+                self.check_offline(&url)?;
                 missing.push(url);
             }
         }

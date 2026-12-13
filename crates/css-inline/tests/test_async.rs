@@ -218,6 +218,52 @@ async fn inliners_share_a_cloned_cache() {
     assert_eq!(resolver.hits.load(Ordering::SeqCst), 2);
 }
 
+#[tokio::test]
+async fn offline_rejects_uncached_remote_stylesheets() {
+    let resolver = Arc::new(Counting::default());
+    let inliner = CssInliner::options()
+        .base_url(Some(
+            Url::parse("http://127.0.0.1:1234/").expect("Invalid URL"),
+        ))
+        .resolver(resolver.clone())
+        .offline(true)
+        .build();
+    let error = inliner.inline_async(HTML).await.expect_err("Should fail");
+    assert!(matches!(
+        &error,
+        InlineError::StylesheetNotCached { location } if location == "http://127.0.0.1:1234/a.css"
+    ));
+    assert_eq!(resolver.hits.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+#[cfg(feature = "stylesheet-cache")]
+async fn offline_uses_cached_stylesheets() {
+    let resolver = Arc::new(Counting::default());
+    let cache =
+        css_inline::StylesheetCache::new(std::num::NonZeroUsize::new(3).expect("Invalid size"));
+    let base_url = Url::parse("http://127.0.0.1:1234/").expect("Invalid URL");
+    CssInliner::options()
+        .base_url(Some(base_url.clone()))
+        .resolver(resolver.clone())
+        .cache(cache.clone())
+        .build()
+        .inline_async(HTML)
+        .await
+        .expect("Inlining failed");
+    let inlined = CssInliner::options()
+        .base_url(Some(base_url))
+        .resolver(resolver.clone())
+        .cache(cache)
+        .offline(true)
+        .build()
+        .inline_async(HTML)
+        .await
+        .expect("Inlining failed");
+    assert!(inlined.contains(r#"<h2 style="color: red;">"#));
+    assert_eq!(resolver.hits.load(Ordering::SeqCst), 2);
+}
+
 #[test]
 fn inlining_future_is_send() {
     fn assert_send<T: Send>(_: T) {}

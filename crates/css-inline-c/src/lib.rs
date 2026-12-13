@@ -28,6 +28,8 @@ pub enum CssResult {
     InvalidMediaType,
     /// Option that is not supported for fragment inlining.
     UnsupportedFragmentOption,
+    /// A remote stylesheet is not in the cache while offline mode is enabled.
+    StylesheetNotCached,
 }
 
 impl From<InlineError> for CssResult {
@@ -37,6 +39,7 @@ impl From<InlineError> for CssResult {
             InlineError::Network { .. } => CssResult::RemoteStylesheetNotAvailable,
             InlineError::MissingStyleSheet { .. } => CssResult::MissingStylesheet,
             InlineError::UnsupportedFragmentOption => CssResult::UnsupportedFragmentOption,
+            InlineError::StylesheetNotCached { .. } => CssResult::StylesheetNotCached,
         }
     }
 }
@@ -113,6 +116,8 @@ pub struct CssInlinerOptions {
     pub keep_ids: bool,
     /// Rewrite relative URLs to absolute ones against this base.
     pub rewrite_urls_against: *const c_char,
+    /// Load remote stylesheets only from the cache and fail on any missing from it.
+    pub offline: bool,
 }
 
 macro_rules! inliner {
@@ -315,6 +320,7 @@ pub extern "C" fn css_inliner_default_options() -> CssInlinerOptions {
         remove_unused_at_rules: false,
         keep_ids: true,
         rewrite_urls_against: ptr::null(),
+        offline: false,
     }
 }
 
@@ -406,7 +412,8 @@ impl TryFrom<&CssInlinerOptions> for InlineOptions<'_> {
             .remove_unused_at_rules(value.remove_unused_at_rules)
             .keep_ids(value.keep_ids)
             .rewrite_urls_against(rewrite_urls_against)
-            .media_type(media_type.map(Cow::Owned));
+            .media_type(media_type.map(Cow::Owned))
+            .offline(value.offline);
         Ok(options)
     }
 }

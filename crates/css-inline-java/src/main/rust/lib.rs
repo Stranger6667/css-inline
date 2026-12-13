@@ -119,6 +119,7 @@ fn build_inliner(env: &mut Env, cfg: &JObject) -> Result<CssInliner<'static>, Er
     let keep_classes = env.get_bool_field(cfg, jni_str!("keepClasses"))?;
     let remove_unused_at_rules = env.get_bool_field(cfg, jni_str!("removeUnusedAtRules"))?;
     let keep_ids = env.get_bool_field(cfg, jni_str!("keepIds"))?;
+    let offline = env.get_bool_field(cfg, jni_str!("offline"))?;
 
     let extra_css = env.get_string_field_opt(cfg, jni_str!("extraCss"))?;
     let base_url = env.get_string_field_opt(cfg, jni_str!("baseUrl"))?;
@@ -140,7 +141,8 @@ fn build_inliner(env: &mut Env, cfg: &JObject) -> Result<CssInliner<'static>, Er
         .keep_classes(keep_classes)
         .remove_unused_at_rules(remove_unused_at_rules)
         .keep_ids(keep_ids)
-        .media_type(media_type.map(Cow::Owned));
+        .media_type(media_type.map(Cow::Owned))
+        .offline(offline);
 
     if let Some(url) = base_url {
         match css_inline::Url::parse(&url) {

@@ -26,6 +26,11 @@ pub enum InlineError {
     },
     /// Option that is not supported for fragment inlining.
     UnsupportedFragmentOption,
+    /// Remote stylesheet missing from the stylesheet cache while offline mode is enabled.
+    StylesheetNotCached {
+        /// The stylesheet location.
+        location: String,
+    },
 }
 
 impl From<io::Error> for InlineError {
@@ -39,7 +44,9 @@ impl Error for InlineError {
         match self {
             InlineError::Io(error) => Some(error),
             InlineError::Network { error, .. } => Some(error.as_ref()),
-            InlineError::MissingStyleSheet { .. } | InlineError::UnsupportedFragmentOption => None,
+            InlineError::MissingStyleSheet { .. }
+            | InlineError::UnsupportedFragmentOption
+            | InlineError::StylesheetNotCached { .. } => None,
         }
     }
 }
@@ -55,6 +62,9 @@ impl Display for InlineError {
             Self::UnsupportedFragmentOption => {
                 f.write_str("`keep_at_rules` is not supported for fragment inlining")
             }
+            Self::StylesheetNotCached { location } => f.write_fmt(format_args!(
+                "`{location}` is not in the stylesheet cache and offline mode is enabled; disable offline mode to fetch it"
+            )),
         }
     }
 }
