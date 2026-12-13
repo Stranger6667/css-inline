@@ -10,6 +10,10 @@
 
 - **BREAKING**: `inline_many_fragments` to take one CSS string for all fragments instead of a list. Pass the shared stylesheet as a string.
 
+### Removed
+
+- **BREAKING**: `cache` argument of `inline`, `inline_fragment`, `inline_many` and `inline_many_fragments`, which had no effect across calls. Pass it to `CSSInliner`.
+
 ### Performance
 
 - Up to 5x faster inlining with a large `extra_css` when one inliner instance is reused. [#432](https://github.com/Stranger6667/css-inline/issues/432)
