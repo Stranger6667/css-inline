@@ -126,16 +126,14 @@ inlined = css_inline.inline_fragment(FRAGMENT, CSS)
 
 To inline many documents at once, use `inline_many` or `inline_many_fragments`.
 Both process inputs in parallel and return a list of strings in input order.
-`inline_many_fragments` pairs `htmls[i]` with `css[i]`.
-
-**Warning**: if the lists differ in length, `inline_many_fragments` silently drops the extra items from the longer list.
+`inline_many_fragments` applies one `css` string to every fragment.
 `CSSInliner` has the same two methods.
 
 ```python
 import css_inline
 
 css_inline.inline_many(["<...>", "<...>"])
-css_inline.inline_many_fragments(["<p>a</p>", "<p>b</p>"], ["p { color: red; }", "p { color: blue; }"])
+css_inline.inline_many_fragments(["<h1>a</h1>", "<p>b</p>"], "h1 { color: blue; } p { color: red; }")
 ```
 
 `inline_many` processes inputs in parallel on a Rust thread pool ([Rayon](https://github.com/rayon-rs/rayon)), so you don't need `multiprocessing`.

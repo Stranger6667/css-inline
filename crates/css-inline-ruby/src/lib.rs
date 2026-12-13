@@ -271,11 +271,7 @@ impl CSSInliner {
     }
 
     #[allow(clippy::needless_pass_by_value)]
-    fn inline_many_fragments(
-        &self,
-        html: Vec<String>,
-        css: Vec<String>,
-    ) -> RubyResult<Vec<String>> {
+    fn inline_many_fragments(&self, html: Vec<String>, css: String) -> RubyResult<Vec<String>> {
         inline_many_fragments_impl(&html, &css, &self.inner)
     }
 }
@@ -315,7 +311,7 @@ fn inline_many_impl(
 }
 
 fn inline_many_fragments(args: &[Value]) -> RubyResult<Vec<String>> {
-    let args = scan_args::<(Vec<String>, Vec<String>), _, _, _, _, _>(args)?;
+    let args = scan_args::<(Vec<String>, String), _, _, _, _, _>(args)?;
     let options = parse_options(&args)?;
     let inliner = rust_inline::CssInliner::new(options);
     inline_many_fragments_impl(&args.required.0, &args.required.1, &inliner)
@@ -323,13 +319,12 @@ fn inline_many_fragments(args: &[Value]) -> RubyResult<Vec<String>> {
 
 fn inline_many_fragments_impl(
     htmls: &[String],
-    css: &[String],
+    css: &str,
     inliner: &rust_inline::CssInliner<'static>,
 ) -> RubyResult<Vec<String>> {
     let output: Result<Vec<_>, _> = htmls
         .par_iter()
-        .zip(css)
-        .map(|(html, css)| inliner.inline_fragment(html, css))
+        .map(|html| inliner.inline_fragment(html, css))
         .collect();
     Ok(output.map_err(InlineErrorWrapper)?)
 }
