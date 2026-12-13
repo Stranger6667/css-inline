@@ -94,12 +94,6 @@ public class Example {
 }
 ```
 
-To apply a CSS string to a document, pass it as the second argument. This equals `setExtraCss(css)` on a default config. No overload takes both CSS and a config; use `setExtraCss` for that:
-
-```java
-String inlined = CssInline.inline(html, "h1 { color: blue; }");
-```
-
 To change the defaults, build a `CssInlineConfig`:
 
 ```java
