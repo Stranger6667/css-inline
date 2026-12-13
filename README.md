@@ -358,18 +358,19 @@ fn main() -> css_inline::Result<()> {
 }
 ```
 
-`StylesheetResolver::retrieve_async` calls the blocking `retrieve` by default, so a custom resolver that implements only `retrieve` blocks the executor while it runs. Override `retrieve_async` instead, using the re-exported `css_inline::async_trait` attribute. Custom resolvers work with any executor:
+`StylesheetResolver::retrieve_async` calls the blocking `retrieve` by default, so a custom resolver that implements only `retrieve` blocks the executor while it runs. Override `retrieve_async` instead and return a boxed future. Custom resolvers work with any executor:
 
 ```rust
 #[derive(Debug, Default)]
 pub struct CustomStylesheetResolver;
 
-#[cfg_attr(feature = "async", css_inline::async_trait)]
 impl css_inline::StylesheetResolver for CustomStylesheetResolver {
     #[cfg(feature = "async")]
-    async fn retrieve_async(&self, location: &str) -> css_inline::Result<String> {
-        // Fetch `location` with your async client
-        Ok(String::new())
+    fn retrieve_async<'a>(&'a self, location: &'a str) -> css_inline::RetrieveFuture<'a> {
+        Box::pin(async move {
+            // Fetch `location` with your async client
+            Ok(String::new())
+        })
     }
 }
 ```

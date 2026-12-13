@@ -3,7 +3,11 @@ use std::{error::Error, sync::Arc};
 #[macro_use]
 mod utils;
 
+#[cfg(feature = "stylesheet-cache")]
+use css_inline::StylesheetCache;
 use css_inline::{inline, CSSInliner, InlineOptions, Url};
+#[cfg(feature = "stylesheet-cache")]
+use std::num::NonZeroUsize;
 use test_case::test_case;
 
 #[cfg(not(feature = "file"))]
@@ -1432,6 +1436,15 @@ h2 { color: red; }
 
     let hits = hits.lock().expect("Lock is poisoned");
     assert_eq!(*hits, 1);
+}
+
+#[test]
+#[cfg(feature = "stylesheet-cache")]
+fn debug_output_with_cache() {
+    let inliner = CSSInliner::options()
+        .cache(StylesheetCache::new(NonZeroUsize::new(3).unwrap()))
+        .build();
+    assert!(format!("{inliner:?}").contains("cache: Some(StylesheetCache { size: 3 })"));
 }
 
 #[test]

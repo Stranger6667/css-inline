@@ -132,7 +132,6 @@ impl TryFrom<Options> for css_inline::InlineOptions<'_> {
                 #[derive(Debug, Default)]
                 pub struct WasmResolver;
 
-                #[css_inline::async_trait(?Send)]
                 impl css_inline::StylesheetResolver for WasmResolver {
                     fn retrieve(&self, location: &str) -> css_inline::Result<String> {
                         let message = if location.starts_with("https")
@@ -146,14 +145,19 @@ impl TryFrom<Options> for css_inline::InlineOptions<'_> {
                         };
                         Err(self.unsupported(&message))
                     }
-                    async fn retrieve_async(&self, location: &str) -> css_inline::Result<String> {
-                        if location.starts_with("https") || location.starts_with("http") {
-                            css_inline::DefaultStylesheetResolver
-                                .retrieve_async(location)
-                                .await
-                        } else {
-                            self.retrieve(location)
-                        }
+                    fn retrieve_async<'a>(
+                        &'a self,
+                        location: &'a str,
+                    ) -> css_inline::RetrieveFuture<'a> {
+                        Box::pin(async move {
+                            if location.starts_with("https") || location.starts_with("http") {
+                                css_inline::DefaultStylesheetResolver
+                                    .retrieve_async(location)
+                                    .await
+                            } else {
+                                self.retrieve(location)
+                            }
+                        })
                     }
                 }
                 Arc::new(WasmResolver)
