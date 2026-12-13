@@ -1,14 +1,6 @@
-use css_inline::{CSSInliner, DefaultStylesheetResolver, InlineError, InlineOptions, Url};
+use css_inline::{CSSInliner, InlineError, InlineOptions, Url};
 use libc::{c_char, size_t};
-use std::{
-    borrow::Cow,
-    cmp,
-    ffi::CStr,
-    io::Write,
-    num::NonZeroUsize,
-    ptr,
-    sync::{Arc, Mutex},
-};
+use std::{borrow::Cow, cmp, ffi::CStr, io::Write, num::NonZeroUsize, ptr};
 
 /// Result of CSS inlining operations
 #[repr(C)]
@@ -275,47 +267,49 @@ impl TryFrom<&CssInlinerOptions> for InlineOptions<'_> {
                 None => None,
             }
         };
-        Ok(Self {
-            inline_style_tags: value.inline_style_tags,
-            keep_style_tags: value.keep_style_tags,
-            keep_link_tags: value.keep_link_tags,
-            keep_at_rules: value.keep_at_rules,
-            minify_css: value.minify_css,
-            base_url: match base_url {
-                Some(url) => Some(Url::parse(url).map_err(|_| InlineOptionsError::InvalidUrl)?),
-                None => None,
-            },
-            load_remote_stylesheets: value.load_remote_stylesheets,
-            cache: {
-                if value.cache.is_null() {
-                    None
-                } else if let Some(size) = NonZeroUsize::new(unsafe { (*value.cache).size }) {
-                    Some(Mutex::new(css_inline::StylesheetCache::new(size)))
-                } else {
-                    return Err(InlineOptionsError::InvalidCacheSize);
-                }
-            },
-            extra_css: extra_css.map(Cow::Borrowed),
-            preallocate_node_capacity: value.preallocate_node_capacity,
-            resolver: Arc::new(DefaultStylesheetResolver),
-            remove_inlined_selectors: value.remove_inlined_selectors,
-            apply_width_attributes: value.apply_width_attributes,
-            apply_height_attributes: value.apply_height_attributes,
-            resolve_css_variables: value.resolve_css_variables,
-            media_type,
-            keep_classes: value.keep_classes,
-            remove_unused_at_rules: value.remove_unused_at_rules,
-            keep_ids: value.keep_ids,
-            rewrite_urls_against: match rewrite_urls_against {
-                Some(url) => Some(
-                    Url::parse(url)
-                        .ok()
-                        .filter(|url| !url.cannot_be_a_base())
-                        .ok_or(InlineOptionsError::InvalidUrl)?,
-                ),
-                None => None,
-            },
-        })
+        let base_url = match base_url {
+            Some(url) => Some(Url::parse(url).map_err(|_| InlineOptionsError::InvalidUrl)?),
+            None => None,
+        };
+        let rewrite_urls_against = match rewrite_urls_against {
+            Some(url) => Some(
+                Url::parse(url)
+                    .ok()
+                    .filter(|url| !url.cannot_be_a_base())
+                    .ok_or(InlineOptionsError::InvalidUrl)?,
+            ),
+            None => None,
+        };
+        let cache = if value.cache.is_null() {
+            None
+        } else if let Some(size) = NonZeroUsize::new(unsafe { (*value.cache).size }) {
+            Some(css_inline::StylesheetCache::new(size))
+        } else {
+            return Err(InlineOptionsError::InvalidCacheSize);
+        };
+        let mut options = InlineOptions::default()
+            .inline_style_tags(value.inline_style_tags)
+            .keep_style_tags(value.keep_style_tags)
+            .keep_link_tags(value.keep_link_tags)
+            .keep_at_rules(value.keep_at_rules)
+            .minify_css(value.minify_css)
+            .base_url(base_url)
+            .load_remote_stylesheets(value.load_remote_stylesheets)
+            .cache(cache)
+            .extra_css(extra_css.map(Cow::Borrowed))
+            .preallocate_node_capacity(value.preallocate_node_capacity)
+            .remove_inlined_selectors(value.remove_inlined_selectors)
+            .apply_width_attributes(value.apply_width_attributes)
+            .apply_height_attributes(value.apply_height_attributes)
+            .resolve_css_variables(value.resolve_css_variables)
+            .keep_classes(value.keep_classes)
+            .remove_unused_at_rules(value.remove_unused_at_rules)
+            .keep_ids(value.keep_ids)
+            .rewrite_urls_against(rewrite_urls_against);
+        if let Some(media_type) = media_type {
+            options = options.media_type(media_type);
+        }
+        Ok(options)
     }
 }
 

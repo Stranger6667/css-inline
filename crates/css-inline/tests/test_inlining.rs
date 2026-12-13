@@ -640,11 +640,9 @@ fn do_not_process_style_tag() {
         "@media (max-width: 767px) { padding: 0;} h1 {background-color: blue;}",
         "<h1>Hello world!</h1>"
     );
-    let options = InlineOptions {
-        inline_style_tags: false,
-        keep_style_tags: true,
-        ..Default::default()
-    };
+    let options = InlineOptions::default()
+        .inline_style_tags(false)
+        .keep_style_tags(true);
     let inliner = CSSInliner::new(options);
     let result = inliner.inline(&html).unwrap();
     assert_eq!(
@@ -659,11 +657,9 @@ fn do_not_process_and_remove_style_tag() {
         "@media (max-width: 767px) { padding: 0;} h1 {background-color: blue;}",
         "<h1>Hello world!</h1>"
     );
-    let options = InlineOptions {
-        keep_style_tags: false,
-        inline_style_tags: false,
-        ..Default::default()
-    };
+    let options = InlineOptions::default()
+        .keep_style_tags(false)
+        .inline_style_tags(false);
     let inliner = CSSInliner::new(options);
     let result = inliner.inline(&html).unwrap();
     assert_eq!(
@@ -678,12 +674,10 @@ fn do_not_process_and_remove_style_tag_but_keep_at_rules() {
         "@media (max-width: 767px) { padding: 0;} h1 {background-color: blue;}",
         "<h1>Hello world!</h1>"
     );
-    let options = InlineOptions {
-        keep_style_tags: false,
-        inline_style_tags: false,
-        keep_at_rules: true,
-        ..Default::default()
-    };
+    let options = InlineOptions::default()
+        .keep_style_tags(false)
+        .inline_style_tags(false)
+        .keep_at_rules(true);
     let inliner = CSSInliner::new(options);
     let result = inliner.inline(&html).unwrap();
     assert_eq!(
@@ -851,10 +845,7 @@ fn keep_multiple_at_rules() {
 </html>
     "#;
 
-    let options = InlineOptions {
-        keep_at_rules: true,
-        ..Default::default()
-    };
+    let options = InlineOptions::default().keep_at_rules(true);
     let inliner = CSSInliner::new(options);
     let result = inliner.inline(html).unwrap();
     assert_eq!(
@@ -890,10 +881,7 @@ fn keep_at_rules_without_block() {
 </html>
     "#;
 
-    let options = InlineOptions {
-        keep_at_rules: true,
-        ..Default::default()
-    };
+    let options = InlineOptions::default().keep_at_rules(true);
     let inliner = CSSInliner::new(options);
     let result = inliner.inline(html).unwrap();
     assert_eq!(
@@ -912,11 +900,9 @@ fn keep_at_rules_without_block() {
 #[test]
 fn extra_css() {
     let html = html!("h1 {background-color: blue;}", "<h1>Hello world!</h1>");
-    let options = InlineOptions {
-        inline_style_tags: false,
-        extra_css: Some("h1 {background-color: green;}".into()),
-        ..Default::default()
-    };
+    let options = InlineOptions::default()
+        .inline_style_tags(false)
+        .extra_css(Some("h1 {background-color: green;}".into()));
     let inliner = CSSInliner::new(options);
     let result = inliner.inline(&html).unwrap();
     assert_eq!(
@@ -1139,10 +1125,7 @@ h2 { color: red; }
 <h2>Smaller Text</h2>
 </body>
 </html>"#;
-    let options = InlineOptions {
-        base_url: Some(Url::parse("file://tests/").unwrap()),
-        ..Default::default()
-    };
+    let options = InlineOptions::default().base_url(Some(Url::parse("file://tests/").unwrap()));
     let inliner = CSSInliner::new(options);
     let inlined = inliner.inline(html);
     assert_file(
@@ -1173,10 +1156,7 @@ fn file_scheme_absolute_path() {
 <h1>Big Text</h1>
 </body>
 </html>"#;
-    let options = InlineOptions {
-        base_url: Some(base_url),
-        ..Default::default()
-    };
+    let options = InlineOptions::default().base_url(Some(base_url));
     let inlined = CSSInliner::new(options).inline(html);
     assert_file(
         inlined,
@@ -1185,19 +1165,6 @@ fn file_scheme_absolute_path() {
 
 </body></html>"#,
     );
-}
-
-#[test]
-fn customize_inliner() {
-    let options = InlineOptions {
-        load_remote_stylesheets: false,
-        ..Default::default()
-    }
-    .preallocate_node_capacity(25);
-    assert!(!options.load_remote_stylesheets);
-    assert!(!options.keep_style_tags);
-    assert_eq!(options.base_url, None);
-    assert_eq!(options.preallocate_node_capacity, 25);
 }
 
 #[test]
@@ -3530,22 +3497,16 @@ fn media_type_unset(keep_at_rules: bool, expected: &str) {
         "@media print { p { color: red } } @media all { p { margin: 0 } }",
         "<p>x</p>"
     );
-    let options = InlineOptions {
-        keep_at_rules,
-        ..Default::default()
-    };
-    assert!(options.media_type.is_none());
+    let options = InlineOptions::default().keep_at_rules(keep_at_rules);
     assert_eq!(CSSInliner::new(options).inline(&html).unwrap(), expected);
 }
 
 #[test]
 fn media_type_keeps_at_rules_of_ignored_style_tags() {
-    let options = InlineOptions {
-        inline_style_tags: false,
-        keep_at_rules: true,
-        media_type: Some("print".into()),
-        ..Default::default()
-    };
+    let options = InlineOptions::default()
+        .inline_style_tags(false)
+        .keep_at_rules(true)
+        .media_type("print");
     let html = html!(
         "@media print { p { color: red } } @media screen { p { margin: 0 } }",
         "<p>x</p>"
@@ -3629,22 +3590,22 @@ const RESPONSIVE: &str = r#"<html><head><style>p { color: red }</style><style me
     "dropped"
 )]
 #[test_case(
-    InlineOptions { keep_at_rules: true, ..Default::default() },
+    InlineOptions::default().keep_at_rules(true),
     r#"<html><head><style media="screen and (min-width:480px)">p { width: 100% !important }</style></head><body><p style="color: red;">x</p></body></html>"#;
     "kept with keep_at_rules"
 )]
 #[test_case(
-    InlineOptions { keep_style_tags: true, ..Default::default() },
+    InlineOptions::default().keep_style_tags(true),
     r#"<html><head><style>p { color: red }</style><style media="screen and (min-width:480px)">p { width: 100% !important }</style></head><body><p style="color: red;">x</p></body></html>"#;
     "kept with keep_style_tags"
 )]
 #[test_case(
-    InlineOptions { remove_inlined_selectors: true, ..Default::default() },
+    InlineOptions::default().remove_inlined_selectors(true),
     r#"<html><head><style media="screen and (min-width:480px)">p { width: 100% !important }</style></head><body><p style="color: red;">x</p></body></html>"#;
     "kept with remove_inlined_selectors"
 )]
 #[test_case(
-    InlineOptions { keep_at_rules: true, inline_style_tags: false, ..Default::default() },
+    InlineOptions::default().keep_at_rules(true).inline_style_tags(false),
     r#"<html><head><style media="screen and (min-width:480px)">p { width: 100% !important }</style></head><body><p>x</p></body></html>"#;
     "kept with keep_at_rules without inlining style tags"
 )]
@@ -3667,12 +3628,12 @@ fn style_media_attribute_keeps_nested_at_rules_in_place() {
 
 #[test_case(InlineOptions::default(), "<html><head></head><body><h1>x</h1></body></html>"; "dropped")]
 #[test_case(
-    InlineOptions { keep_at_rules: true, ..Default::default() },
+    InlineOptions::default().keep_at_rules(true),
     r#"<html><head><link rel="stylesheet" href="tests/external.css" media="print"></head><body><h1>x</h1></body></html>"#;
     "kept with keep_at_rules"
 )]
 #[test_case(
-    InlineOptions { keep_link_tags: true, ..Default::default() },
+    InlineOptions::default().keep_link_tags(true),
     r#"<html><head><link rel="stylesheet" href="tests/external.css" media="print"></head><body><h1>x</h1></body></html>"#;
     "kept with keep_link_tags"
 )]

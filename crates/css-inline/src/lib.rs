@@ -58,72 +58,72 @@ pub struct InlineOptions<'a> {
     ///
     /// Sometimes HTML may include a lot of boilerplate styles, that are not applicable in every
     /// scenario and it is useful to ignore them and use `extra_css` instead.
-    pub inline_style_tags: bool,
+    inline_style_tags: bool,
     /// Keep "style" tags after inlining.
-    pub keep_style_tags: bool,
+    keep_style_tags: bool,
     /// Keep "link" tags after inlining.
-    pub keep_link_tags: bool,
+    keep_link_tags: bool,
     /// Keep "at-rules" after inlining.
-    pub keep_at_rules: bool,
+    keep_at_rules: bool,
     /// Remove trailing semicolons and spaces between properties and values.
-    pub minify_css: bool,
+    minify_css: bool,
     /// Used for loading external stylesheets via relative URLs.
-    pub base_url: Option<Url>,
+    base_url: Option<Url>,
     /// Whether to load stylesheets from `link` tags, over the network or from local files.
     /// A `link` tag can point to any URL the process can reach or any file it can read,
     /// so disable this for untrusted HTML.
-    pub load_remote_stylesheets: bool,
+    load_remote_stylesheets: bool,
     /// External stylesheet cache.
     #[cfg(feature = "stylesheet-cache")]
-    pub cache: Option<std::sync::Mutex<StylesheetCache>>,
+    cache: Option<std::sync::Mutex<StylesheetCache>>,
     // The point of using `Cow` here is Python bindings, where it is problematic to pass a reference
     // without dealing with memory leaks & unsafe. With `Cow` we can use moved values as `String` in
     // Python wrapper for `CSSInliner` and `&str` in Rust & simple functions on the Python side
     /// Additional CSS to inline.
-    pub extra_css: Option<Cow<'a, str>>,
+    extra_css: Option<Cow<'a, str>>,
     /// Pre-allocate capacity for HTML nodes during parsing.
     /// It can improve performance when you have an estimate of the number of nodes in your HTML document.
-    pub preallocate_node_capacity: usize,
+    preallocate_node_capacity: usize,
     /// A way to resolve stylesheets from various sources.
-    pub resolver: Arc<dyn StylesheetResolver>,
+    resolver: Arc<dyn StylesheetResolver>,
     /// Remove selectors that were successfully inlined from inline `<style>` blocks.
-    pub remove_inlined_selectors: bool,
+    remove_inlined_selectors: bool,
     /// Remove rules that match no element from the conditional at-rules (`@media`, `@supports`,
     /// ...) kept in the output.
-    pub remove_unused_at_rules: bool,
+    remove_unused_at_rules: bool,
     /// Apply `width` HTML attributes from CSS `width` properties on supported elements.
     ///
     /// This is useful for email compatibility with clients like Outlook that ignore CSS width.
     /// Supported elements: `table`, `td`, `th`, `img`.
-    pub apply_width_attributes: bool,
+    apply_width_attributes: bool,
     /// Apply `height` HTML attributes from CSS `height` properties on supported elements.
     ///
     /// This is useful for email compatibility with clients like Outlook that ignore CSS height.
     /// Supported elements: `table`, `td`, `th`, `img`.
-    pub apply_height_attributes: bool,
+    apply_height_attributes: bool,
     /// Substitute `var()` references with the values of the custom properties they refer to
     /// and drop the `--*` declarations from the inlined styles.
     ///
     /// Email clients do not support custom properties; this makes the output work without them.
-    pub resolve_css_variables: bool,
+    resolve_css_variables: bool,
     /// Inline rules from `@media` blocks that apply to this media type, e.g. `print`.
     ///
     /// Queries with media features, such as `(min-width: 600px)`, never apply.
     /// Ignored when `keep_at_rules` is enabled and `inline_style_tags` is disabled.
     /// `style` and `link` tags follow the same rule for their `media` attribute, matched against
     /// `screen` when this option is unset.
-    pub media_type: Option<String>,
+    media_type: Option<String>,
     /// Keep `class` attributes in the output.
     ///
     /// When disabled, class selectors in kept `<style>` blocks and at-rules match nothing.
-    pub keep_classes: bool,
+    keep_classes: bool,
     /// Keep `id` attributes in the output.
     ///
     /// When disabled, id selectors in kept `<style>` blocks and at-rules match nothing.
-    pub keep_ids: bool,
+    keep_ids: bool,
     /// Rewrite relative URLs in `href`, `src`, `srcset`, `poster` and `background` attributes
     /// and in CSS `url()` values to absolute URLs against this base.
-    pub rewrite_urls_against: Option<Url>,
+    rewrite_urls_against: Option<Url>,
 }
 
 impl std::fmt::Debug for InlineOptions<'_> {
@@ -695,6 +695,8 @@ impl<'a> InlineOptions<'a> {
 
     /// Substitute `var()` references with the values of the custom properties they refer to
     /// and drop the `--*` declarations from the inlined styles.
+    ///
+    /// Email clients do not support custom properties; this makes the output work without them.
     #[must_use]
     pub fn resolve_css_variables(mut self, resolve: bool) -> Self {
         self.resolve_css_variables = resolve;
@@ -704,6 +706,7 @@ impl<'a> InlineOptions<'a> {
     /// Inline rules from `@media` blocks that apply to the given media type, e.g. `print`.
     ///
     /// Queries with media features, such as `(min-width: 600px)`, never apply.
+    /// Ignored when `keep_at_rules` is enabled and `inline_style_tags` is disabled.
     /// `style` and `link` tags follow the same rule for their `media` attribute, matched against
     /// `screen` when this option is unset.
     #[must_use]
@@ -713,6 +716,8 @@ impl<'a> InlineOptions<'a> {
     }
 
     /// Keep `class` attributes in the output.
+    ///
+    /// When disabled, class selectors in kept `<style>` blocks and at-rules match nothing.
     #[must_use]
     pub fn keep_classes(mut self, enabled: bool) -> Self {
         self.keep_classes = enabled;
@@ -720,6 +725,8 @@ impl<'a> InlineOptions<'a> {
     }
 
     /// Keep `id` attributes in the output.
+    ///
+    /// When disabled, id selectors in kept `<style>` blocks and at-rules match nothing.
     #[must_use]
     pub fn keep_ids(mut self, enabled: bool) -> Self {
         self.keep_ids = enabled;
