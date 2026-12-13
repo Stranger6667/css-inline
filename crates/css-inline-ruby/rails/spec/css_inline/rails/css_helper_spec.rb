@@ -111,7 +111,8 @@ RSpec.describe CSSInline::Rails::CSSHelper do
     CSSInline::Rails.config[:strategies] = [:sprocket]
 
     expect { described_class.css_for_html(linked_html("/assets/a.css")) }
-      .to raise_error(ArgumentError, /Unknown css_inline-rails strategy: :sprocket/)
+      .to raise_error(CSSInline::Rails::CSSHelper::UnknownStrategy, /Unknown css_inline-rails strategy: :sprocket/)
+    expect(CSSInline::Rails::CSSHelper::UnknownStrategy.ancestors).to include(CSSInline::Rails::Error)
   end
 
   it "accepts strategy names written as strings, as YAML config gives them" do
