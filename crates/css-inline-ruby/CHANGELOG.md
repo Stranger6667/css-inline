@@ -5,12 +5,13 @@
 ### Added
 
 - `CSSInline::InlineError`, a `StandardError` subclass, with a subclass for each failure kind: `MissingStylesheetError`, `IoError`, `NetworkError`, `UnsupportedFragmentOptionError` and `InvalidUrlError`.
+- `CSSInline::VERSION` constant with the gem version.
 
 ### Changed
 
 - **BREAKING**: `inline_many_fragments` to take one CSS string for all fragments instead of a list. Pass the shared stylesheet as a string.
 - **BREAKING**: Error on unknown option names instead of ignoring them.
-- **BREAKING**: `CSSInline::InlineError` to subclass `StandardError` instead of `ArgumentError`.
+- **BREAKING**: Inlining errors to subclass `StandardError` instead of `ArgumentError`. Rescue `CSSInline::InlineError` instead of `ArgumentError`.
 - **BREAKING**: `TypeError` on boolean options set to anything other than `true`, `false` or `nil` instead of using their truthiness.
 
 ### Removed
