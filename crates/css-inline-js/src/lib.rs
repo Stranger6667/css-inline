@@ -14,9 +14,9 @@ use wasm_bindgen::{
 
 mod errors;
 mod options;
-#[cfg(not(target_arch = "wasm32"))]
-use options::CheckedOptions;
 use options::Options;
+#[cfg(not(target_arch = "wasm32"))]
+use options::{CheckedOptions, InlinerOptions};
 
 #[cfg(not(target_family = "wasm"))]
 #[cfg(not(all(target_os = "linux", target_arch = "arm")))]
@@ -180,11 +180,14 @@ pub struct CssInliner {
 impl CssInliner {
     #[napi(constructor)]
     pub fn new(
-        #[napi(ts_arg_type = "InlineOptions | undefined | null")] options: Option<CheckedOptions>,
+        #[napi(
+            ts_arg_type = "(InlineOptions & { /** An LRU cache for external stylesheets. */ cache?: StylesheetCache }) | undefined | null"
+        )]
+        options: Option<InlinerOptions>,
     ) -> Result<Self, errors::JsError> {
         Ok(CssInliner {
             inner: std::sync::Arc::new(css_inline::CssInliner::new(
-                options.unwrap_or_default().0.try_into()?,
+                options.unwrap_or_default().try_into()?,
             )),
         })
     }

@@ -87,7 +87,6 @@ Pass options as the second argument to `inline` or the third to `inlineFragment`
 - `baseUrl`. Base URL for relative stylesheet `link` hrefs. Use the `file://` scheme to load stylesheets from the filesystem; end directory URLs with `/` (`file:///path/to/styles/`), or `css-inline` resolves relative to the parent directory. Default: `null`
 - `rewriteUrlsAgainst`. Rewrite relative URLs in `href`, `src`, `srcset`, `poster` and `background` attributes and in CSS `url()` values to absolute URLs against this base, e.g. `https://example.com/`. `url()` values from `link` stylesheets resolve against it too, not the stylesheet's own URL. Default: `null`
 - `loadRemoteStylesheets`. Load stylesheets from `link` tags, over the network or from local files. A `link` tag can point to any URL the process can reach or any file it can read, so disable this for untrusted HTML. `false` skips every `link` tag. Default: `true`
-- `cache`. LRU cache for external stylesheets, keyed by resolved URL. `size` is the number of stylesheets to keep and must be greater than zero, e.g. `{ size: 5 }`. Default: `null`
 - `extraCss`. Extra CSS to inline. Default: `null`
 - `preallocateNodeCapacity`. **Advanced**. Number of HTML nodes to preallocate during parsing. Set it to your expected node count to avoid reallocations. Default: `32`
 - `removeInlinedSelectors`. Remove selectors that were inlined from `<style>` blocks. Default: `false`
@@ -177,6 +176,8 @@ const inliner = new CssInliner({
 const inlined = inliner.inline(html);
 const fragment = inliner.inlineFragment("<h1>Hello</h1>", "h1 { margin: 0; }");
 ```
+
+`CssInliner` takes the options above plus `cache`, an LRU cache for external stylesheets keyed by resolved URL. `size` is the number of stylesheets to keep and must be greater than zero. Default: `null`
 
 `CssInliner` has `inline`, `inlineFragment`, `inlineMany`, `inlineManyFragments`, `inlineAsync` and `inlineFragmentAsync` methods that take the same arguments as the functions, without options.
 

@@ -45,8 +45,6 @@ const OPTION_NAMES: &[&str] = &[
     "minifyCss",
     "baseUrl",
     "loadRemoteStylesheets",
-    #[cfg(not(target_arch = "wasm32"))]
-    "cache",
     "extraCss",
     "preallocateNodeCapacity",
     "removeInlinedSelectors",
@@ -106,9 +104,6 @@ pub struct Options {
     pub base_url: Option<String>,
     /// Whether remote stylesheets should be loaded or not.
     pub load_remote_stylesheets: Option<bool>,
-    #[cfg(not(target_arch = "wasm32"))]
-    /// An LRU Cache for external stylesheets.
-    pub cache: Option<StylesheetCache>,
     /// Additional CSS to inline.
     pub extra_css: Option<String>,
     /// Pre-allocate capacity for HTML nodes during parsing.
@@ -165,9 +160,53 @@ impl TypeName for CheckedOptions {
 impl FromNapiValue for CheckedOptions {
     unsafe fn from_napi_value(env: sys::napi_env, napi_val: sys::napi_value) -> napi::Result<Self> {
         let object = unsafe { Object::from_napi_value(env, napi_val)? };
-        check_option_names(Object::keys(&object)?)
+        let names = Object::keys(&object)?;
+        if names.iter().any(|name| name == "cache") {
+            // A function builds a new inliner per call, so its cache would always start empty
+            return Err(napi::Error::new(
+                Status::InvalidArg,
+                "`cache` is only supported by `CssInliner`",
+            ));
+        }
+        check_option_names(names)
             .map_err(|message| napi::Error::new(Status::InvalidArg, message))?;
         Ok(Self(unsafe { Options::from_napi_value(env, napi_val)? }))
+    }
+}
+
+/// Options of `CssInliner`, which keeps its stylesheet cache across calls.
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Debug, Default)]
+pub struct InlinerOptions {
+    pub options: Options,
+    pub cache: Option<StylesheetCache>,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl TypeName for InlinerOptions {
+    fn type_name() -> &'static str {
+        "CssInlinerOptions"
+    }
+
+    fn value_type() -> ValueType {
+        ValueType::Object
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl FromNapiValue for InlinerOptions {
+    unsafe fn from_napi_value(env: sys::napi_env, napi_val: sys::napi_value) -> napi::Result<Self> {
+        let object = unsafe { Object::from_napi_value(env, napi_val)? };
+        check_option_names(
+            Object::keys(&object)?
+                .into_iter()
+                .filter(|name| name != "cache"),
+        )
+        .map_err(|message| napi::Error::new(Status::InvalidArg, message))?;
+        Ok(Self {
+            options: unsafe { Options::from_napi_value(env, napi_val)? },
+            cache: object.get::<Option<StylesheetCache>>("cache")?.flatten(),
+        })
     }
 }
 
@@ -240,16 +279,23 @@ impl TryFrom<Options> for css_inline::InlineOptions<'_> {
             .remove_unused_at_rules(value.remove_unused_at_rules.unwrap_or(false))
             .keep_ids(value.keep_ids.unwrap_or(true))
             .rewrite_urls_against(parse_base_url(value.rewrite_urls_against)?);
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            if let Some(cache) = value.cache {
-                let size = std::num::NonZeroUsize::new(cache.size as usize).ok_or_else(|| {
-                    generic_failure("Cache size must be an integer greater than zero")
-                })?;
-                options = options.cache(css_inline::StylesheetCache::new(size));
-            }
-        }
         options = options.media_type(value.media_type.map(Cow::Owned));
+        Ok(options)
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl TryFrom<InlinerOptions> for css_inline::InlineOptions<'_> {
+    type Error = JsError;
+
+    fn try_from(value: InlinerOptions) -> std::result::Result<Self, Self::Error> {
+        let mut options: Self = value.options.try_into()?;
+        if let Some(cache) = value.cache {
+            let size = std::num::NonZeroUsize::new(cache.size as usize).ok_or_else(|| {
+                generic_failure("Cache size must be an integer greater than zero")
+            })?;
+            options = options.cache(css_inline::StylesheetCache::new(size));
+        }
         Ok(options)
     }
 }
