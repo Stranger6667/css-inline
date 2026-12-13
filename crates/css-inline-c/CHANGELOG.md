@@ -6,6 +6,10 @@
 
 - Reusable `CssInliner` handle (`css_inliner_new`, `css_inliner_inline_to`, `css_inliner_inline_fragment_to`, `css_inliner_free`) that validates options once and keeps its stylesheet cache across calls.
 
+### Changed
+
+- **BREAKING**: Opaque `CssInlinerOptions` with `css_inliner_options_new`, one setter per option and `css_inliner_options_free`, replacing the public struct, `css_inliner_default_options` and `css_inliner_stylesheet_cache`.
+
 ### Removed
 
 - **BREAKING**: the `CSS_RESULT_INTERNAL_SELECTOR_PARSE_ERROR` result code, which was never returned. The values of the codes after it change; rebuild against the new header.

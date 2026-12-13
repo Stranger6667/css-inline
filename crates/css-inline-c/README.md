@@ -94,7 +94,7 @@ enum CssResult css_inline_fragment_to(const struct CssInlinerOptions *options,
                                       size_t output_size);
 ```
 
-All strings are NUL-terminated UTF-8. `output` is a buffer you own, `output_size` its size in bytes. The header typedefs `CssResult`, `CssInlinerOptions`, `StylesheetCache` and `CssInliner`, so the examples use the bare names.
+All strings are NUL-terminated UTF-8. `output` is a buffer you own, `output_size` its size in bytes. The header typedefs `CssResult`, `CssInlinerOptions` and `CssInliner`, so the examples use the bare names. Create options with `css_inliner_options_new()` and release them with `css_inliner_options_free()`.
 
 ```c
 #include "css_inline.h"
@@ -103,7 +103,7 @@ All strings are NUL-terminated UTF-8. `output` is a buffer you own, `output_size
 #define OUTPUT_SIZE 1024
 
 int main(void) {
-  CssInlinerOptions options = css_inliner_default_options();
+  CssInlinerOptions *options = css_inliner_options_new();
   const char input[] =
     "<html>"
       "<head>"
@@ -114,14 +114,14 @@ int main(void) {
       "</body>"
     "</html>";
   char output[OUTPUT_SIZE];
-  CssResult res = css_inline_to(&options, input, output, sizeof(output));
+  CssResult res = css_inline_to(options, input, output, sizeof(output));
   if (res == CSS_RESULT_OK) {
     printf("Inlined CSS: %s\n", output);
     // Inlined CSS: <html><head></head><body><h1 style="color: red;">Test</h1></body></html>
   } else {
     printf("Inlining failed with CssResult %d\n", res);
   }
-
+  css_inliner_options_free(options);
   return 0;
 }
 ```
@@ -138,7 +138,7 @@ int main(void) {
 #define MAX_OUTPUT_SIZE (16 * 1024 * 1024)
 
 int main(void) {
-  CssInlinerOptions options = css_inliner_default_options();
+  CssInlinerOptions *options = css_inliner_options_new();
   const char input[] = "<html><head><style>h1 {color: red}</style></head><body><h1>Test</h1></body></html>";
   size_t size = 16;
   char *output = NULL;
@@ -150,13 +150,14 @@ int main(void) {
     }
     output = grown;
     output[0] = '\0';
-    res = css_inline_to(&options, input, output, size);
+    res = css_inline_to(options, input, output, size);
     size *= 2;
   } while (res == CSS_RESULT_IO_ERROR && output[0] != '\0' && size <= MAX_OUTPUT_SIZE);
   if (output && res == CSS_RESULT_OK) {
     printf("Inlined CSS: %s\n", output);
   }
   free(output);
+  css_inliner_options_free(options);
   return 0;
 }
 ```
@@ -172,7 +173,7 @@ To inline CSS into an HTML fragment, call `css_inline_fragment_to()` with the fr
 #define OUTPUT_SIZE 1024
 
 int main(void) {
-  CssInlinerOptions options = css_inliner_default_options();
+  CssInlinerOptions *options = css_inliner_options_new();
   const char fragment[] =
     "<main>"
       "<h1>Hello</h1>"
@@ -189,20 +190,21 @@ int main(void) {
       "color: blue;"
     "}";
   char output[OUTPUT_SIZE];
-  CssResult res = css_inline_fragment_to(&options, fragment, css, output, sizeof(output));
+  CssResult res = css_inline_fragment_to(options, fragment, css, output, sizeof(output));
   if (res == CSS_RESULT_OK) {
     printf("Inlined CSS: %s\n", output);
     // Inlined CSS: <main><h1 style="color: blue;">Hello</h1><section><p style="color: red;">who am i</p></section></main>
   } else {
     printf("Inlining failed with CssResult %d\n", res);
   }
+  css_inliner_options_free(options);
   return 0;
 }
 ```
 
 ### Reusing an inliner
 
-`css_inline_to()` and `css_inline_fragment_to()` validate the options and build a new inliner on every call. To inline many documents with the same options, create an inliner once and reuse it. It parses `extra_css` once, and with `cache` set, it keeps cached stylesheets between calls:
+`css_inline_to()` and `css_inline_fragment_to()` build a new inliner on every call. To inline many documents with the same options, create an inliner once and reuse it. It parses `extra_css` once, and with `cache` set, it keeps cached stylesheets between calls:
 
 ```c
 #include "css_inline.h"
@@ -211,12 +213,16 @@ int main(void) {
 #define OUTPUT_SIZE 1024
 
 int main(void) {
-  StylesheetCache cache = css_inliner_stylesheet_cache(8);
-  CssInlinerOptions options = css_inliner_default_options();
-  options.extra_css = "h1 { color: blue; }";
-  options.cache = &cache;
+  CssInlinerOptions *options = css_inliner_options_new();
+  if (css_inliner_options_set_extra_css(options, "h1 { color: blue; }") != CSS_RESULT_OK ||
+      css_inliner_options_set_cache(options, 8) != CSS_RESULT_OK) {
+    css_inliner_options_free(options);
+    return 1;
+  }
   CssInliner *inliner = NULL;
-  if (css_inliner_new(&options, &inliner) != CSS_RESULT_OK) {
+  CssResult res = css_inliner_new(options, &inliner);
+  css_inliner_options_free(options);
+  if (res != CSS_RESULT_OK) {
     return 1;
   }
   const char *documents[] = {"<h1>First</h1>", "<h1>Second</h1>"};
@@ -231,18 +237,18 @@ int main(void) {
 }
 ```
 
-`css_inliner_new()` copies everything it needs from `options`, so the strings and `cache` may be released once it returns. It returns the same option errors as `css_inline_to()` and sets `inliner` to `NULL` on failure. `css_inliner_inline_fragment_to()` takes the inliner, the fragment and the CSS. Several threads may use one inliner at the same time. Release it with `css_inliner_free()`; passing `NULL` does nothing.
+`css_inliner_new()` copies everything it needs from `options`, so the options may be freed once it returns. It sets `inliner` to `NULL` on failure. `css_inliner_inline_fragment_to()` takes the inliner, the fragment and the CSS. Several threads may use one inliner at the same time. Release it with `css_inliner_free()`; passing `NULL` does nothing.
 
 ### Return values
 
-All inlining functions return a `CssResult`. `CSS_RESULT_OK` is `0`; any other value is an error:
+All inlining functions and option setters return a `CssResult`. `CSS_RESULT_OK` is `0`; any other value is an error:
 
 | Value | Meaning |
 |-------|---------|
 | `CSS_RESULT_MISSING_STYLESHEET` | A local stylesheet file is missing |
 | `CSS_RESULT_REMOTE_STYLESHEET_NOT_AVAILABLE` | A remote stylesheet failed to load |
 | `CSS_RESULT_IO_ERROR` | I/O failure, or the output buffer is too small |
-| `CSS_RESULT_NULL_OPTIONS` | `options`, the inliner, or the `out` argument of `css_inliner_new()` is `NULL` |
+| `CSS_RESULT_NULL_OPTIONS` | The options, the inliner, or the `out` argument of `css_inliner_new()` is `NULL` |
 | `CSS_RESULT_INVALID_URL` | `base_url` or `rewrite_urls_against` is not a valid URL or not UTF-8 |
 | `CSS_RESULT_INVALID_EXTRA_CSS` | `extra_css` is not UTF-8 |
 | `CSS_RESULT_INVALID_INPUT_STRING` | The HTML or CSS input is not UTF-8 |
@@ -252,25 +258,29 @@ All inlining functions return a `CssResult`. `CSS_RESULT_OK` is `0`; any other v
 
 ### Configuration
 
-Set fields on `CssInlinerOptions` before passing it to `css_inline_to()`, `css_inline_fragment_to()` or `css_inliner_new()`:
+Each option has a setter, `css_inliner_options_set_<option>(options, value)`. Call them before passing the options to `css_inline_to()`, `css_inline_fragment_to()` or `css_inliner_new()`; the same options can serve any number of calls. String setters copy and validate the string, and `NULL` restores the default. A rejected value leaves the option unchanged:
 
 ```c
 #include "css_inline.h"
 #include <stdbool.h>
 
 int main(void) {
-  CssInlinerOptions options = css_inliner_default_options();
-  options.load_remote_stylesheets = false;
-  char input[] = "...";
-  char output[256];
-  if (css_inline_to(&options, input, output, sizeof(output)) != CSS_RESULT_OK) {
+  CssInlinerOptions *options = css_inliner_options_new();
+  css_inliner_options_set_load_remote_stylesheets(options, false);
+  if (css_inliner_options_set_base_url(options, "https://example.com/") != CSS_RESULT_OK) {
     // Handle the error
   }
+  char input[] = "...";
+  char output[256];
+  if (css_inline_to(options, input, output, sizeof(output)) != CSS_RESULT_OK) {
+    // Handle the error
+  }
+  css_inliner_options_free(options);
   return 0;
 }
 ```
 
-Fields:
+Options:
 
 - `inline_style_tags`. Inline CSS from `style` tags. Default: `true`
 - `keep_style_tags`. Keep `style` tags after inlining. Default: `false`
@@ -280,9 +290,9 @@ Fields:
 - `base_url` (`const char *`). Base URL for relative stylesheet `link` hrefs. Use the `file://` scheme to load stylesheets from your filesystem. Default: `NULL`
 - `rewrite_urls_against` (`const char *`). Rewrite relative URLs in `href`, `src`, `srcset`, `poster` and `background` attributes and in CSS `url()` values to absolute URLs against this base, e.g. `https://example.com/`. `url()` values from `link` stylesheets resolve against it too, not the stylesheet's own URL. Default: `NULL`
 - `load_remote_stylesheets`. Load stylesheets from `link` tags, over the network or from local files. A `link` tag can point to any URL the process can reach or any file it can read, so disable this for untrusted HTML. Default: `true`
-- `cache` (`const StylesheetCache *`). Cache for external stylesheets. Default: `NULL` (no caching)
+- `cache` (`size_t`). Cache up to this many external stylesheets. `0` returns `CSS_RESULT_INVALID_CACHE_SIZE`. Default: no caching
 - `extra_css` (`const char *`). Extra CSS to inline. Default: `NULL`
-- `preallocate_node_capacity`. **Advanced**. Number of HTML nodes to preallocate during parsing. Set it to your expected node count to avoid reallocations. Default: `32`
+- `preallocate_node_capacity` (`size_t`). **Advanced**. Number of HTML nodes to preallocate during parsing. Set it to your expected node count to avoid reallocations. Default: `32`
 - `remove_inlined_selectors`. Remove selectors from `<style>` blocks once inlined. Default: `false`
 - `apply_width_attributes`. Add `width` HTML attributes from CSS `width` properties on `table`, `td`, `th` and `img`. Default: `false`
 - `apply_height_attributes`. Add `height` HTML attributes from CSS `height` properties on `table`, `td`, `th` and `img`. Default: `false`
@@ -293,8 +303,6 @@ Fields:
 - `remove_unused_at_rules`. Remove rules that match no element from kept at-rules (`@media`, `@supports`, ...), along with blocks left empty. Needs `keep_at_rules` or `remove_inlined_selectors`. Matching ignores `:hover`, `::before` and similar. This also removes rules that target markup injected by an email client (e.g. Gmail's `u ~ div .x`). Default: `false`
 
 With the defaults, the library loads every stylesheet that a `link` tag references, over the network or from local files. Set `load_remote_stylesheets` to `false` to block both network and file access for `link` tags.
-
-`css_inline_to()` and `css_inline_fragment_to()` read `base_url`, `rewrite_urls_against`, `extra_css`, `media_type` and `cache` during each call and keep no reference afterwards. Keep them valid until the call returns.
 
 To skip inlining for an HTML tag and keep its URLs as written by `rewrite_urls_against`, add the `data-css-inline="ignore"` attribute:
 
@@ -361,19 +369,7 @@ With `minify_css` set to `true`, `css-inline` removes trailing semicolons and sp
 </body>
 ```
 
-Each `css_inline_to()` or `css_inline_fragment_to()` call builds a new LRU cache of up to `size` stylesheets, so nothing carries over between calls; within one call the library already fetches each distinct `href` once. To keep cached stylesheets across calls, [reuse an inliner](#reusing-an-inliner). `StylesheetCache` is a plain struct with no free function. A `size` of `0` makes the inlining call or `css_inliner_new()`, not `css_inliner_stylesheet_cache()`, return `CSS_RESULT_INVALID_CACHE_SIZE`:
-
-```c
-#include "css_inline.h"
-
-int main(void) {
-  StylesheetCache cache = css_inliner_stylesheet_cache(8);
-  CssInlinerOptions options = css_inliner_default_options();
-  options.cache = &cache;
-  // ... Inline CSS
-  return 0;
-}
-```
+Each `css_inline_to()` or `css_inline_fragment_to()` call builds a new stylesheet cache, so nothing carries over between calls; within one call the library already fetches each distinct `href` once. To keep cached stylesheets across calls, [reuse an inliner](#reusing-an-inliner).
 
 ## License
 
