@@ -14,6 +14,7 @@
 - **BREAKING**: `CssInlineConfig` fields to private, and `CssInlineConfig` and `CssInlineConfig.Builder` to final classes.
 - **BREAKING**: `NullPointerException` for null arguments and null list elements instead of `CssInlineException`.
 - **BREAKING**: `IllegalArgumentException` from the static `CssInline` methods on a config with `setCacheSize`, which only `CssInliner` supports.
+- `InvalidUrlException` messages to include the option name and the URL, and the `UnsupportedFragmentOptionException` message to name `setKeepAtRules(true)`.
 
 ### Removed
 
