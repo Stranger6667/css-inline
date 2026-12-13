@@ -15,6 +15,9 @@ include = ["src/*.rs", "LICENSE", "README.md", "CHANGELOG.md"]
 [lib]
 crate-type = ["cdylib"]
 
+[dependencies]
+url = "2"
+
 [target.'cfg(not(any(target_os = "linux", target_family = "wasm")))'.dependencies]
 mimalloc = "0.1"
 

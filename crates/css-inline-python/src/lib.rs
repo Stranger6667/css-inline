@@ -40,7 +40,7 @@ struct InlineErrorWrapper(rust_inline::InlineError);
 impl From<InlineErrorWrapper> for PyErr {
     fn from(error: InlineErrorWrapper) -> Self {
         match error.0 {
-            rust_inline::InlineError::IO(error) => InlineError::new_err(error.to_string()),
+            rust_inline::InlineError::Io(error) => InlineError::new_err(error.to_string()),
             rust_inline::InlineError::Network { .. } => InlineError::new_err(error.0.to_string()),
             rust_inline::InlineError::MissingStyleSheet { .. }
             | rust_inline::InlineError::UnsupportedFragmentOption => {
@@ -51,7 +51,7 @@ impl From<InlineErrorWrapper> for PyErr {
 }
 
 struct UrlError {
-    error: rust_inline::ParseError,
+    error: url::ParseError,
     url: String,
 }
 
@@ -78,7 +78,7 @@ fn parse_base_url(url: Option<String>) -> PyResult<Option<rust_inline::Url>> {
         })?;
         if parsed.cannot_be_a_base() {
             return Err(UrlError {
-                error: rust_inline::ParseError::RelativeUrlWithCannotBeABaseBase,
+                error: url::ParseError::RelativeUrlWithCannotBeABaseBase,
                 url,
             }
             .into());
@@ -121,7 +121,7 @@ impl StylesheetCache {
 /// Customizable CSS inliner.
 #[pyclass]
 struct CSSInliner {
-    inner: Arc<rust_inline::CSSInliner<'static>>,
+    inner: Arc<rust_inline::CssInliner<'static>>,
 }
 
 macro_rules! inliner {
@@ -148,7 +148,7 @@ macro_rules! inliner {
         if let Some(media_type) = $media_type {
             options = options.media_type(media_type);
         }
-        rust_inline::CSSInliner::new(options)
+        rust_inline::CssInliner::new(options)
     }};
 }
 
@@ -449,7 +449,7 @@ fn inline_many(
 }
 
 fn inline_many_impl(
-    inliner: &rust_inline::CSSInliner<'_>,
+    inliner: &rust_inline::CssInliner<'_>,
     htmls: &Bound<'_, PyList>,
 ) -> PyResult<Vec<String>> {
     // Extract strings from the list. It will fail if there is any non-string value
@@ -517,7 +517,7 @@ fn inline_many_fragments(
 }
 
 fn inline_many_fragments_impl(
-    inliner: &rust_inline::CSSInliner<'_>,
+    inliner: &rust_inline::CssInliner<'_>,
     htmls: &Bound<'_, PyList>,
     css: &Bound<'_, PyList>,
 ) -> PyResult<Vec<String>> {

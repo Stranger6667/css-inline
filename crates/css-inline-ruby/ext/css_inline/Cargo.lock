@@ -187,6 +187,7 @@ dependencies = [
  "magnus",
  "rayon",
  "rb-sys",
+ "url",
 ]
 
 [[package]]

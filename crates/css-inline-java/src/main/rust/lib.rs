@@ -1,5 +1,5 @@
 use core::fmt;
-use css_inline::{CSSInliner, StylesheetCache};
+use css_inline::{CssInliner, StylesheetCache};
 use jni::{
     Env, EnvUnowned,
     errors::{ErrorPolicy, Result as JNIResult},
@@ -103,7 +103,7 @@ fn throw<T: Default>(env: &mut Env, message: String) -> JNIResult<T> {
     Ok(T::default())
 }
 
-fn build_inliner(env: &mut Env, cfg: &JObject) -> Result<CSSInliner<'static>, Error> {
+fn build_inliner(env: &mut Env, cfg: &JObject) -> Result<CssInliner<'static>, Error> {
     let inline_style_tags = env.get_bool_field(cfg, jni_str!("inlineStyleTags"))?;
     let keep_style_tags = env.get_bool_field(cfg, jni_str!("keepStyleTags"))?;
     let keep_link_tags = env.get_bool_field(cfg, jni_str!("keepLinkTags"))?;
@@ -124,7 +124,7 @@ fn build_inliner(env: &mut Env, cfg: &JObject) -> Result<CSSInliner<'static>, Er
     let base_url = env.get_string_field_opt(cfg, jni_str!("baseUrl"))?;
     let media_type = env.get_string_field_opt(cfg, jni_str!("mediaType"))?;
     let rewrite_urls_against = env.get_string_field_opt(cfg, jni_str!("rewriteUrlsAgainst"))?;
-    let mut builder = CSSInliner::options()
+    let mut builder = CssInliner::options()
         .inline_style_tags(inline_style_tags)
         .keep_style_tags(keep_style_tags)
         .keep_link_tags(keep_link_tags)
@@ -154,7 +154,7 @@ fn build_inliner(env: &mut Env, cfg: &JObject) -> Result<CSSInliner<'static>, Er
         match css_inline::Url::parse(&url) {
             Ok(url) if url.cannot_be_a_base() => {
                 return Err(Error::Other(
-                    css_inline::ParseError::RelativeUrlWithCannotBeABaseBase.to_string(),
+                    url::ParseError::RelativeUrlWithCannotBeABaseBase.to_string(),
                 ));
             }
             Ok(url) => {
@@ -231,8 +231,8 @@ pub extern "system" fn Java_org_cssinline_CssInliner_nativeNew<'caller>(
 /// # Safety
 ///
 /// `handle` comes from `nativeNew` and is not freed yet; the Java side guarantees both.
-unsafe fn inliner_from<'a>(handle: jlong) -> &'a CSSInliner<'static> {
-    unsafe { &*(handle as *const CSSInliner<'static>) }
+unsafe fn inliner_from<'a>(handle: jlong) -> &'a CssInliner<'static> {
+    unsafe { &*(handle as *const CssInliner<'static>) }
 }
 
 #[unsafe(no_mangle)]
@@ -280,5 +280,5 @@ pub extern "system" fn Java_org_cssinline_CssInliner_nativeFree<'caller>(
     handle: jlong,
 ) {
     // SAFETY: `handle` comes from `nativeNew` and the Java side frees it once
-    drop(unsafe { Box::from_raw(handle as *mut CSSInliner<'static>) });
+    drop(unsafe { Box::from_raw(handle as *mut CssInliner<'static>) });
 }

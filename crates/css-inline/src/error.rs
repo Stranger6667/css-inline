@@ -16,7 +16,7 @@ pub enum InlineError {
     },
     /// Input-output error. May happen during writing the resulting HTML or retrieving a stylesheet
     /// from the filesystem.
-    IO(io::Error),
+    Io(io::Error),
     /// Network-related problem. E.g. resource is not available.
     Network {
         /// Original network error.
@@ -30,14 +30,14 @@ pub enum InlineError {
 
 impl From<io::Error> for InlineError {
     fn from(error: io::Error) -> Self {
-        Self::IO(error)
+        Self::Io(error)
     }
 }
 
 impl Error for InlineError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
-            InlineError::IO(error) => Some(error),
+            InlineError::Io(error) => Some(error),
             InlineError::Network { error, .. } => Some(error.as_ref()),
             InlineError::MissingStyleSheet { .. } | InlineError::UnsupportedFragmentOption => None,
         }
@@ -47,7 +47,7 @@ impl Error for InlineError {
 impl Display for InlineError {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         match self {
-            Self::IO(error) => error.fmt(f),
+            Self::Io(error) => error.fmt(f),
             Self::Network { error, location } => f.write_fmt(format_args!("{error}: {location}")),
             Self::MissingStyleSheet { path } => {
                 f.write_fmt(format_args!("Missing stylesheet file: {path}"))

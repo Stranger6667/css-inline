@@ -1,11 +1,11 @@
 #[macro_use]
 mod utils;
 
-use css_inline::CSSInliner;
+use css_inline::CssInliner;
 use test_case::test_case;
 
 fn resolve(html: &str) -> String {
-    CSSInliner::options()
+    CssInliner::options()
         .resolve_css_variables(true)
         .build()
         .inline(html)
@@ -30,7 +30,7 @@ fn option_off_keeps_variables() {
 
 #[test]
 fn variables_from_extra_css() {
-    let inlined = CSSInliner::options()
+    let inlined = CssInliner::options()
         .resolve_css_variables(true)
         .extra_css(Some(":root{--c:red} p{color:var(--c)}".into()))
         .build()
@@ -457,7 +457,7 @@ fn no_variables_in_document() {
 
 #[test]
 fn fragment() {
-    let inlined = CSSInliner::options()
+    let inlined = CssInliner::options()
         .resolve_css_variables(true)
         .build()
         .inline_fragment(
@@ -474,7 +474,7 @@ fn fragment() {
 #[test]
 fn keep_style_tags_leaves_block_untouched() {
     let html = html!(":root{--c:red} p{color:var(--c)}", "<p>x</p>");
-    let inlined = CSSInliner::options()
+    let inlined = CssInliner::options()
         .resolve_css_variables(true)
         .keep_style_tags(true)
         .build()
@@ -492,7 +492,7 @@ fn minified() {
         ":root{--c:red} p{color:var(--c); margin:var(--m, 1px)}",
         r#"<p>x</p><p style="--c: blue; padding: var(--p, 2px)">y</p>"#
     );
-    let inlined = CSSInliner::options()
+    let inlined = CssInliner::options()
         .resolve_css_variables(true)
         .minify_css(true)
         .build()
@@ -506,7 +506,7 @@ fn minified() {
 
 #[test]
 fn debug_output() {
-    let inliner = CSSInliner::options().resolve_css_variables(true).build();
+    let inliner = CssInliner::options().resolve_css_variables(true).build();
     assert!(format!("{inliner:?}").contains("resolve_css_variables: true"));
 }
 
@@ -732,7 +732,7 @@ fn design_tokens_with_component_overrides() {
 
 #[test]
 fn fragment_with_definitions_in_attributes() {
-    let inlined = CSSInliner::options()
+    let inlined = CssInliner::options()
         .resolve_css_variables(true)
         .build()
         .inline_fragment(

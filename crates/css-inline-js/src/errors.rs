@@ -4,7 +4,7 @@ use napi::bindgen_prelude::Status;
 use wasm_bindgen::prelude::JsValue;
 
 pub(crate) struct UrlError {
-    pub(crate) error: css_inline::ParseError,
+    pub(crate) error: url::ParseError,
     pub(crate) url: String,
 }
 
@@ -38,7 +38,7 @@ impl From<InlineError> for napi::Error {
 impl From<InlineError> for JsValue {
     fn from(error: InlineError) -> Self {
         match &error.0 {
-            css_inline::InlineError::IO(io_error)
+            css_inline::InlineError::Io(io_error)
                 if io_error.kind() == std::io::ErrorKind::Unsupported =>
             {
                 JsValue::from_str(io_error.to_string().as_str())

@@ -52,7 +52,7 @@ use parser::{LayerId, Layers, ParsedStylesheet, Rule, Span};
 pub use resolver::RetrieveFuture;
 pub use resolver::{DefaultStylesheetResolver, StylesheetResolver};
 use rustc_hash::FxHashMap;
-pub use url::{ParseError, Url};
+pub use url::Url;
 
 /// A least-recently-used cache for external stylesheets, keyed by URL.
 ///
@@ -114,7 +114,7 @@ pub struct InlineOptions<'a> {
     cache: Option<StylesheetCache>,
     // The point of using `Cow` here is Python bindings, where it is problematic to pass a reference
     // without dealing with memory leaks & unsafe. With `Cow` we can use moved values as `String` in
-    // Python wrapper for `CSSInliner` and `&str` in Rust & simple functions on the Python side
+    // Python wrapper for `CssInliner` and `&str` in Rust & simple functions on the Python side
     /// Additional CSS to inline.
     extra_css: Option<Cow<'a, str>>,
     /// Pre-allocate capacity for HTML nodes during parsing.
@@ -775,10 +775,10 @@ impl<'a> InlineOptions<'a> {
         self
     }
 
-    /// Create a new `CSSInliner` instance from this options.
+    /// Create a new `CssInliner` instance from this options.
     #[must_use]
-    pub const fn build(self) -> CSSInliner<'a> {
-        CSSInliner::new(self)
+    pub const fn build(self) -> CssInliner<'a> {
+        CssInliner::new(self)
     }
 }
 
@@ -815,19 +815,23 @@ impl Default for InlineOptions<'_> {
 pub type Result<T> = std::result::Result<T, InlineError>;
 
 /// Customizable CSS inliner.
-pub struct CSSInliner<'a> {
+pub struct CssInliner<'a> {
     options: InlineOptions<'a>,
     /// `extra_css`, parsed on first use.
     extra_css: OnceLock<ParsedStylesheet>,
 }
 
-impl std::fmt::Debug for CSSInliner<'_> {
+impl std::fmt::Debug for CssInliner<'_> {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("CSSInliner")
+        f.debug_struct("CssInliner")
             .field("options", &self.options)
             .finish()
     }
 }
+
+/// Alias for [`CssInliner`].
+#[deprecated(since = "0.28.0", note = "Renamed to `CssInliner`")]
+pub type CSSInliner<'a> = CssInliner<'a>;
 
 const GROWTH_COEFFICIENT: f64 = 1.5;
 // A rough coefficient to calculate the number of individual declarations based on the total CSS size.
@@ -853,12 +857,12 @@ fn into_string(out: Vec<u8>) -> String {
         .unwrap_or_else(|error| String::from_utf8_lossy(error.as_bytes()).into_owned())
 }
 
-impl<'a> CSSInliner<'a> {
-    /// Create a new `CSSInliner` instance with given options.
+impl<'a> CssInliner<'a> {
+    /// Create a new `CssInliner` instance with given options.
     #[must_use]
     #[inline]
     pub const fn new(options: InlineOptions<'a>) -> Self {
-        CSSInliner {
+        CssInliner {
             options,
             extra_css: OnceLock::new(),
         }
@@ -871,11 +875,11 @@ impl<'a> CSSInliner<'a> {
     /// Get default `InlineOptions`, then change base url
     ///
     /// ```rust
-    /// use css_inline::{CSSInliner, Url};
+    /// use css_inline::{CssInliner, Url};
     /// # use url::ParseError;
     /// # fn run() -> Result<(), ParseError> {
     /// let url = Url::parse("https://api.example.com")?;
-    /// let inliner = CSSInliner::options()
+    /// let inliner = CssInliner::options()
     ///     .base_url(Some(url))
     ///     .build();
     /// # Ok(())
@@ -934,12 +938,12 @@ impl<'a> CSSInliner<'a> {
 
     /// Inline CSS into an HTML fragment.
     ///
-    /// Unlike [`inline`](CSSInliner::inline), this method does not wrap the output in `<html>` and
+    /// Unlike [`inline`](CssInliner::inline), this method does not wrap the output in `<html>` and
     /// `<body>` tags. Structural tags (`<html>`, `<head>`, `<body>`) are stripped from the output;
     /// only their contents are preserved. CSS from `<style>` tags within the input is also
     /// processed and inlined.
     ///
-    /// If you need to preserve the full HTML document structure, use [`inline`](CSSInliner::inline)
+    /// If you need to preserve the full HTML document structure, use [`inline`](CssInliner::inline)
     /// instead.
     ///
     /// # Errors
@@ -963,7 +967,7 @@ impl<'a> CSSInliner<'a> {
 
     /// Inline CSS into an HTML fragment and write the result to a generic writer.
     ///
-    /// See [`inline_fragment`](CSSInliner::inline_fragment) for details on fragment handling.
+    /// See [`inline_fragment`](CssInliner::inline_fragment) for details on fragment handling.
     ///
     /// # Errors
     ///
@@ -998,12 +1002,12 @@ impl<'a> CSSInliner<'a> {
         Ok(())
     }
 
-    /// Non-blocking version of [`CSSInliner::inline`]. External stylesheets are fetched concurrently
+    /// Non-blocking version of [`CssInliner::inline`]. External stylesheets are fetched concurrently
     /// via [`StylesheetResolver::retrieve_async`].
     ///
     /// # Errors
     ///
-    /// Same as [`CSSInliner::inline`].
+    /// Same as [`CssInliner::inline`].
     ///
     /// # Panics
     ///
@@ -1015,11 +1019,11 @@ impl<'a> CSSInliner<'a> {
         Ok(into_string(out))
     }
 
-    /// Non-blocking version of [`CSSInliner::inline_to`].
+    /// Non-blocking version of [`CssInliner::inline_to`].
     ///
     /// # Errors
     ///
-    /// Same as [`CSSInliner::inline_to`].
+    /// Same as [`CssInliner::inline_to`].
     ///
     /// # Panics
     ///
@@ -1033,11 +1037,11 @@ impl<'a> CSSInliner<'a> {
         })
     }
 
-    /// Non-blocking version of [`CSSInliner::inline_fragment`].
+    /// Non-blocking version of [`CssInliner::inline_fragment`].
     ///
     /// # Errors
     ///
-    /// Same as [`CSSInliner::inline_fragment`].
+    /// Same as [`CssInliner::inline_fragment`].
     ///
     /// # Panics
     ///
@@ -1049,11 +1053,11 @@ impl<'a> CSSInliner<'a> {
         Ok(into_string(out))
     }
 
-    /// Non-blocking version of [`CSSInliner::inline_fragment_to`].
+    /// Non-blocking version of [`CssInliner::inline_fragment_to`].
     ///
     /// # Errors
     ///
-    /// Same as [`CSSInliner::inline_fragment_to`].
+    /// Same as [`CssInliner::inline_fragment_to`].
     ///
     /// # Panics
     ///
@@ -1519,10 +1523,10 @@ impl<'a> CSSInliner<'a> {
     }
 }
 
-impl Default for CSSInliner<'_> {
+impl Default for CssInliner<'_> {
     #[inline]
     fn default() -> Self {
-        CSSInliner::new(InlineOptions::default())
+        CssInliner::new(InlineOptions::default())
     }
 }
 
@@ -1542,7 +1546,7 @@ impl Default for CSSInliner<'_> {
 /// using the same inliner panicked while resolving external stylesheets.
 #[inline]
 pub fn inline(html: &str) -> Result<String> {
-    CSSInliner::default().inline(html)
+    CssInliner::default().inline(html)
 }
 
 /// Shortcut for inlining CSS with default parameters and writing the output to a generic writer.
@@ -1561,12 +1565,12 @@ pub fn inline(html: &str) -> Result<String> {
 /// using the same inliner panicked while resolving external stylesheets.
 #[inline]
 pub fn inline_to<W: Write>(html: &str, target: &mut W) -> Result<()> {
-    CSSInliner::default().inline_to(html, target)
+    CssInliner::default().inline_to(html, target)
 }
 
 /// Shortcut for inlining CSS into an HTML fragment with default parameters.
 ///
-/// See [`CSSInliner::inline_fragment`] for details on fragment handling.
+/// See [`CssInliner::inline_fragment`] for details on fragment handling.
 ///
 /// # Errors
 ///
@@ -1582,7 +1586,7 @@ pub fn inline_to<W: Write>(html: &str, target: &mut W) -> Result<()> {
 /// using the same inliner panicked while resolving external stylesheets.
 #[inline]
 pub fn inline_fragment(html: &str, css: &str) -> Result<String> {
-    CSSInliner::default().inline_fragment(html, css)
+    CssInliner::default().inline_fragment(html, css)
 }
 
 /// Shortcut for inlining CSS into an HTML fragment with default parameters and writing the output to a generic writer.
@@ -1601,63 +1605,63 @@ pub fn inline_fragment(html: &str, css: &str) -> Result<String> {
 /// using the same inliner panicked while resolving external stylesheets.
 #[inline]
 pub fn inline_fragment_to<W: Write>(html: &str, css: &str, target: &mut W) -> Result<()> {
-    CSSInliner::default().inline_fragment_to(html, css, target)
+    CssInliner::default().inline_fragment_to(html, css, target)
 }
 
-/// Shortcut for non-blocking inlining with default parameters. See [`CSSInliner::inline_async`].
+/// Shortcut for non-blocking inlining with default parameters. See [`CssInliner::inline_async`].
 ///
 /// # Errors
 ///
-/// Same as [`CSSInliner::inline`].
+/// Same as [`CssInliner::inline`].
 #[cfg(feature = "async")]
 pub async fn inline_async(html: &str) -> Result<String> {
-    CSSInliner::default().inline_async(html).await
+    CssInliner::default().inline_async(html).await
 }
 
 /// Shortcut for non-blocking inlining with default parameters, writing the output to a generic writer.
 ///
 /// # Errors
 ///
-/// Same as [`CSSInliner::inline`].
+/// Same as [`CssInliner::inline`].
 #[cfg(feature = "async")]
 pub async fn inline_to_async<W: Write>(html: &str, target: &mut W) -> Result<()> {
-    CSSInliner::default().inline_to_async(html, target).await
+    CssInliner::default().inline_to_async(html, target).await
 }
 
 /// Shortcut for non-blocking inlining into an HTML fragment with default parameters.
 ///
 /// # Errors
 ///
-/// Same as [`CSSInliner::inline_fragment`].
+/// Same as [`CssInliner::inline_fragment`].
 #[cfg(feature = "async")]
 pub async fn inline_fragment_async(html: &str, css: &str) -> Result<String> {
-    CSSInliner::default().inline_fragment_async(html, css).await
+    CssInliner::default().inline_fragment_async(html, css).await
 }
 
 /// Shortcut for non-blocking inlining into an HTML fragment with default parameters, writing the output to a generic writer.
 ///
 /// # Errors
 ///
-/// Same as [`CSSInliner::inline_fragment`].
+/// Same as [`CssInliner::inline_fragment`].
 #[cfg(feature = "async")]
 pub async fn inline_fragment_to_async<W: Write>(
     html: &str,
     css: &str,
     target: &mut W,
 ) -> Result<()> {
-    CSSInliner::default()
+    CssInliner::default()
         .inline_fragment_to_async(html, css, target)
         .await
 }
 
 #[cfg(test)]
 mod tests {
-    use crate::{CSSInliner, InlineOptions};
+    use crate::{CssInliner, InlineOptions};
 
     #[test]
     fn test_inliner_sync_send() {
         fn assert_send<T: Send + Sync>() {}
-        assert_send::<CSSInliner<'_>>();
+        assert_send::<CssInliner<'_>>();
         assert_send::<InlineOptions<'_>>();
     }
 }

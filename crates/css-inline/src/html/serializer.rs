@@ -8,7 +8,7 @@ use super::{
     },
     DocumentStyleMap, InliningMode,
 };
-use crate::{html::ElementStyleMap, parser, InlineError, ParseError, Url};
+use crate::{html::ElementStyleMap, parser, InlineError, Url};
 use html5ever::{local_name, ns, tendril::StrTendril, LocalName, QualName};
 use memchr::{memchr, memchr3_iter, memmem};
 use smallvec::{smallvec, SmallVec};
@@ -966,7 +966,7 @@ fn resolve_relative_url(value: &str, base: &Url) -> Option<String> {
         || ["{{", "{%", "<%"]
             .iter()
             .any(|marker| memmem::find(value.as_bytes(), marker.as_bytes()).is_some())
-        || Url::parse(value) != Err(ParseError::RelativeUrlWithoutBase)
+        || Url::parse(value) != Err(url::ParseError::RelativeUrlWithoutBase)
     {
         return None;
     }
