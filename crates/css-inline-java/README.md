@@ -165,7 +165,13 @@ List<String> inlined = CssInline.inlineManyFragments(
     "h1 { color: blue; } p { margin: 0; }");
 ```
 
-Inlining methods throw `org.cssinline.CssInlineException` (a `RuntimeException`) when inlining fails. A malformed `setBaseUrl` or `setRewriteUrlsAgainst` value passes `build()` and fails here, as does a stylesheet that cannot be loaded.
+Inlining methods throw `org.cssinline.CssInlineException` (a `RuntimeException`) when inlining fails. Catch a subclass to handle one kind of failure:
+
+- `MissingStylesheetException`: a stylesheet file does not exist
+- `IoException`: a stylesheet file cannot be read
+- `NetworkException`: a remote stylesheet cannot be loaded
+- `UnsupportedFragmentOptionException`: `setKeepAtRules(true)` with fragment inlining
+- `InvalidUrlException`: invalid `setBaseUrl` or `setRewriteUrlsAgainst` value; it passes `build()` and fails here
 
 ### HTML Fragments
 

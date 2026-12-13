@@ -59,7 +59,7 @@ def test_inline_many_wrong_type():
 
 
 def test_missing_stylesheet():
-    with pytest.raises(css_inline.InlineError, match="Missing stylesheet file: tests/missing.css"):
+    with pytest.raises(css_inline.MissingStylesheetError, match="Missing stylesheet file: tests/missing.css"):
         css_inline.inline(
             """<html>
 <head>
@@ -163,7 +163,7 @@ def test_inline_async_error():
     async def run():
         return await inliner.inline_async('<html><head><link href="tests/missing.css" rel="stylesheet"></head></html>')
 
-    with pytest.raises(css_inline.InlineError, match="Missing stylesheet file: tests/missing.css"):
+    with pytest.raises(css_inline.MissingStylesheetError, match="Missing stylesheet file: tests/missing.css"):
         asyncio.run(run())
 
 
@@ -179,12 +179,12 @@ def test_inline_fragment_async():
 
 
 def test_invalid_base_url():
-    with pytest.raises(ValueError, match="relative URL without a base: foo"):
+    with pytest.raises(css_inline.InvalidUrlError, match="relative URL without a base: foo"):
         css_inline.CSSInliner(base_url="foo")
 
 
 def test_invalid_href():
-    with pytest.raises(ValueError, match="builder error: http:"):
+    with pytest.raises(css_inline.NetworkError, match="builder error: http:"):
         css_inline.inline(
             """<html>
     <head>
@@ -194,6 +194,21 @@ def test_invalid_href():
     </body>
     </html>"""
         )
+
+
+def test_unreadable_stylesheet():
+    with pytest.raises(css_inline.IoError):
+        css_inline.inline('<html><head><link href="tests-py" rel="stylesheet"></head><body></body></html>')
+
+
+@pytest.mark.parametrize(
+    "name",
+    ("MissingStylesheetError", "IoError", "NetworkError", "UnsupportedFragmentOptionError", "InvalidUrlError"),
+)
+def test_errors_are_inline_errors(name):
+    error = getattr(css_inline, name)
+    assert issubclass(error, css_inline.InlineError)
+    assert issubclass(error, ValueError)
 
 
 def test_cache():
@@ -247,7 +262,9 @@ def test_inline_fragment_method():
 
 
 def test_inline_fragment_keep_at_rules():
-    with pytest.raises(css_inline.InlineError, match="`keep_at_rules` is not supported for fragment inlining"):
+    with pytest.raises(
+        css_inline.UnsupportedFragmentOptionError, match="`keep_at_rules` is not supported for fragment inlining"
+    ):
         css_inline.inline_fragment(FRAGMENT, CSS, keep_at_rules=True)
 
 
@@ -357,7 +374,7 @@ def test_rewrite_urls_against():
     ),
 )
 def test_invalid_rewrite_urls_against(url, message):
-    with pytest.raises(ValueError, match=message):
+    with pytest.raises(css_inline.InvalidUrlError, match=message):
         css_inline.CSSInliner(rewrite_urls_against=url)
 
 

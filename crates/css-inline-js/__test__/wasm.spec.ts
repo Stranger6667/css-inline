@@ -48,68 +48,60 @@ test("valid baseURL", (t) => {
 });
 
 test("invalid baseURL", (t) => {
-  const error = t.throws(
-    () => {
-      inline(
-        "<html><head><style>h1 { color:red; }</style></head><body><h1>Test</h1></body></html>",
-        { baseUrl: "foo" },
-      );
-    },
-    { any: true },
-  );
-  t.is(error, "relative URL without a base: foo");
+  const error = t.throws(() => {
+    inline(
+      "<html><head><style>h1 { color:red; }</style></head><body><h1>Test</h1></body></html>",
+      { baseUrl: "foo" },
+    );
+  });
+  t.is(error.code, "InvalidUrl");
+  t.is(error.message, "relative URL without a base: foo");
 });
 
 test("unknown option", (t) => {
-  const error = t.throws(
-    () => {
-      inline("<html><head></head><body></body></html>", {
-        keepStyleTag: true,
-      } as any);
-    },
-    { any: true },
-  );
-  t.is(error, "unknown option `keepStyleTag`");
+  const error = t.throws(() => {
+    inline("<html><head></head><body></body></html>", {
+      keepStyleTag: true,
+    } as any);
+  });
+  t.is(error.message, "unknown option `keepStyleTag`");
 });
 
 test("invalid href", (t) => {
-  const error = t.throws(
-    () => {
-      inline(
-        "<html><head><link href='http:' rel='stylesheet' type='text/css'></head><body></body></html>",
-      );
-    },
-    { any: true },
+  const error = t.throws(() => {
+    inline(
+      "<html><head><link href='http:' rel='stylesheet' type='text/css'></head><body></body></html>",
+    );
+  });
+  t.is(error.code, "Io");
+  t.is(
+    error.message,
+    "Loading remote stylesheets is not supported on WASM: http:",
   );
-  t.is(error, "Loading remote stylesheets is not supported on WASM: http:");
 });
 
 test("unsupported network operation", (t) => {
-  const error = t.throws(
-    () => {
-      inline(
-        "<html><head><link href='http://127.0.0.1:1234/external.css' rel='stylesheet' type='text/css'></head><body></body></html>",
-      );
-    },
-    { any: true },
-  );
+  const error = t.throws(() => {
+    inline(
+      "<html><head><link href='http://127.0.0.1:1234/external.css' rel='stylesheet' type='text/css'></head><body></body></html>",
+    );
+  });
+  t.is(error.code, "Io");
   t.is(
-    error,
+    error.message,
     "Loading remote stylesheets is not supported on WASM: http://127.0.0.1:1234/external.css",
   );
 });
 
 test("unsupported filesystem operation", (t) => {
-  const error = t.throws(
-    () => {
-      inline(
-        "<html><head><link href='tests/external.css' rel='stylesheet' type='text/css'></head><body></body></html>",
-      );
-    },
-    { any: true },
-  );
+  const error = t.throws(() => {
+    inline(
+      "<html><head><link href='tests/external.css' rel='stylesheet' type='text/css'></head><body></body></html>",
+    );
+  });
+  t.is(error.code, "Io");
   t.is(
-    error,
+    error.message,
     "Loading local files is not supported on WASM: tests/external.css",
   );
 });
@@ -230,9 +222,19 @@ test("async network error", async (t) => {
     inlineAsync(
       "<html><head><link href='http://127.0.0.1:1/external.css' rel='stylesheet'></head><body></body></html>",
     ),
-    { any: true },
   );
-  t.true(String(error).includes("http://127.0.0.1:1/external.css"));
+  t.is(error.code, "Network");
+  t.true(error.message.endsWith(": http://127.0.0.1:1/external.css"));
+});
+
+test("inline fragment with keepAtRules", (t) => {
+  const error = t.throws(() => {
+    inlineFragment("<h1>Hello</h1>", "h1 { color: blue; }", {
+      keepAtRules: true,
+    });
+  });
+  t.is(error.code, "UnsupportedFragmentOption");
+  t.is(error.message, "`keep_at_rules` is not supported for fragment inlining");
 });
 
 test("async unsupported filesystem operation", async (t) => {
@@ -240,10 +242,10 @@ test("async unsupported filesystem operation", async (t) => {
     inlineAsync(
       "<html><head><link href='tests/external.css' rel='stylesheet'></head><body></body></html>",
     ),
-    { any: true },
   );
+  t.is(error.code, "Io");
   t.is(
-    error,
+    error.message,
     "Loading local files is not supported on WASM: tests/external.css",
   );
 });
@@ -314,12 +316,11 @@ test("inliner inlines many documents and fragments", (t) => {
 });
 
 test("inline many fragments reports an error", (t) => {
-  const error = t.throws(
-    () =>
-      inlineManyFragments(["<h1>A</h1>"], "h1 { color: red; }", {
-        keepAtRules: true,
-      }),
-    { any: true },
-  );
-  t.is(error, "`keep_at_rules` is not supported for fragment inlining");
+  const error = t.throws(() => {
+    inlineManyFragments(["<h1>A</h1>"], "h1 { color: red; }", {
+      keepAtRules: true,
+    });
+  });
+  t.is(error.code, "UnsupportedFragmentOption");
+  t.is(error.message, "`keep_at_rules` is not supported for fragment inlining");
 });

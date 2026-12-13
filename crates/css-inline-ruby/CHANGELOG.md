@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- `CSSInline::InlineError`, an `ArgumentError` subclass, with a subclass for each failure kind: `MissingStylesheetError`, `IoError`, `NetworkError`, `UnsupportedFragmentOptionError` and `InvalidUrlError`.
+
 ### Changed
 
 - **BREAKING**: `inline_many_fragments` to take one CSS string for all fragments instead of a list. Pass the shared stylesheet as a string.

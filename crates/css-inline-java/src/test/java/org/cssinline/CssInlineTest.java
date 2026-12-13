@@ -54,9 +54,29 @@ class CssInlineTest {
 	void invalidBaseUrlThrows() {
 		CssInlineConfig cfg = new CssInlineConfig.Builder().setBaseUrl("not a url").build();
 
-		CssInlineException ex = assertThrows(CssInlineException.class, () -> CssInline.inline("<p>Hi</p>", cfg));
+		InvalidUrlException ex = assertThrows(InvalidUrlException.class, () -> CssInline.inline("<p>Hi</p>", cfg));
 		assertEquals(ex.getMessage(), "relative URL without a base",
 				"Expected URL parse error, got: " + ex.getMessage());
+	}
+
+	@Test
+	void missingStylesheetThrows() {
+		MissingStylesheetException ex = assertThrows(MissingStylesheetException.class, () -> CssInline
+				.inline("<html><head><link href=\"src/test/missing.css\" rel=\"stylesheet\"></head><body></body></html>"));
+		assertEquals("Missing stylesheet file: src/test/missing.css", ex.getMessage());
+	}
+
+	@Test
+	void unreadableStylesheetThrows() {
+		assertThrows(IoException.class, () -> CssInline
+				.inline("<html><head><link href=\"src/test\" rel=\"stylesheet\"></head><body></body></html>"));
+	}
+
+	@Test
+	void networkErrorThrows() {
+		NetworkException ex = assertThrows(NetworkException.class, () -> CssInline
+				.inline("<html><head><link href=\"http:\" rel=\"stylesheet\"></head><body></body></html>"));
+		assertEquals("builder error: http:", ex.getMessage());
 	}
 
 	@Test
@@ -145,7 +165,7 @@ class CssInlineTest {
   void inlineFragmentKeepAtRulesThrows() {
       CssInlineConfig config = new CssInlineConfig.Builder().setKeepAtRules(true).build();
 
-      CssInlineException ex = assertThrows(CssInlineException.class,
+      UnsupportedFragmentOptionException ex = assertThrows(UnsupportedFragmentOptionException.class,
           () -> CssInline.inlineFragment("<h1>Test</h1>", "h1 { color: blue; }", config));
       assertEquals("`keep_at_rules` is not supported for fragment inlining", ex.getMessage());
   }
@@ -205,7 +225,7 @@ class CssInlineTest {
   void invalidRewriteUrlsAgainstThrows() {
       CssInlineConfig cfg = new CssInlineConfig.Builder().setRewriteUrlsAgainst("mail/").build();
 
-      CssInlineException ex = assertThrows(CssInlineException.class, () -> CssInline.inline("<p>Hi</p>", cfg));
+      InvalidUrlException ex = assertThrows(InvalidUrlException.class, () -> CssInline.inline("<p>Hi</p>", cfg));
       assertEquals("relative URL without a base", ex.getMessage());
   }
 
@@ -298,7 +318,7 @@ class CssInlineTest {
 	@Test
 	void inlineManyFragmentsReportsAnError() {
 		CssInlineConfig cfg = new CssInlineConfig.Builder().setKeepAtRules(true).build();
-		CssInlineException ex = assertThrows(CssInlineException.class,
+		UnsupportedFragmentOptionException ex = assertThrows(UnsupportedFragmentOptionException.class,
 				() -> CssInline.inlineManyFragments(List.of("<h1>A</h1>"), "h1 { color: red; }", cfg));
 		assertEquals("`keep_at_rules` is not supported for fragment inlining", ex.getMessage());
 	}
@@ -306,7 +326,7 @@ class CssInlineTest {
 	@Test
 	void inlinerWithInvalidConfigThrows() {
 		CssInlineConfig cfg = new CssInlineConfig.Builder().setBaseUrl("not a url").build();
-		CssInlineException ex = assertThrows(CssInlineException.class, () -> new CssInliner(cfg));
+		InvalidUrlException ex = assertThrows(InvalidUrlException.class, () -> new CssInliner(cfg));
 		assertEquals("relative URL without a base", ex.getMessage());
 	}
 

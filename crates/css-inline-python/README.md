@@ -281,16 +281,23 @@ Call them from a running event loop. Pyodide builds do not include them.
 
 ### Errors
 
-Inlining raises `css_inline.InlineError`, a `ValueError` subclass, when a stylesheet fails to load (missing file, network error) or to parse.
-An invalid `base_url` raises a plain `ValueError`.
+Every error raised by inlining is a `css_inline.InlineError`, a `ValueError` subclass. Catch a subclass to handle one kind of failure:
+
+- `MissingStylesheetError`: a stylesheet file does not exist
+- `IoError`: a stylesheet file cannot be read
+- `NetworkError`: a remote stylesheet cannot be loaded
+- `UnsupportedFragmentOptionError`: `keep_at_rules=True` with fragment inlining
+- `InvalidUrlError`: invalid `base_url` or `rewrite_urls_against`
 
 ```python
 import css_inline
 
 try:
     css_inline.inline('<link href="missing.css" rel="stylesheet">')
-except css_inline.InlineError as exc:
+except css_inline.MissingStylesheetError as exc:
     print(exc)  # Missing stylesheet file: missing.css
+except css_inline.InlineError as exc:
+    print(exc)
 ```
 
 ## XHTML compatibility

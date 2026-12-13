@@ -260,16 +260,24 @@ Caching is off by default.
 
 ## Errors
 
-All functions raise `ArgumentError` when they can't load a stylesheet (missing file, network error), can't parse one, or get an invalid `base_url`:
+Every error raised by inlining is a `CSSInline::InlineError`, an `ArgumentError` subclass. Rescue a subclass to handle one kind of failure:
+
+- `CSSInline::MissingStylesheetError`: a stylesheet file does not exist
+- `CSSInline::IoError`: a stylesheet file cannot be read
+- `CSSInline::NetworkError`: a remote stylesheet cannot be loaded
+- `CSSInline::UnsupportedFragmentOptionError`: `keep_at_rules: true` with fragment inlining
+- `CSSInline::InvalidUrlError`: invalid `base_url` or `rewrite_urls_against`
 
 ```ruby
 require 'css_inline'
 
 begin
   CSSInline.inline('<link rel="stylesheet" href="missing.css"><h1>Hi</h1>')
-rescue ArgumentError => e
+rescue CSSInline::MissingStylesheetError => e
   puts e.message
   # Missing stylesheet file: missing.css
+rescue CSSInline::InlineError => e
+  puts e.message
 end
 ```
 

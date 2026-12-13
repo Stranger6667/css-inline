@@ -109,6 +109,7 @@ class CssInlineTest extends TestCase
     {
         $inliner = new CssInliner(keepAtRules: true);
 
+        $this->expectException(\CssInline\UnsupportedFragmentOptionError::class);
         $this->expectExceptionMessage('`keep_at_rules` is not supported for fragment inlining');
 
         $inliner->inlineFragment('<h1>Hello</h1>', 'h1 { color: purple; }');
@@ -242,7 +243,7 @@ class CssInlineTest extends TestCase
 
     public function testInvalidBaseUrl(): void
     {
-        $this->expectException(\Exception::class);
+        $this->expectException(\CssInline\InvalidUrlError::class);
 
         new CssInliner(
             baseUrl: 'not-a-valid-url'
@@ -266,11 +267,51 @@ class CssInlineTest extends TestCase
 
     public function testInvalidRewriteUrlsAgainst(): void
     {
-        $this->expectException(\CssInline\InlineError::class);
+        $this->expectException(\CssInline\InvalidUrlError::class);
 
         new CssInliner(
             rewriteUrlsAgainst: 'mail/'
         );
+    }
+
+    public function testMissingStylesheet(): void
+    {
+        $this->expectException(\CssInline\MissingStylesheetError::class);
+        $this->expectExceptionMessage('Missing stylesheet file: tests/missing.css');
+
+        \CssInline\inline('<html><head><link href="tests/missing.css" rel="stylesheet"></head><body></body></html>');
+    }
+
+    public function testUnreadableStylesheet(): void
+    {
+        $this->expectException(\CssInline\IoError::class);
+
+        \CssInline\inline('<html><head><link href="tests" rel="stylesheet"></head><body></body></html>');
+    }
+
+    public function testNetworkError(): void
+    {
+        $this->expectException(\CssInline\NetworkError::class);
+        $this->expectExceptionMessage('builder error: http:');
+
+        \CssInline\inline('<html><head><link href="http:" rel="stylesheet"></head><body></body></html>');
+    }
+
+    public static function errorClassProvider(): array
+    {
+        return [
+            ['CssInline\MissingStylesheetError'],
+            ['CssInline\IoError'],
+            ['CssInline\NetworkError'],
+            ['CssInline\UnsupportedFragmentOptionError'],
+            ['CssInline\InvalidUrlError'],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('errorClassProvider')]
+    public function testErrorsAreInlineErrors(string $class): void
+    {
+        $this->assertTrue(is_subclass_of($class, \CssInline\InlineError::class));
     }
 
     public function testInvalidCacheSize(): void

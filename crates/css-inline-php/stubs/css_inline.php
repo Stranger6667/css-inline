@@ -41,6 +41,31 @@ function inlineManyFragments(array $htmls, string $css): array {}
 class InlineError extends \Exception {}
 
 /**
+ * A stylesheet file does not exist.
+ */
+class MissingStylesheetError extends InlineError {}
+
+/**
+ * A stylesheet file cannot be read.
+ */
+class IoError extends InlineError {}
+
+/**
+ * A remote stylesheet cannot be loaded.
+ */
+class NetworkError extends InlineError {}
+
+/**
+ * An option is not supported for fragment inlining.
+ */
+class UnsupportedFragmentOptionError extends InlineError {}
+
+/**
+ * `baseUrl` or `rewriteUrlsAgainst` is not a valid URL.
+ */
+class InvalidUrlError extends InlineError {}
+
+/**
  * Cache for external stylesheets.
  */
 class StylesheetCache

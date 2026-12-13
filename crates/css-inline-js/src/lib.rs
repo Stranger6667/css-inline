@@ -1,6 +1,8 @@
 #[cfg(target_arch = "wasm32")]
 use js_sys::Object;
 #[cfg(not(target_arch = "wasm32"))]
+use napi::{Env, bindgen_prelude::PromiseRaw};
+#[cfg(not(target_arch = "wasm32"))]
 use napi_derive::napi;
 #[cfg(not(target_arch = "wasm32"))]
 use rayon::prelude::*;
@@ -47,30 +49,36 @@ pub fn inline_fragment(
 #[cfg(not(target_arch = "wasm32"))]
 #[napi]
 /// Inline CSS styles into the HTML, loading external stylesheets without blocking the event loop.
-pub async fn inline_async(
+pub fn inline_async(
+    env: &Env,
     html: String,
     #[napi(ts_arg_type = "Options | undefined | null")] options: Option<CheckedOptions>,
-) -> Result<String, errors::JsError> {
-    let inliner = css_inline::CssInliner::new(options.unwrap_or_default().0.try_into()?);
-    Ok(inliner
-        .inline_async(&html)
-        .await
-        .map_err(errors::InlineError)?)
+) -> napi::Result<PromiseRaw<'_, String>> {
+    errors::spawn(env, async move {
+        let inliner = css_inline::CssInliner::new(options.unwrap_or_default().0.try_into()?);
+        Ok(inliner
+            .inline_async(&html)
+            .await
+            .map_err(errors::InlineError)?)
+    })
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 #[napi]
 /// Inline CSS styles into an HTML fragment, loading external stylesheets without blocking the event loop.
-pub async fn inline_fragment_async(
+pub fn inline_fragment_async(
+    env: &Env,
     html: String,
     css: String,
     #[napi(ts_arg_type = "Options | undefined | null")] options: Option<CheckedOptions>,
-) -> Result<String, errors::JsError> {
-    let inliner = css_inline::CssInliner::new(options.unwrap_or_default().0.try_into()?);
-    Ok(inliner
-        .inline_fragment_async(&html, &css)
-        .await
-        .map_err(errors::InlineError)?)
+) -> napi::Result<PromiseRaw<'_, String>> {
+    errors::spawn(env, async move {
+        let inliner = css_inline::CssInliner::new(options.unwrap_or_default().0.try_into()?);
+        Ok(inliner
+            .inline_fragment_async(&html, &css)
+            .await
+            .map_err(errors::InlineError)?)
+    })
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -198,26 +206,35 @@ impl CssInliner {
 
     #[napi]
     /// Inline CSS styles into the HTML, loading external stylesheets without blocking the event loop.
-    pub async fn inline_async(&self, html: String) -> Result<String, errors::JsError> {
+    pub fn inline_async<'env>(
+        &self,
+        env: &'env Env,
+        html: String,
+    ) -> napi::Result<PromiseRaw<'env, String>> {
         let inner = std::sync::Arc::clone(&self.inner);
-        Ok(inner
-            .inline_async(&html)
-            .await
-            .map_err(errors::InlineError)?)
+        errors::spawn(env, async move {
+            Ok(inner
+                .inline_async(&html)
+                .await
+                .map_err(errors::InlineError)?)
+        })
     }
 
     #[napi]
     /// Inline CSS styles into an HTML fragment, loading external stylesheets without blocking the event loop.
-    pub async fn inline_fragment_async(
+    pub fn inline_fragment_async<'env>(
         &self,
+        env: &'env Env,
         html: String,
         css: String,
-    ) -> Result<String, errors::JsError> {
+    ) -> napi::Result<PromiseRaw<'env, String>> {
         let inner = std::sync::Arc::clone(&self.inner);
-        Ok(inner
-            .inline_fragment_async(&html, &css)
-            .await
-            .map_err(errors::InlineError)?)
+        errors::spawn(env, async move {
+            Ok(inner
+                .inline_fragment_async(&html, &css)
+                .await
+                .map_err(errors::InlineError)?)
+        })
     }
 
     #[napi]
@@ -329,7 +346,7 @@ fn parse_options(options: JsValue) -> Result<Options, errors::JsError> {
                     .iter()
                     .filter_map(|name| name.as_string()),
             )
-            .map_err(|message| JsValue::from_str(&message))?;
+            .map_err(|message| errors::generic_failure(&message))?;
         }
         Ok(serde_wasm_bindgen::from_value(options)?)
     }

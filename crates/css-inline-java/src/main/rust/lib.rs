@@ -46,7 +46,8 @@ impl<'a> JNIExt for Env<'a> {
 
 enum Error {
     Jni(jni::errors::Error),
-    Other(String),
+    Inline(css_inline::InlineError),
+    InvalidUrl(url::ParseError),
 }
 
 impl From<jni::errors::Error> for Error {
@@ -55,27 +56,59 @@ impl From<jni::errors::Error> for Error {
     }
 }
 
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl From<css_inline::InlineError> for Error {
+    fn from(value: css_inline::InlineError) -> Self {
+        Error::Inline(value)
+    }
+}
+
+impl From<url::ParseError> for Error {
+    fn from(value: url::ParseError) -> Self {
+        Error::InvalidUrl(value)
+    }
+}
+
+impl Error {
+    fn exception_class(&self) -> &'static JNIStr {
         match self {
-            Error::Jni(error) => error.fmt(f),
-            Error::Other(error) => f.write_str(error),
+            Error::Jni(_) => jni_str!("org/cssinline/CssInlineException"),
+            Error::Inline(css_inline::InlineError::MissingStyleSheet { .. }) => {
+                jni_str!("org/cssinline/MissingStylesheetException")
+            }
+            Error::Inline(css_inline::InlineError::Io(_)) => jni_str!("org/cssinline/IoException"),
+            Error::Inline(css_inline::InlineError::Network { .. }) => {
+                jni_str!("org/cssinline/NetworkException")
+            }
+            Error::Inline(css_inline::InlineError::UnsupportedFragmentOption) => {
+                jni_str!("org/cssinline/UnsupportedFragmentOptionException")
+            }
+            Error::InvalidUrl(_) => jni_str!("org/cssinline/InvalidUrlException"),
         }
     }
 }
 
-/// Maps Rust errors & panics onto `CssInlineException`.
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Error::Jni(error) => error.fmt(f),
+            Error::Inline(error) => error.fmt(f),
+            Error::InvalidUrl(error) => error.fmt(f),
+        }
+    }
+}
+
+/// Maps Rust errors & panics onto `CssInlineException` and its subclasses.
 struct ThrowCssInlineException;
 
-impl<T: Default, E: fmt::Display> ErrorPolicy<T, E> for ThrowCssInlineException {
+impl<T: Default> ErrorPolicy<T, Error> for ThrowCssInlineException {
     type Captures<'local: 'method, 'method> = ();
 
     fn on_error<'local: 'method, 'method>(
         env: &mut Env<'local>,
         _: &mut Self::Captures<'local, 'method>,
-        error: E,
+        error: Error,
     ) -> JNIResult<T> {
-        throw(env, error.to_string())
+        throw(env, error.exception_class(), error.to_string())
     }
 
     fn on_panic<'local: 'method, 'method>(
@@ -90,15 +123,19 @@ impl<T: Default, E: fmt::Display> ErrorPolicy<T, E> for ThrowCssInlineException 
                 None => "Unknown panic".to_string(),
             },
         };
-        throw(env, format!("Panic: {message}"))
+        throw(
+            env,
+            jni_str!("org/cssinline/CssInlineException"),
+            format!("Panic: {message}"),
+        )
     }
 }
 
-fn throw<T: Default>(env: &mut Env, message: String) -> JNIResult<T> {
+fn throw<T: Default>(env: &mut Env, class: &JNIStr, message: String) -> JNIResult<T> {
     if env.exception_check() {
         return Ok(T::default());
     }
-    let exception = env.find_class(jni_str!("org/cssinline/CssInlineException"))?;
+    let exception = env.find_class(class)?;
     // `throw_new` reports the exception it just threw via `Err(JavaException)`
     let _ = env.throw_new(exception, JNIString::new(message));
     Ok(T::default())
@@ -144,25 +181,18 @@ fn build_inliner(env: &mut Env, cfg: &JObject) -> Result<CssInliner<'static>, Er
         .media_type(media_type.map(Cow::Owned));
 
     if let Some(url) = base_url {
-        match css_inline::Url::parse(&url) {
-            Ok(url) => {
-                builder = builder.base_url(url);
-            }
-            Err(error) => return Err(Error::Other(error.to_string())),
-        }
+        builder = builder.base_url(css_inline::Url::parse(&url)?);
     }
 
     if let Some(url) = rewrite_urls_against {
         match css_inline::Url::parse(&url) {
             Ok(url) if url.cannot_be_a_base() => {
-                return Err(Error::Other(
-                    url::ParseError::RelativeUrlWithCannotBeABaseBase.to_string(),
-                ));
+                return Err(url::ParseError::RelativeUrlWithCannotBeABaseBase.into());
             }
             Ok(url) => {
                 builder = builder.rewrite_urls_against(url);
             }
-            Err(error) => return Err(Error::Other(error.to_string())),
+            Err(error) => return Err(error.into()),
         }
     }
 
@@ -185,9 +215,7 @@ pub extern "system" fn Java_org_cssinline_CssInline_nativeInline<'caller>(
     env.with_env(|env| -> Result<JObject, Error> {
         let html = env.get_rust_string(&input)?;
         let inliner = build_inliner(env, &cfg)?;
-        let out = inliner
-            .inline(&html)
-            .map_err(|error| Error::Other(error.to_string()))?;
+        let out = inliner.inline(&html)?;
         Ok(JString::from_str(env, out)?.into())
     })
     .resolve::<ThrowCssInlineException>()
@@ -205,9 +233,7 @@ pub extern "system" fn Java_org_cssinline_CssInline_nativeInlineFragment<'caller
         let html = env.get_rust_string(&input)?;
         let css = env.get_rust_string(&css)?;
         let inliner = build_inliner(env, &cfg)?;
-        let out = inliner
-            .inline_fragment(&html, &css)
-            .map_err(|error| Error::Other(error.to_string()))?;
+        let out = inliner.inline_fragment(&html, &css)?;
         Ok(JString::from_str(env, out)?.into())
     })
     .resolve::<ThrowCssInlineException>()
@@ -243,7 +269,7 @@ fn inline_many(inliner: &CssInliner<'_>, htmls: &[String]) -> Result<Vec<String>
         .par_iter()
         .map(|html| inliner.inline(html))
         .collect::<Result<Vec<_>, _>>()
-        .map_err(|error| Error::Other(error.to_string()))
+        .map_err(Error::Inline)
 }
 
 fn inline_many_fragments(
@@ -255,7 +281,7 @@ fn inline_many_fragments(
         .par_iter()
         .map(|html| inliner.inline_fragment(html, css))
         .collect::<Result<Vec<_>, _>>()
-        .map_err(|error| Error::Other(error.to_string()))
+        .map_err(Error::Inline)
 }
 
 #[unsafe(no_mangle)]
@@ -322,9 +348,7 @@ pub extern "system" fn Java_org_cssinline_CssInliner_nativeInline<'caller>(
     env.with_env(|env| -> Result<JObject, Error> {
         let html = env.get_rust_string(&input)?;
         let inliner = unsafe { inliner_from(handle) };
-        let out = inliner
-            .inline(&html)
-            .map_err(|error| Error::Other(error.to_string()))?;
+        let out = inliner.inline(&html)?;
         Ok(JString::from_str(env, out)?.into())
     })
     .resolve::<ThrowCssInlineException>()
@@ -342,9 +366,7 @@ pub extern "system" fn Java_org_cssinline_CssInliner_nativeInlineFragment<'calle
         let html = env.get_rust_string(&input)?;
         let css = env.get_rust_string(&css)?;
         let inliner = unsafe { inliner_from(handle) };
-        let out = inliner
-            .inline_fragment(&html, &css)
-            .map_err(|error| Error::Other(error.to_string()))?;
+        let out = inliner.inline_fragment(&html, &css)?;
         Ok(JString::from_str(env, out)?.into())
     })
     .resolve::<ThrowCssInlineException>()

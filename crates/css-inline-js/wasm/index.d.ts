@@ -45,6 +45,8 @@ export declare function inlineAsync(html: string, options?: InlineOptions): Prom
 export declare function inlineFragmentAsync(html: string, css: string, options?: InlineOptions): Promise<string>;
 export declare function inlineMany(htmls: string[], options?: InlineOptions): string[];
 export declare function inlineManyFragments(htmls: string[], css: string, options?: InlineOptions): string[];
+/** Value of `code` on errors thrown when inlining fails. */
+export type ErrorCode = "MissingStylesheet" | "Io" | "Network" | "UnsupportedFragmentOption" | "InvalidUrl";
 export declare function version(): string;
 
 export {};

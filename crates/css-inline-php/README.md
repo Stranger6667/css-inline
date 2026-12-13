@@ -179,15 +179,24 @@ Both functions run on a Rust thread pool, so the speedup depends on the number o
 
 ### Errors
 
-Inlining functions and methods throw `CssInline\InlineError` (a subclass of `\Exception`) when inlining fails, for example when a stylesheet fails to load. The `CssInliner` constructor also throws `CssInline\InlineError` for an invalid `baseUrl` or `rewriteUrlsAgainst`.
+Every error thrown by inlining is a `CssInline\InlineError`, a subclass of `\Exception`. Catch a subclass to handle one kind of failure:
+
+- `CssInline\MissingStylesheetError`: a stylesheet file does not exist
+- `CssInline\IoError`: a stylesheet file cannot be read
+- `CssInline\NetworkError`: a remote stylesheet cannot be loaded
+- `CssInline\UnsupportedFragmentOptionError`: `keepAtRules: true` with fragment inlining
+- `CssInline\InvalidUrlError`: invalid `baseUrl` or `rewriteUrlsAgainst`, thrown by the `CssInliner` constructor
 
 ```php
 <?php
 
 use CssInline\InlineError;
+use CssInline\MissingStylesheetError;
 
 try {
     $inlined = CssInline\inline($html);
+} catch (MissingStylesheetError $e) {
+    echo $e->getMessage();
 } catch (InlineError $e) {
     echo $e->getMessage();
 }
