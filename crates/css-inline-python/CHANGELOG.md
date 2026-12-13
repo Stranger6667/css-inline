@@ -28,6 +28,7 @@
 ### Performance
 
 - Up to 5x faster inlining with a large `extra_css` when one inliner instance is reused. [#432](https://github.com/Stranger6667/css-inline/issues/432)
+- GIL released during inlining, so other threads run while documents are inlined or stylesheets load.
 
 ## [0.27.0] - 2026-12-07
 
