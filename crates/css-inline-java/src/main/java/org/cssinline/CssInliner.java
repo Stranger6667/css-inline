@@ -1,6 +1,7 @@
 package org.cssinline;
 
 import java.lang.ref.Cleaner;
+import java.util.List;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 
 /**
@@ -23,6 +24,8 @@ public final class CssInliner implements AutoCloseable {
 	private static native long nativeNew(CssInlineConfig cfg);
 	private static native String nativeInline(long handle, String html);
 	private static native String nativeInlineFragment(long handle, String html, String css);
+	private static native String[] nativeInlineMany(long handle, String[] htmls);
+	private static native String[] nativeInlineManyFragments(long handle, String[] htmls, String css);
 	private static native void nativeFree(long handle);
 
 	/** Owns the native inliner; inlining holds the read lock, freeing takes the write lock. */
@@ -111,8 +114,51 @@ public final class CssInliner implements AutoCloseable {
 	}
 
 	/**
-	 * Frees native memory. Later calls to {@link #inline} or {@link #inlineFragment} throw
-	 * {@link IllegalStateException}.
+	 * Inlines CSS styles into many HTML documents in parallel.
+	 *
+	 * @param htmls
+	 *            the HTML documents to process
+	 * @return the HTML documents with CSS styles inlined, in input order
+	 * @throws CssInlineException
+	 *             if an error occurs while processing any document
+	 * @throws IllegalStateException
+	 *             if the inliner is closed
+	 */
+	public List<String> inlineMany(List<String> htmls) {
+		String[] input = htmls.toArray(new String[0]);
+		handle.lock.readLock().lock();
+		try {
+			return List.of(nativeInlineMany(pointer(), input));
+		} finally {
+			handle.lock.readLock().unlock();
+		}
+	}
+
+	/**
+	 * Inlines one stylesheet into many HTML fragments in parallel.
+	 *
+	 * @param fragments
+	 *            the HTML fragments to process
+	 * @param css
+	 *            the CSS rules to inline into every fragment
+	 * @return the HTML fragments with CSS styles inlined, in input order
+	 * @throws CssInlineException
+	 *             if an error occurs while processing any fragment
+	 * @throws IllegalStateException
+	 *             if the inliner is closed
+	 */
+	public List<String> inlineManyFragments(List<String> fragments, String css) {
+		String[] input = fragments.toArray(new String[0]);
+		handle.lock.readLock().lock();
+		try {
+			return List.of(nativeInlineManyFragments(pointer(), input, css));
+		} finally {
+			handle.lock.readLock().unlock();
+		}
+	}
+
+	/**
+	 * Frees native memory. Later inlining calls throw {@link IllegalStateException}.
 	 */
 	@Override
 	public void close() {

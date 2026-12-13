@@ -4,10 +4,11 @@ use jni::{
     Env, EnvUnowned,
     errors::{ErrorPolicy, Result as JNIResult},
     jni_sig, jni_str,
-    objects::{JClass, JObject, JString},
+    objects::{JClass, JObject, JObjectArray, JString},
     strings::{JNIStr, JNIString},
     sys::jlong,
 };
+use rayon::prelude::*;
 use std::{any::Any, borrow::Cow, num::NonZeroUsize};
 
 trait JNIExt {
@@ -212,6 +213,85 @@ pub extern "system" fn Java_org_cssinline_CssInline_nativeInlineFragment<'caller
     .resolve::<ThrowCssInlineException>()
 }
 
+fn get_rust_strings(env: &mut Env, array: &JObjectArray<JString>) -> Result<Vec<String>, Error> {
+    let length = array.len(env)?;
+    let mut strings = Vec::with_capacity(length);
+    for index in 0..length {
+        let element = array.get_element(env, index)?;
+        strings.push(env.get_rust_string(&element)?);
+        // JNI frees local references only when the native call returns
+        env.delete_local_ref(element);
+    }
+    Ok(strings)
+}
+
+fn new_string_array<'local>(
+    env: &mut Env<'local>,
+    strings: Vec<String>,
+) -> Result<JObjectArray<'local, JString<'local>>, Error> {
+    let array = JObjectArray::<JString>::new(env, strings.len(), JString::null())?;
+    for (index, string) in strings.into_iter().enumerate() {
+        let element = JString::from_str(env, string)?;
+        array.set_element(env, index, &element)?;
+        env.delete_local_ref(element);
+    }
+    Ok(array)
+}
+
+fn inline_many(inliner: &CssInliner<'_>, htmls: &[String]) -> Result<Vec<String>, Error> {
+    htmls
+        .par_iter()
+        .map(|html| inliner.inline(html))
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|error| Error::Other(error.to_string()))
+}
+
+fn inline_many_fragments(
+    inliner: &CssInliner<'_>,
+    htmls: &[String],
+    css: &str,
+) -> Result<Vec<String>, Error> {
+    htmls
+        .par_iter()
+        .map(|html| inliner.inline_fragment(html, css))
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|error| Error::Other(error.to_string()))
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_cssinline_CssInline_nativeInlineMany<'caller>(
+    mut env: EnvUnowned<'caller>,
+    _class: JClass<'caller>,
+    htmls: JObjectArray<'caller, JString<'caller>>,
+    cfg: JObject<'caller>,
+) -> JObject<'caller> {
+    env.with_env(|env| -> Result<JObject, Error> {
+        let htmls = get_rust_strings(env, &htmls)?;
+        let inliner = build_inliner(env, &cfg)?;
+        let out = inline_many(&inliner, &htmls)?;
+        Ok(new_string_array(env, out)?.into())
+    })
+    .resolve::<ThrowCssInlineException>()
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_cssinline_CssInline_nativeInlineManyFragments<'caller>(
+    mut env: EnvUnowned<'caller>,
+    _class: JClass<'caller>,
+    htmls: JObjectArray<'caller, JString<'caller>>,
+    css: JString<'caller>,
+    cfg: JObject<'caller>,
+) -> JObject<'caller> {
+    env.with_env(|env| -> Result<JObject, Error> {
+        let htmls = get_rust_strings(env, &htmls)?;
+        let css = env.get_rust_string(&css)?;
+        let inliner = build_inliner(env, &cfg)?;
+        let out = inline_many_fragments(&inliner, &htmls, &css)?;
+        Ok(new_string_array(env, out)?.into())
+    })
+    .resolve::<ThrowCssInlineException>()
+}
+
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_org_cssinline_CssInliner_nativeNew<'caller>(
     mut env: EnvUnowned<'caller>,
@@ -266,6 +346,40 @@ pub extern "system" fn Java_org_cssinline_CssInliner_nativeInlineFragment<'calle
             .inline_fragment(&html, &css)
             .map_err(|error| Error::Other(error.to_string()))?;
         Ok(JString::from_str(env, out)?.into())
+    })
+    .resolve::<ThrowCssInlineException>()
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_cssinline_CssInliner_nativeInlineMany<'caller>(
+    mut env: EnvUnowned<'caller>,
+    _class: JClass<'caller>,
+    handle: jlong,
+    htmls: JObjectArray<'caller, JString<'caller>>,
+) -> JObject<'caller> {
+    env.with_env(|env| -> Result<JObject, Error> {
+        let htmls = get_rust_strings(env, &htmls)?;
+        let inliner = unsafe { inliner_from(handle) };
+        let out = inline_many(inliner, &htmls)?;
+        Ok(new_string_array(env, out)?.into())
+    })
+    .resolve::<ThrowCssInlineException>()
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_cssinline_CssInliner_nativeInlineManyFragments<'caller>(
+    mut env: EnvUnowned<'caller>,
+    _class: JClass<'caller>,
+    handle: jlong,
+    htmls: JObjectArray<'caller, JString<'caller>>,
+    css: JString<'caller>,
+) -> JObject<'caller> {
+    env.with_env(|env| -> Result<JObject, Error> {
+        let htmls = get_rust_strings(env, &htmls)?;
+        let css = env.get_rust_string(&css)?;
+        let inliner = unsafe { inliner_from(handle) };
+        let out = inline_many_fragments(inliner, &htmls, &css)?;
+        Ok(new_string_array(env, out)?.into())
     })
     .resolve::<ThrowCssInlineException>()
 }
