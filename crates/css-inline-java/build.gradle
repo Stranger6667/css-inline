@@ -63,6 +63,12 @@ mavenPublishing {
     }
 }
 
+jar {
+    manifest {
+        attributes('Automatic-Module-Name': 'org.cssinline')
+    }
+}
+
 // Native libraries ship in the main jar only.
 tasks.withType(Jar).matching { it.name == 'sourcesJar' }.configureEach {
     exclude 'org/cssinline/native/**'
