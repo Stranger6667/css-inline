@@ -9,7 +9,7 @@ export type ErrorCode =
   | "InvalidUrl";
 /** Inliner that keeps its options, parsed `extraCss` and stylesheet cache across calls. */
 export declare class CssInliner {
-  constructor(options?: Options | undefined | null)
+  constructor(options?: InlineOptions | undefined | null)
   /** Inline CSS styles from <style> tags to matching elements in the HTML tree and return a string. */
   inline(html: string): string
   /** Inline CSS styles into an HTML fragment. */
@@ -25,24 +25,24 @@ export declare class CssInliner {
 }
 
 /** Inline CSS styles from <style> tags to matching elements in the HTML tree and return a string. */
-export declare function inline(html: string, options?: Options | undefined | null): string
+export declare function inline(html: string, options?: InlineOptions | undefined | null): string
 
 /** Inline CSS styles into the HTML, loading external stylesheets without blocking the event loop. */
-export declare function inlineAsync(html: string, options?: Options | undefined | null): Promise<string>
+export declare function inlineAsync(html: string, options?: InlineOptions | undefined | null): Promise<string>
 
 /** Inline CSS styles into an HTML fragment. */
-export declare function inlineFragment(html: string, css: string, options?: Options | undefined | null): string
+export declare function inlineFragment(html: string, css: string, options?: InlineOptions | undefined | null): string
 
 /** Inline CSS styles into an HTML fragment, loading external stylesheets without blocking the event loop. */
-export declare function inlineFragmentAsync(html: string, css: string, options?: Options | undefined | null): Promise<string>
+export declare function inlineFragmentAsync(html: string, css: string, options?: InlineOptions | undefined | null): Promise<string>
 
 /** Inline CSS styles into many HTML documents in parallel. */
-export declare function inlineMany(htmls: Array<string>, options?: Options | undefined | null): Array<string>
+export declare function inlineMany(htmls: Array<string>, options?: InlineOptions | undefined | null): Array<string>
 
 /** Inline one stylesheet into many HTML fragments in parallel. */
-export declare function inlineManyFragments(htmls: Array<string>, css: string, options?: Options | undefined | null): Array<string>
+export declare function inlineManyFragments(htmls: Array<string>, css: string, options?: InlineOptions | undefined | null): Array<string>
 
-export interface Options {
+export interface InlineOptions {
   /**
    * Whether to inline CSS from "style" tags.
    *

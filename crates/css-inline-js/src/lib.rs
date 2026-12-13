@@ -28,7 +28,7 @@ static ALLOC: mimalloc::MiMalloc = mimalloc::MiMalloc;
 /// Inline CSS styles from <style> tags to matching elements in the HTML tree and return a string.
 pub fn inline(
     html: String,
-    #[napi(ts_arg_type = "Options | undefined | null")] options: Option<CheckedOptions>,
+    #[napi(ts_arg_type = "InlineOptions | undefined | null")] options: Option<CheckedOptions>,
 ) -> Result<String, errors::JsError> {
     let options = options.unwrap_or_default().0;
     inline_inner(html, options)
@@ -40,7 +40,7 @@ pub fn inline(
 pub fn inline_fragment(
     html: String,
     css: String,
-    #[napi(ts_arg_type = "Options | undefined | null")] options: Option<CheckedOptions>,
+    #[napi(ts_arg_type = "InlineOptions | undefined | null")] options: Option<CheckedOptions>,
 ) -> Result<String, errors::JsError> {
     let options = options.unwrap_or_default().0;
     inline_fragment_inner(html, css, options)
@@ -52,7 +52,7 @@ pub fn inline_fragment(
 pub fn inline_async(
     env: &Env,
     html: String,
-    #[napi(ts_arg_type = "Options | undefined | null")] options: Option<CheckedOptions>,
+    #[napi(ts_arg_type = "InlineOptions | undefined | null")] options: Option<CheckedOptions>,
 ) -> napi::Result<PromiseRaw<'_, String>> {
     errors::spawn(env, async move {
         let inliner = css_inline::CssInliner::new(options.unwrap_or_default().0.try_into()?);
@@ -70,7 +70,7 @@ pub fn inline_fragment_async(
     env: &Env,
     html: String,
     css: String,
-    #[napi(ts_arg_type = "Options | undefined | null")] options: Option<CheckedOptions>,
+    #[napi(ts_arg_type = "InlineOptions | undefined | null")] options: Option<CheckedOptions>,
 ) -> napi::Result<PromiseRaw<'_, String>> {
     errors::spawn(env, async move {
         let inliner = css_inline::CssInliner::new(options.unwrap_or_default().0.try_into()?);
@@ -130,7 +130,7 @@ pub async fn inline_fragment_async(
 /// Inline CSS styles into many HTML documents in parallel.
 pub fn inline_many(
     htmls: Vec<String>,
-    #[napi(ts_arg_type = "Options | undefined | null")] options: Option<CheckedOptions>,
+    #[napi(ts_arg_type = "InlineOptions | undefined | null")] options: Option<CheckedOptions>,
 ) -> Result<Vec<String>, errors::JsError> {
     let inliner = css_inline::CssInliner::new(options.unwrap_or_default().0.try_into()?);
     inline_many_inner(&inliner, &htmls)
@@ -142,7 +142,7 @@ pub fn inline_many(
 pub fn inline_many_fragments(
     htmls: Vec<String>,
     css: String,
-    #[napi(ts_arg_type = "Options | undefined | null")] options: Option<CheckedOptions>,
+    #[napi(ts_arg_type = "InlineOptions | undefined | null")] options: Option<CheckedOptions>,
 ) -> Result<Vec<String>, errors::JsError> {
     let inliner = css_inline::CssInliner::new(options.unwrap_or_default().0.try_into()?);
     inline_many_fragments_inner(&inliner, &htmls, &css)
@@ -180,7 +180,7 @@ pub struct CssInliner {
 impl CssInliner {
     #[napi(constructor)]
     pub fn new(
-        #[napi(ts_arg_type = "Options | undefined | null")] options: Option<CheckedOptions>,
+        #[napi(ts_arg_type = "InlineOptions | undefined | null")] options: Option<CheckedOptions>,
     ) -> Result<Self, errors::JsError> {
         Ok(CssInliner {
             inner: std::sync::Arc::new(css_inline::CssInliner::new(
