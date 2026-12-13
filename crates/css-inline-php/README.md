@@ -321,7 +321,7 @@ $inliner = new CssInliner(baseUrl: "file://styles/email/");
 $inliner->inline($html);
 ```
 
-To avoid repeated network requests, cache external stylesheets. `size` sets the maximum number of cached stylesheets. A size of zero throws `\Exception`. When the cache is full, it evicts the least recently used stylesheet:
+To avoid repeated network requests, cache external stylesheets. `size` sets the maximum number of cached stylesheets. A size of zero throws `\ValueError`. When the cache is full, it evicts the least recently used stylesheet:
 
 ```php
 <?php

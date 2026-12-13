@@ -62,6 +62,10 @@ fn from_error(error: css_inline::InlineError) -> PhpException {
     }
 }
 
+fn value_error(message: &str) -> PhpException {
+    PhpException::new(message.to_string(), 0, ce::value_error())
+}
+
 fn from_url_error(error: url::ParseError) -> PhpException {
     PhpException::from_class::<InvalidUrlError>(error.to_string())
 }
@@ -75,11 +79,8 @@ pub struct StylesheetCache {
 #[php_impl]
 impl StylesheetCache {
     pub fn __construct(size: usize) -> PhpResult<StylesheetCache> {
-        let size = NonZeroUsize::new(size).ok_or_else(|| {
-            PhpException::from_message(
-                "Cache size must be an integer greater than zero".to_string(),
-            )
-        })?;
+        let size = NonZeroUsize::new(size)
+            .ok_or_else(|| value_error("Cache size must be an integer greater than zero"))?;
         Ok(StylesheetCache { size })
     }
 }
@@ -136,8 +137,8 @@ impl CssInliner {
         rewriteUrlsAgainst: Option<String>,
     ) -> PhpResult<CssInliner> {
         if preallocateNodeCapacity < 0 {
-            return Err(PhpException::from_message(
-                "preallocateNodeCapacity must be a non-negative integer".to_string(),
+            return Err(value_error(
+                "preallocateNodeCapacity must be a non-negative integer",
             ));
         }
 
