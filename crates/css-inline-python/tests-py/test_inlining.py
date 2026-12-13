@@ -491,3 +491,39 @@ def test_random_input(
 )
 def test_module_name(name):
     assert getattr(css_inline, name).__module__ == "css_inline"
+
+
+@pytest.mark.parametrize(
+    "func",
+    (
+        lambda htmls: css_inline.inline_many(htmls),
+        lambda htmls: css_inline.CSSInliner().inline_many(htmls),
+        lambda htmls: css_inline.inline_many_fragments(htmls, ""),
+        lambda htmls: css_inline.CSSInliner().inline_many_fragments(htmls, ""),
+    ),
+)
+@pytest.mark.parametrize(
+    "make_htmls",
+    (
+        lambda htmls: tuple(htmls),
+        lambda htmls: (html for html in htmls),
+    ),
+    ids=("tuple", "generator"),
+)
+def test_inline_many_iterables(func, make_htmls):
+    htmls = ["<h1>a</h1>", "<h2>b</h2>"]
+    assert func(make_htmls(htmls)) == func(htmls)
+
+
+@pytest.mark.parametrize(
+    "func",
+    (
+        lambda: css_inline.inline_many("<h1>a</h1>"),
+        lambda: css_inline.CSSInliner().inline_many("<h1>a</h1>"),
+        lambda: css_inline.inline_many_fragments("<h1>a</h1>", ""),
+        lambda: css_inline.CSSInliner().inline_many_fragments("<h1>a</h1>", ""),
+    ),
+)
+def test_inline_many_rejects_str(func):
+    with pytest.raises(TypeError):
+        func()
