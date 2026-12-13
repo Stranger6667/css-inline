@@ -122,12 +122,10 @@ To inline many documents in parallel, use `inline_many` and `inline_many_fragmen
 require 'css_inline'
 
 inlined = CSSInline.inline_many(["...", "..."])
-inlined = CSSInline.inline_many_fragments(["<h1>...</h1>", "<p>...</p>"], ["h1 { color: blue; }", "p { color: red; }"])
+inlined = CSSInline.inline_many_fragments(["<h1>...</h1>", "<p>...</p>"], "h1 { color: blue; } p { color: red; }")
 ```
 
-`inline_many_fragments` pairs HTML and CSS by index.
-
-**Warning**: pass arrays of equal length. If they differ, `inline_many_fragments` drops the extra items of the longer array without an error.
+`inline_many_fragments` applies one CSS string to every fragment.
 
 If one input fails, the whole call raises and returns no results.
 

@@ -252,14 +252,14 @@ def test_inline_fragment_keep_at_rules():
 
 
 def test_inline_many_fragments():
-    assert css_inline.inline_many_fragments([FRAGMENT, FRAGMENT], [CSS, CSS]) == [
+    assert css_inline.inline_many_fragments([FRAGMENT, FRAGMENT], CSS) == [
         EXPECTED_INLINED_FRAGMENT,
         EXPECTED_INLINED_FRAGMENT,
     ]
 
 
 def test_inline_many_fragments_method():
-    assert css_inline.CSSInliner().inline_many_fragments([FRAGMENT, FRAGMENT], [CSS, CSS]) == [
+    assert css_inline.CSSInliner().inline_many_fragments([FRAGMENT, FRAGMENT], CSS) == [
         EXPECTED_INLINED_FRAGMENT,
         EXPECTED_INLINED_FRAGMENT,
     ]

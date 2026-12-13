@@ -98,14 +98,14 @@ RSpec.describe 'CssInline' do
   end
 
   it 'Inlines CSS into multiple HTML fragments in parallel' do
-    inlined = CSSInline::inline_many_fragments([FRAGMENT, FRAGMENT], [CSS, CSS])
+    inlined = CSSInline::inline_many_fragments([FRAGMENT, FRAGMENT], CSS)
     expect(inlined[0]).to eq(EXPECTED_INLINED_FRAGMENT)
     expect(inlined[1]).to eq(EXPECTED_INLINED_FRAGMENT)
   end
 
   it 'Inlines CSS into multiple HTML fragments in parallel via method' do
     inliner = CSSInline::CSSInliner.new()
-    inlined = inliner.inline_many_fragments([FRAGMENT, FRAGMENT], [CSS, CSS])
+    inlined = inliner.inline_many_fragments([FRAGMENT, FRAGMENT], CSS)
     expect(inlined[0]).to eq(EXPECTED_INLINED_FRAGMENT)
     expect(inlined[1]).to eq(EXPECTED_INLINED_FRAGMENT)
   end
