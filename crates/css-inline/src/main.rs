@@ -382,9 +382,7 @@ OPTIONS:
                         .map(css_inline::StylesheetCache::new),
                 );
             }
-            if let Some(media_type) = &args.media_type {
-                options = options.media_type(media_type.clone());
-            }
+            options = options.media_type(args.media_type.as_deref().map(Cow::Borrowed));
             CssInliner::new(options)
         };
         let shared_inliner = new_inliner(base_url.clone());

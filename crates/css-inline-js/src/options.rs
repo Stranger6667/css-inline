@@ -197,9 +197,7 @@ impl TryFrom<Options> for css_inline::InlineOptions<'_> {
                 options = options.cache(css_inline::StylesheetCache::new(size));
             }
         }
-        if let Some(media_type) = value.media_type {
-            options = options.media_type(media_type);
-        }
+        options = options.media_type(value.media_type.map(Cow::Owned));
         Ok(options)
     }
 }

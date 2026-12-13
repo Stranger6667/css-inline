@@ -23,7 +23,7 @@
     rust_2018_compatibility,
     rust_2021_compatibility
 )]
-use std::{num::NonZeroUsize, sync::Arc};
+use std::{borrow::Cow, num::NonZeroUsize, sync::Arc};
 
 use ::css_inline as rust_inline;
 use pyo3::{create_exception, exceptions, prelude::*, types::PyList, wrap_pyfunction};
@@ -126,7 +126,7 @@ struct CSSInliner {
 
 macro_rules! inliner {
     ($inline_style_tags:expr, $keep_style_tags:expr, $keep_link_tags:expr, $keep_at_rules:expr, $minify_css:expr, $base_url:expr, $load_remote_stylesheets:expr, $cache:expr, $extra_css:expr, $preallocate_node_capacity:expr, $remove_inlined_selectors:expr, $apply_width_attributes:expr, $apply_height_attributes:expr, $resolve_css_variables:expr, $media_type:expr, $keep_classes:expr, $remove_unused_at_rules:expr, $keep_ids:expr, $rewrite_urls_against:expr) => {{
-        let mut options = rust_inline::InlineOptions::default()
+        let options = rust_inline::InlineOptions::default()
             .inline_style_tags($inline_style_tags.unwrap_or(true))
             .keep_style_tags($keep_style_tags.unwrap_or(false))
             .keep_link_tags($keep_link_tags.unwrap_or(false))
@@ -135,7 +135,7 @@ macro_rules! inliner {
             .base_url($crate::parse_url($base_url)?)
             .load_remote_stylesheets($load_remote_stylesheets.unwrap_or(true))
             .cache($cache.map(|cache| rust_inline::StylesheetCache::new(cache.size)))
-            .extra_css($extra_css.map(Into::into))
+            .extra_css($extra_css.map(Cow::from))
             .preallocate_node_capacity($preallocate_node_capacity.unwrap_or(32))
             .remove_inlined_selectors($remove_inlined_selectors.unwrap_or(false))
             .apply_width_attributes($apply_width_attributes.unwrap_or(false))
@@ -144,10 +144,8 @@ macro_rules! inliner {
             .keep_classes($keep_classes.unwrap_or(true))
             .remove_unused_at_rules($remove_unused_at_rules.unwrap_or(false))
             .keep_ids($keep_ids.unwrap_or(true))
-            .rewrite_urls_against($crate::parse_base_url($rewrite_urls_against)?);
-        if let Some(media_type) = $media_type {
-            options = options.media_type(media_type);
-        }
+            .rewrite_urls_against($crate::parse_base_url($rewrite_urls_against)?)
+            .media_type($media_type.map(Cow::Owned));
         rust_inline::CssInliner::new(options)
     }};
 }

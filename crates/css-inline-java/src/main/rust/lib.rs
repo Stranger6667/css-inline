@@ -139,12 +139,13 @@ fn build_inliner(env: &mut Env, cfg: &JObject) -> Result<CssInliner<'static>, Er
         .resolve_css_variables(resolve_css_variables)
         .keep_classes(keep_classes)
         .remove_unused_at_rules(remove_unused_at_rules)
-        .keep_ids(keep_ids);
+        .keep_ids(keep_ids)
+        .media_type(media_type.map(Cow::Owned));
 
     if let Some(url) = base_url {
         match css_inline::Url::parse(&url) {
             Ok(url) => {
-                builder = builder.base_url(Some(url));
+                builder = builder.base_url(url);
             }
             Err(error) => return Err(Error::Other(error.to_string())),
         }
@@ -158,14 +159,10 @@ fn build_inliner(env: &mut Env, cfg: &JObject) -> Result<CssInliner<'static>, Er
                 ));
             }
             Ok(url) => {
-                builder = builder.rewrite_urls_against(Some(url));
+                builder = builder.rewrite_urls_against(url);
             }
             Err(error) => return Err(Error::Other(error.to_string())),
         }
-    }
-
-    if let Some(media_type) = media_type {
-        builder = builder.media_type(media_type);
     }
 
     if cache_size > 0 {

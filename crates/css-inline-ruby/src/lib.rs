@@ -124,7 +124,7 @@ fn parse_options<Req>(
     args: &Args<Req, (), (), (), RHash, ()>,
 ) -> RubyResult<rust_inline::InlineOptions<'static>> {
     let kwargs: Options = Options::try_convert(args.keywords.as_value())?;
-    let mut options = rust_inline::InlineOptions::default()
+    let options = rust_inline::InlineOptions::default()
         .inline_style_tags(kwargs.inline_style_tags.unwrap_or(true))
         .keep_style_tags(kwargs.keep_style_tags.unwrap_or(false))
         .keep_link_tags(kwargs.keep_link_tags.unwrap_or(false))
@@ -146,10 +146,8 @@ fn parse_options<Req>(
         .keep_classes(kwargs.keep_classes.unwrap_or(true))
         .remove_unused_at_rules(kwargs.remove_unused_at_rules.unwrap_or(false))
         .keep_ids(kwargs.keep_ids.unwrap_or(true))
-        .rewrite_urls_against(parse_base_url(kwargs.rewrite_urls_against)?);
-    if let Some(media_type) = kwargs.media_type {
-        options = options.media_type(media_type);
-    }
+        .rewrite_urls_against(parse_base_url(kwargs.rewrite_urls_against)?)
+        .media_type(kwargs.media_type.map(Cow::Owned));
     Ok(options)
 }
 

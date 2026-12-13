@@ -610,6 +610,51 @@ fn overwrite_style_node(document: &mut Document, node_id: NodeId, rules: &[Strin
     }
 }
 
+mod sealed {
+    pub trait Sealed {}
+}
+
+/// A string option value: a string, or `None` to unset the option.
+pub trait OptionalString<'a>: sealed::Sealed {
+    /// Convert into the option value.
+    fn into_option(self) -> Option<Cow<'a, str>>;
+}
+
+impl sealed::Sealed for &str {}
+impl<'a> OptionalString<'a> for &'a str {
+    fn into_option(self) -> Option<Cow<'a, str>> {
+        Some(Cow::Borrowed(self))
+    }
+}
+
+impl sealed::Sealed for &String {}
+impl<'a> OptionalString<'a> for &'a String {
+    fn into_option(self) -> Option<Cow<'a, str>> {
+        Some(Cow::Borrowed(self.as_str()))
+    }
+}
+
+impl sealed::Sealed for String {}
+impl<'a> OptionalString<'a> for String {
+    fn into_option(self) -> Option<Cow<'a, str>> {
+        Some(Cow::Owned(self))
+    }
+}
+
+impl sealed::Sealed for Cow<'_, str> {}
+impl<'a> OptionalString<'a> for Cow<'a, str> {
+    fn into_option(self) -> Option<Cow<'a, str>> {
+        Some(self)
+    }
+}
+
+impl sealed::Sealed for Option<Cow<'_, str>> {}
+impl<'a> OptionalString<'a> for Option<Cow<'a, str>> {
+    fn into_option(self) -> Option<Cow<'a, str>> {
+        self
+    }
+}
+
 impl<'a> InlineOptions<'a> {
     /// Override whether "style" tags should be inlined.
     #[must_use]
@@ -649,8 +694,8 @@ impl<'a> InlineOptions<'a> {
 
     /// Set base URL that will be used for loading external stylesheets via relative URLs.
     #[must_use]
-    pub fn base_url(mut self, base_url: Option<Url>) -> Self {
-        self.base_url = base_url;
+    pub fn base_url(mut self, base_url: impl Into<Option<Url>>) -> Self {
+        self.base_url = base_url.into();
         self
     }
 
@@ -671,8 +716,8 @@ impl<'a> InlineOptions<'a> {
 
     /// Set additional CSS to inline.
     #[must_use]
-    pub fn extra_css(mut self, extra_css: Option<Cow<'a, str>>) -> Self {
-        self.extra_css = extra_css;
+    pub fn extra_css(mut self, extra_css: impl OptionalString<'a>) -> Self {
+        self.extra_css = extra_css.into_option();
         self
     }
 
@@ -742,8 +787,8 @@ impl<'a> InlineOptions<'a> {
     /// `style` and `link` tags follow the same rule for their `media` attribute, matched against
     /// `screen` when this option is unset.
     #[must_use]
-    pub fn media_type(mut self, media_type: impl Into<String>) -> Self {
-        self.media_type = Some(media_type.into());
+    pub fn media_type<'b>(mut self, media_type: impl OptionalString<'b>) -> Self {
+        self.media_type = media_type.into_option().map(Cow::into_owned);
         self
     }
 
@@ -770,8 +815,8 @@ impl<'a> InlineOptions<'a> {
     ///
     /// A base that cannot hold relative URLs, such as `mailto:` or `data:`, rewrites nothing.
     #[must_use]
-    pub fn rewrite_urls_against(mut self, rewrite_urls_against: Option<Url>) -> Self {
-        self.rewrite_urls_against = rewrite_urls_against;
+    pub fn rewrite_urls_against(mut self, rewrite_urls_against: impl Into<Option<Url>>) -> Self {
+        self.rewrite_urls_against = rewrite_urls_against.into();
         self
     }
 
@@ -880,7 +925,7 @@ impl<'a> CssInliner<'a> {
     /// # fn run() -> Result<(), ParseError> {
     /// let url = Url::parse("https://api.example.com")?;
     /// let inliner = CssInliner::options()
-    ///     .base_url(Some(url))
+    ///     .base_url(url)
     ///     .build();
     /// # Ok(())
     /// # }

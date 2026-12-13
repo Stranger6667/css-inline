@@ -299,7 +299,7 @@ const HTML: &str = "...";
 fn main() -> css_inline::Result<()> {
     let base_url = css_inline::Url::parse("file://styles/email/").expect("Invalid URL");
     let inliner = css_inline::CssInliner::options()
-        .base_url(Some(base_url))
+        .base_url(base_url)
         .build();
     let inlined = inliner.inline(HTML)?;
     // Do something with inlined HTML, e.g. send an email
