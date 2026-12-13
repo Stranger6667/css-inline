@@ -16,7 +16,7 @@ pub enum CssResult {
     IoError,
     /// Error while parsing the CSS.
     InternalSelectorParseError,
-    /// Options pointer is null.
+    /// Options pointer, `out` pointer or inliner handle is null.
     NullOptions,
     /// Invalid base_url or rewrite_urls_against parameter.
     InvalidUrl,
@@ -192,6 +192,106 @@ pub unsafe extern "C" fn css_inline_fragment_to(
     buffer.terminate()
 }
 
+/// Inliner built once from CssInlinerOptions and reused across calls.
+/// One handle can be used from several threads at once.
+pub struct CssInliner(CSSInliner<'static>);
+
+const _: () = {
+    const fn assert_send_sync<T: Send + Sync>() {}
+    assert_send_sync::<CssInliner>();
+};
+
+/// @brief Create an inliner from @p options and store it in @p out.
+/// @param options configuration for the inliner. The inliner copies what it needs from it.
+/// @param out receives the inliner, or NULL on error. Release it with css_inliner_free.
+/// @return a CSS_RESULT enum variant regarding if the operation was a success or an error occurred
+#[allow(clippy::missing_safety_doc)]
+#[must_use]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn css_inliner_new(
+    options: *const CssInlinerOptions,
+    out: *mut *mut CssInliner,
+) -> CssResult {
+    let Some(out) = (unsafe { out.as_mut() }) else {
+        return CssResult::NullOptions;
+    };
+    *out = ptr::null_mut();
+    let Some(options) = (unsafe { options.as_ref() }) else {
+        return CssResult::NullOptions;
+    };
+    let inline_options = match InlineOptions::try_from(options) {
+        Ok(inline_options) => inline_options,
+        Err(error) => return error.into(),
+    };
+    *out = Box::into_raw(Box::new(CssInliner(CSSInliner::new(inline_options))));
+    CssResult::Ok
+}
+
+/// @brief Inline CSS from @p input & write the result to @p output with @p inliner.
+/// @param inliner inliner created by css_inliner_new.
+/// @param input html to inline.
+/// @param output buffer to save the inlined CSS.
+/// @param output_size size of @p output in bytes.
+/// @return a CSS_RESULT enum variant regarding if the operation was a success or an error occurred
+#[allow(clippy::missing_safety_doc)]
+#[must_use]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn css_inliner_inline_to(
+    inliner: *const CssInliner,
+    input: *const c_char,
+    output: *mut c_char,
+    output_size: size_t,
+) -> CssResult {
+    let Some(inliner) = (unsafe { inliner.as_ref() }) else {
+        return CssResult::NullOptions;
+    };
+    let html = to_str!(input);
+    let mut buffer = CBuffer::new(output, output_size);
+    if let Err(e) = inliner.0.inline_to(html, &mut buffer) {
+        return e.into();
+    };
+    buffer.terminate()
+}
+
+/// @brief Inline CSS @p fragment into @p input & write the result to @p output with @p inliner.
+/// @param inliner inliner created by css_inliner_new.
+/// @param input html to inline.
+/// @param css css to inline.
+/// @param output buffer to save the inlined CSS.
+/// @param output_size size of @p output in bytes.
+/// @return a CSS_RESULT enum variant regarding if the operation was a success or an error occurred
+#[allow(clippy::missing_safety_doc)]
+#[must_use]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn css_inliner_inline_fragment_to(
+    inliner: *const CssInliner,
+    input: *const c_char,
+    css: *const c_char,
+    output: *mut c_char,
+    output_size: size_t,
+) -> CssResult {
+    let Some(inliner) = (unsafe { inliner.as_ref() }) else {
+        return CssResult::NullOptions;
+    };
+    let html = to_str!(input);
+    let css = to_str!(css);
+    let mut buffer = CBuffer::new(output, output_size);
+    if let Err(e) = inliner.0.inline_fragment_to(html, css, &mut buffer) {
+        return e.into();
+    };
+    buffer.terminate()
+}
+
+/// @brief Release an inliner created by css_inliner_new. NULL is a no-op.
+/// @param inliner inliner to release.
+#[allow(clippy::missing_safety_doc)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn css_inliner_free(inliner: *mut CssInliner) {
+    if !inliner.is_null() {
+        drop(unsafe { Box::from_raw(inliner) });
+    }
+}
+
 /// @brief Creates an instance of CssInlinerOptions with the default parameters.
 /// @return a CssInlinerOptions struct
 #[unsafe(no_mangle)]
@@ -296,7 +396,8 @@ impl TryFrom<&CssInlinerOptions> for InlineOptions<'_> {
             .base_url(base_url)
             .load_remote_stylesheets(value.load_remote_stylesheets)
             .cache(cache)
-            .extra_css(extra_css.map(Cow::Borrowed))
+            // Copied, so an inliner handle outlives the caller's string
+            .extra_css(extra_css.map(|css| Cow::Owned(css.to_owned())))
             .preallocate_node_capacity(value.preallocate_node_capacity)
             .remove_inlined_selectors(value.remove_inlined_selectors)
             .apply_width_attributes(value.apply_width_attributes)
