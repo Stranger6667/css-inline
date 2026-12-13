@@ -5,6 +5,7 @@
 ### Added
 
 - `InlineError` subclasses for each failure kind: `MissingStylesheetError`, `IoError`, `NetworkError`, `UnsupportedFragmentOptionError` and `InvalidUrlError`.
+- Index of the failing document in error messages from `inline_many` and `inline_many_fragments`, as in `htmls[3]: Missing stylesheet file: main.css`.
 
 ### Changed
 

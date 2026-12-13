@@ -70,10 +70,9 @@ create_exception!(
 
 struct InlineErrorWrapper(rust_inline::InlineError);
 
-impl From<InlineErrorWrapper> for PyErr {
-    fn from(error: InlineErrorWrapper) -> Self {
-        let message = error.0.to_string();
-        match error.0 {
+impl InlineErrorWrapper {
+    fn with_message(&self, message: String) -> PyErr {
+        match self.0 {
             rust_inline::InlineError::MissingStyleSheet { .. } => {
                 MissingStylesheetError::new_err(message)
             }
@@ -84,6 +83,27 @@ impl From<InlineErrorWrapper> for PyErr {
             }
         }
     }
+}
+
+impl From<InlineErrorWrapper> for PyErr {
+    fn from(error: InlineErrorWrapper) -> Self {
+        error.with_message(error.0.to_string())
+    }
+}
+
+/// Collect batch results, reporting the error of the first failing document by its index.
+fn collect_batch(results: Vec<rust_inline::Result<String>>) -> PyResult<Vec<String>> {
+    let mut output = Vec::with_capacity(results.len());
+    for (index, result) in results.into_iter().enumerate() {
+        match result {
+            Ok(inlined) => output.push(inlined),
+            Err(error) => {
+                let error = InlineErrorWrapper(error);
+                return Err(error.with_message(format!("htmls[{index}]: {}", error.0)));
+            }
+        }
+    }
+    Ok(output)
 }
 
 struct UrlError {
@@ -491,11 +511,11 @@ fn inline_many_impl(
     inliner: &rust_inline::CssInliner<'_>,
     htmls: &Bound<'_, PyAny>,
 ) -> PyResult<Vec<String>> {
-    let output: Result<Vec<_>, _> = extract_htmls(htmls)?
+    let results = extract_htmls(htmls)?
         .par_iter()
         .map(|html| inliner.inline(html))
         .collect();
-    Ok(output.map_err(InlineErrorWrapper)?)
+    collect_batch(results)
 }
 
 /// `inline_many_fragments(htmls, css, *, inline_style_tags=True, keep_style_tags=False, keep_link_tags=False, keep_at_rules=False, minify_css=False, base_url=None, load_remote_stylesheets=True, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=False, apply_width_attributes=False, apply_height_attributes=False, resolve_css_variables=False, media_type=None, keep_classes=True, remove_unused_at_rules=False, keep_ids=True, rewrite_urls_against=None)`
@@ -557,11 +577,11 @@ fn inline_many_fragments_impl(
     htmls: &Bound<'_, PyAny>,
     css: &str,
 ) -> PyResult<Vec<String>> {
-    let output: Result<Vec<_>, _> = extract_htmls(htmls)?
+    let results = extract_htmls(htmls)?
         .par_iter()
         .map(|html| inliner.inline_fragment(html, css))
         .collect();
-    Ok(output.map_err(InlineErrorWrapper)?)
+    collect_batch(results)
 }
 
 #[allow(dead_code, clippy::doc_markdown, clippy::needless_raw_string_hashes)]
