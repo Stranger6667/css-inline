@@ -204,7 +204,7 @@ try {
 
 ### Configuration
 
-Pass options to the `CssInliner` constructor as named arguments. It has the same methods as the functions above: `inline`, `inlineFragment`, `inlineMany` and `inlineManyFragments`.
+Pass options to the `CssInliner` constructor as named arguments: backward compatibility covers option names, not their positions. It has the same methods as the functions above: `inline`, `inlineFragment`, `inlineMany` and `inlineManyFragments`.
 
 ```php
 <?php
