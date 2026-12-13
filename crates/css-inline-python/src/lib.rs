@@ -180,7 +180,7 @@ impl StylesheetCache {
 /// `CSSInliner(*, inline_style_tags=True, keep_style_tags=False, keep_link_tags=False, keep_at_rules=False, minify_css=False, base_url=None, load_remote_stylesheets=True, cache=None, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=False, apply_width_attributes=False, apply_height_attributes=False, resolve_css_variables=False, media_type=None, keep_classes=True, remove_unused_at_rules=False, keep_ids=True, rewrite_urls_against=None)`
 ///
 /// Customizable CSS inliner.
-#[pyclass(module = "css_inline")]
+#[pyclass(module = "css_inline", frozen)]
 struct CSSInliner {
     inner: Arc<rust_inline::CssInliner<'static>>,
 }
@@ -268,17 +268,20 @@ impl CSSInliner {
     /// inline(html)
     ///
     /// Inline CSS in the given HTML document
-    fn inline(&self, html: &str) -> PyResult<String> {
-        Ok(self.inner.inline(html).map_err(InlineErrorWrapper)?)
+    fn inline(&self, py: Python<'_>, html: String) -> PyResult<String> {
+        let inner = Arc::clone(&self.inner);
+        Ok(py
+            .detach(move || inner.inline(&html))
+            .map_err(InlineErrorWrapper)?)
     }
 
     /// `inline_fragment(html, css)`
     ///
     /// Inline CSS into the given HTML fragment
-    fn inline_fragment(&self, html: &str, css: &str) -> PyResult<String> {
-        Ok(self
-            .inner
-            .inline_fragment(html, css)
+    fn inline_fragment(&self, py: Python<'_>, html: String, css: String) -> PyResult<String> {
+        let inner = Arc::clone(&self.inner);
+        Ok(py
+            .detach(move || inner.inline_fragment(&html, &css))
             .map_err(InlineErrorWrapper)?)
     }
 
@@ -320,15 +323,20 @@ impl CSSInliner {
     /// `inline_many(htmls)`
     ///
     /// Inline CSS in multiple HTML documents
-    fn inline_many(&self, htmls: &Bound<'_, PyAny>) -> PyResult<Vec<String>> {
-        inline_many_impl(&self.inner, htmls)
+    fn inline_many(&self, py: Python<'_>, htmls: &Bound<'_, PyAny>) -> PyResult<Vec<String>> {
+        inline_many_impl(py, &Arc::clone(&self.inner), htmls)
     }
 
     /// `inline_many_fragments(htmls, css)`
     ///
     /// Inline CSS in multiple HTML documents
-    fn inline_many_fragments(&self, htmls: &Bound<'_, PyAny>, css: &str) -> PyResult<Vec<String>> {
-        inline_many_fragments_impl(&self.inner, htmls, css)
+    fn inline_many_fragments(
+        &self,
+        py: Python<'_>,
+        htmls: &Bound<'_, PyAny>,
+        css: String,
+    ) -> PyResult<Vec<String>> {
+        inline_many_fragments_impl(py, &Arc::clone(&self.inner), htmls, css)
     }
 }
 
@@ -341,7 +349,8 @@ impl CSSInliner {
 )]
 #[allow(clippy::too_many_arguments)]
 fn inline(
-    html: &str,
+    py: Python<'_>,
+    html: String,
     inline_style_tags: Option<bool>,
     keep_style_tags: Option<bool>,
     keep_link_tags: Option<bool>,
@@ -349,7 +358,7 @@ fn inline(
     minify_css: Option<bool>,
     base_url: Option<String>,
     load_remote_stylesheets: Option<bool>,
-    extra_css: Option<&str>,
+    extra_css: Option<String>,
     preallocate_node_capacity: Option<i64>,
     remove_inlined_selectors: Option<bool>,
     apply_width_attributes: Option<bool>,
@@ -382,7 +391,9 @@ fn inline(
         keep_ids,
         rewrite_urls_against
     );
-    Ok(inliner.inline(html).map_err(InlineErrorWrapper)?)
+    Ok(py
+        .detach(move || inliner.inline(&html))
+        .map_err(InlineErrorWrapper)?)
 }
 
 /// `inline_fragment(html, css, *, inline_style_tags=True, keep_style_tags=False, keep_link_tags=False, keep_at_rules=False, minify_css=False, base_url=None, load_remote_stylesheets=True, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=False, apply_width_attributes=False, apply_height_attributes=False, resolve_css_variables=False, media_type=None, keep_classes=True, remove_unused_at_rules=False, keep_ids=True, rewrite_urls_against=None)`
@@ -394,8 +405,9 @@ fn inline(
 )]
 #[allow(clippy::too_many_arguments)]
 fn inline_fragment(
-    html: &str,
-    css: &str,
+    py: Python<'_>,
+    html: String,
+    css: String,
     inline_style_tags: Option<bool>,
     keep_style_tags: Option<bool>,
     keep_link_tags: Option<bool>,
@@ -403,7 +415,7 @@ fn inline_fragment(
     minify_css: Option<bool>,
     base_url: Option<String>,
     load_remote_stylesheets: Option<bool>,
-    extra_css: Option<&str>,
+    extra_css: Option<String>,
     preallocate_node_capacity: Option<i64>,
     remove_inlined_selectors: Option<bool>,
     apply_width_attributes: Option<bool>,
@@ -436,8 +448,8 @@ fn inline_fragment(
         keep_ids,
         rewrite_urls_against
     );
-    Ok(inliner
-        .inline_fragment(html, css)
+    Ok(py
+        .detach(move || inliner.inline_fragment(&html, &css))
         .map_err(InlineErrorWrapper)?)
 }
 
@@ -450,6 +462,7 @@ fn inline_fragment(
 )]
 #[allow(clippy::too_many_arguments)]
 fn inline_many(
+    py: Python<'_>,
     htmls: &Bound<'_, PyAny>,
     inline_style_tags: Option<bool>,
     keep_style_tags: Option<bool>,
@@ -458,7 +471,7 @@ fn inline_many(
     minify_css: Option<bool>,
     base_url: Option<String>,
     load_remote_stylesheets: Option<bool>,
-    extra_css: Option<&str>,
+    extra_css: Option<String>,
     preallocate_node_capacity: Option<i64>,
     remove_inlined_selectors: Option<bool>,
     apply_width_attributes: Option<bool>,
@@ -491,7 +504,7 @@ fn inline_many(
         keep_ids,
         rewrite_urls_against
     );
-    inline_many_impl(&inliner, htmls)
+    inline_many_impl(py, &inliner, htmls)
 }
 
 fn extract_htmls(htmls: &Bound<'_, PyAny>) -> PyResult<Vec<String>> {
@@ -508,13 +521,12 @@ fn extract_htmls(htmls: &Bound<'_, PyAny>) -> PyResult<Vec<String>> {
 }
 
 fn inline_many_impl(
+    py: Python<'_>,
     inliner: &rust_inline::CssInliner<'_>,
     htmls: &Bound<'_, PyAny>,
 ) -> PyResult<Vec<String>> {
-    let results = extract_htmls(htmls)?
-        .par_iter()
-        .map(|html| inliner.inline(html))
-        .collect();
+    let htmls = extract_htmls(htmls)?;
+    let results = py.detach(move || htmls.par_iter().map(|html| inliner.inline(html)).collect());
     collect_batch(results)
 }
 
@@ -527,8 +539,9 @@ fn inline_many_impl(
 )]
 #[allow(clippy::too_many_arguments)]
 fn inline_many_fragments(
+    py: Python<'_>,
     htmls: &Bound<'_, PyAny>,
-    css: &str,
+    css: String,
     inline_style_tags: Option<bool>,
     keep_style_tags: Option<bool>,
     keep_link_tags: Option<bool>,
@@ -536,7 +549,7 @@ fn inline_many_fragments(
     minify_css: Option<bool>,
     base_url: Option<String>,
     load_remote_stylesheets: Option<bool>,
-    extra_css: Option<&str>,
+    extra_css: Option<String>,
     preallocate_node_capacity: Option<i64>,
     remove_inlined_selectors: Option<bool>,
     apply_width_attributes: Option<bool>,
@@ -569,18 +582,22 @@ fn inline_many_fragments(
         keep_ids,
         rewrite_urls_against
     );
-    inline_many_fragments_impl(&inliner, htmls, css)
+    inline_many_fragments_impl(py, &inliner, htmls, css)
 }
 
 fn inline_many_fragments_impl(
+    py: Python<'_>,
     inliner: &rust_inline::CssInliner<'_>,
     htmls: &Bound<'_, PyAny>,
-    css: &str,
+    css: String,
 ) -> PyResult<Vec<String>> {
-    let results = extract_htmls(htmls)?
-        .par_iter()
-        .map(|html| inliner.inline_fragment(html, css))
-        .collect();
+    let htmls = extract_htmls(htmls)?;
+    let results = py.detach(move || {
+        htmls
+            .par_iter()
+            .map(|html| inliner.inline_fragment(html, &css))
+            .collect()
+    });
     collect_batch(results)
 }
 

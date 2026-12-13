@@ -1,4 +1,6 @@
 import asyncio
+import subprocess
+import sys
 from contextlib import suppress
 
 import pytest
@@ -546,3 +548,49 @@ def test_inline_many_error_names_document(func):
         css_inline.MissingStylesheetError, match=r"^htmls\[7\]: Missing stylesheet file: tests/missing-7.css$"
     ):
         func(htmls)
+
+
+SAME_PROCESS_SERVER = """
+import sys
+import threading
+from http.server import BaseHTTPRequestHandler
+from socketserver import ThreadingTCPServer
+
+import css_inline
+
+
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        body = b"h1 { color: blue; }"
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
+
+
+# Not `ThreadingHTTPServer`: its reverse DNS lookup of the host can exceed the timeout on macOS
+server = ThreadingTCPServer(("127.0.0.1", 0), Handler)
+threading.Thread(target=server.serve_forever, daemon=True).start()
+html = f'<link href="http://127.0.0.1:{server.server_address[1]}/style.css" rel="stylesheet"><h1>a</h1>'
+print(eval(sys.argv[1]))
+"""
+
+
+# The stylesheet is served by a thread of the same process, so inlining must not hold the GIL while it loads
+@pytest.mark.parametrize(
+    "call",
+    (
+        "css_inline.inline(html)",
+        "css_inline.CSSInliner().inline(html)",
+        "css_inline.inline_many([html])",
+        "css_inline.CSSInliner().inline_many([html])",
+    ),
+)
+def test_stylesheet_from_same_process_server(call):
+    result = subprocess.run(
+        [sys.executable, "-c", SAME_PROCESS_SERVER, call], capture_output=True, text=True, timeout=10, check=True
+    )
+    assert '<h1 style="color: blue;">a</h1>' in result.stdout
