@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Performance
+
+- Up to 3x faster inlining of emails that share stylesheets and URL options.
+
 ## [0.27.1] - 2026-12-09
 
 ## [0.27.0] - 2026-12-07

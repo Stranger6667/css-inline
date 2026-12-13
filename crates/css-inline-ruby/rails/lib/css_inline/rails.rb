@@ -49,8 +49,26 @@ module CSSInline
       # Configured `extra_css` is kept, not replaced by what the links resolved to.
       extra_css = [options[:extra_css], CSSHelper.css_for_html(html)].compact.join("\n")
       options[:extra_css] = extra_css unless extra_css.empty?
-      CSSInline.inline(html, **options)
+      inliner_for(options).inline(html)
     end
+
+    # Emails that share a layout share options, so their stylesheets are parsed
+    # once instead of per email.
+    INLINERS_LIMIT = 16
+    private_constant :INLINERS_LIMIT
+    @inliners = {}
+    @inliners_lock = Mutex.new
+
+    # Least recently used inliners are dropped first.
+    def self.inliner_for(options)
+      @inliners_lock.synchronize do
+        inliner = @inliners.delete(options) || CSSInline::CSSInliner.new(**options)
+        @inliners[options] = inliner
+        @inliners.shift if @inliners.size > INLINERS_LIMIT
+        inliner
+      end
+    end
+    private_class_method :inliner_for
 
     # The root URL that `*_url` helpers build from the same options. A
     # protocol-relative one is skipped: css_inline needs a scheme.
