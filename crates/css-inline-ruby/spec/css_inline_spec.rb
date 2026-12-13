@@ -176,6 +176,10 @@ h2 { color: red; }
     end
   end
 
+  it 'Errors on unknown StylesheetCache options' do
+    expect { CSSInline::StylesheetCache.new(sz: 5) }.to raise_error(ArgumentError, 'unknown option `sz`')
+  end
+
   it 'Errors on unknown options' do
     expect { CSSInline::CSSInliner.new(keep_style_tag: true) }.to raise_error(ArgumentError, 'unknown option `keep_style_tag`')
   end
