@@ -527,3 +527,22 @@ def test_inline_many_iterables(func, make_htmls):
 def test_inline_many_rejects_str(func):
     with pytest.raises(TypeError):
         func()
+
+
+@pytest.mark.parametrize(
+    "func",
+    (
+        css_inline.inline_many,
+        css_inline.CSSInliner().inline_many,
+        lambda htmls: css_inline.inline_many_fragments(htmls, ""),
+        lambda htmls: css_inline.CSSInliner().inline_many_fragments(htmls, ""),
+    ),
+)
+def test_inline_many_error_names_document(func):
+    htmls = ["<p></p>"] * 50
+    htmls[7] = '<link href="tests/missing-7.css" rel="stylesheet">'
+    htmls[30] = '<link href="tests/missing-30.css" rel="stylesheet">'
+    with pytest.raises(
+        css_inline.MissingStylesheetError, match=r"^htmls\[7\]: Missing stylesheet file: tests/missing-7.css$"
+    ):
+        func(htmls)
