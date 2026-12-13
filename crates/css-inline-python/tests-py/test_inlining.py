@@ -180,6 +180,20 @@ def test_inline_fragment_async():
     assert asyncio.run(run()) == inliner.inline_fragment(html, css)
 
 
+@pytest.mark.parametrize(
+    "make_awaitable, expected",
+    (
+        (lambda inliner: inliner.inline_async("<h1>a</h1>"), "<html><head></head><body><h1>a</h1></body></html>"),
+        (
+            lambda inliner: inliner.inline_fragment_async("<h1>a</h1>", "h1 { color: blue; }"),
+            '<h1 style="color: blue;">a</h1>',
+        ),
+    ),
+)
+def test_asyncio_run(make_awaitable, expected):
+    assert asyncio.run(make_awaitable(css_inline.CSSInliner())) == expected
+
+
 def test_invalid_base_url():
     with pytest.raises(css_inline.InvalidUrlError, match="relative URL without a base: foo"):
         css_inline.CSSInliner(base_url="foo")

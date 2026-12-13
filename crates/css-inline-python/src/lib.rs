@@ -28,6 +28,10 @@ use std::{borrow::Cow, num::NonZeroUsize, sync::Arc};
 use ::css_inline as rust_inline;
 use pyo3::{create_exception, exceptions, prelude::*, types::PyString, wrap_pyfunction};
 use rayon::prelude::*;
+#[cfg(not(target_arch = "wasm32"))]
+use std::panic::resume_unwind;
+#[cfg(not(target_arch = "wasm32"))]
+use tokio::task::JoinHandle;
 #[macro_use]
 extern crate pyo3_built;
 
@@ -177,6 +181,30 @@ impl StylesheetCache {
     }
 }
 
+/// Aborts the task when the awaiting Python coroutine is dropped, e.g. on cancellation.
+#[cfg(not(target_arch = "wasm32"))]
+struct AbortOnDrop<T>(JoinHandle<T>);
+
+#[cfg(not(target_arch = "wasm32"))]
+impl<T> Drop for AbortOnDrop<T> {
+    fn drop(&mut self) {
+        self.0.abort();
+    }
+}
+
+/// Run `future` on the Tokio runtime, which the HTTP client loading stylesheets requires.
+#[cfg(not(target_arch = "wasm32"))]
+async fn run_on_runtime(
+    future: impl Future<Output = rust_inline::Result<String>> + Send + 'static,
+) -> PyResult<String> {
+    let mut task = AbortOnDrop(pyo3_async_runtimes::tokio::get_runtime().spawn(future));
+    match (&mut task.0).await {
+        Ok(result) => Ok(result.map_err(InlineErrorWrapper)?),
+        Err(error) if error.is_panic() => resume_unwind(error.into_panic()),
+        Err(error) => Err(exceptions::PyRuntimeError::new_err(error.to_string())),
+    }
+}
+
 /// `CSSInliner(*, inline_style_tags=True, keep_style_tags=False, keep_link_tags=False, keep_at_rules=False, minify_css=False, base_url=None, load_remote_stylesheets=True, cache=None, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=False, apply_width_attributes=False, apply_height_attributes=False, resolve_css_variables=False, media_type=None, keep_classes=True, remove_unused_at_rules=False, keep_ids=True, rewrite_urls_against=None)`
 ///
 /// Customizable CSS inliner.
@@ -290,14 +318,9 @@ impl CSSInliner {
     /// Inline CSS in the given HTML document without blocking the event loop.
     /// External stylesheets are fetched concurrently.
     #[cfg(not(target_arch = "wasm32"))]
-    fn inline_async<'py>(&self, py: Python<'py>, html: String) -> PyResult<Bound<'py, PyAny>> {
+    async fn inline_async(&self, html: String) -> PyResult<String> {
         let inner = Arc::clone(&self.inner);
-        pyo3_async_runtimes::tokio::future_into_py(py, async move {
-            Ok(inner
-                .inline_async(&html)
-                .await
-                .map_err(InlineErrorWrapper)?)
-        })
+        run_on_runtime(async move { inner.inline_async(&html).await }).await
     }
 
     /// `inline_fragment_async(html, css)`
@@ -305,19 +328,9 @@ impl CSSInliner {
     /// Inline CSS into the given HTML fragment without blocking the event loop.
     /// External stylesheets are fetched concurrently.
     #[cfg(not(target_arch = "wasm32"))]
-    fn inline_fragment_async<'py>(
-        &self,
-        py: Python<'py>,
-        html: String,
-        css: String,
-    ) -> PyResult<Bound<'py, PyAny>> {
+    async fn inline_fragment_async(&self, html: String, css: String) -> PyResult<String> {
         let inner = Arc::clone(&self.inner);
-        pyo3_async_runtimes::tokio::future_into_py(py, async move {
-            Ok(inner
-                .inline_fragment_async(&html, &css)
-                .await
-                .map_err(InlineErrorWrapper)?)
-        })
+        run_on_runtime(async move { inner.inline_fragment_async(&html, &css).await }).await
     }
 
     /// `inline_many(htmls)`

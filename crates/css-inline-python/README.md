@@ -277,7 +277,7 @@ async def render(html: str) -> str:
     return await inliner.inline_async(html)
 ```
 
-Call them from a running event loop. Pyodide builds do not include them.
+Pyodide builds do not include them.
 
 ### Errors
 
