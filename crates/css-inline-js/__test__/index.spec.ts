@@ -197,7 +197,7 @@ h2 { color: red; }
 
 test("cache external stylesheets", (t) => {
   t.is(
-    inline(
+    new CssInliner({ cache: { size: 5 } }).inline(
       `<html>
 <head>
 <link href="http://127.0.0.1:1234/external.css" rel="stylesheet">
@@ -211,18 +211,17 @@ h2 { color: red; }
 <h2>Smaller Text</h2>
 </body>
 </html>`,
-      { cache: { size: 5 } },
     ),
     inlinedHtml,
   );
 });
 
-test("invalid cache size", (t) => {
+test("cache in a function", (t) => {
   const error = t.throws(() => {
-    inline("", { cache: { size: 0 } });
+    inline("", { cache: { size: 5 } } as any);
   });
-  t.is(error.code, "GenericFailure");
-  t.is(error.message, "Cache size must be an integer greater than zero");
+  t.is(error.code, "InvalidArg");
+  t.is(error.message, "`cache` is only supported by `CssInliner`");
 });
 
 test("inline fragment", (t) => {
@@ -377,9 +376,9 @@ test("async remote file stylesheet", async (t) => {
 });
 
 test("async matches sync with cache", async (t) => {
-  const options = { cache: { size: 2 } };
-  t.is(await inlineAsync(remoteHtml, options), inline(remoteHtml, options));
-  t.is(await inlineAsync(remoteHtml, options), inlinedHtml);
+  const inliner = new CssInliner({ cache: { size: 2 } });
+  t.is(await inliner.inlineAsync(remoteHtml), inliner.inline(remoteHtml));
+  t.is(await inliner.inlineAsync(remoteHtml), inlinedHtml);
 });
 
 test("async inline fragment", async (t) => {
@@ -466,6 +465,7 @@ test("inliner missing stylesheet", async (t) => {
 
 test("inliner with invalid options", (t) => {
   const error = t.throws(() => new CssInliner({ cache: { size: 0 } }));
+  t.is(error.code, "GenericFailure");
   t.is(error.message, "Cache size must be an integer greater than zero");
 });
 

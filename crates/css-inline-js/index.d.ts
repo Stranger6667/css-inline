@@ -9,7 +9,7 @@ export type ErrorCode =
   | "InvalidUrl";
 /** Inliner that keeps its options, parsed `extraCss` and stylesheet cache across calls. */
 export declare class CssInliner {
-  constructor(options?: InlineOptions | undefined | null)
+  constructor(options?: (InlineOptions & { /** An LRU cache for external stylesheets. */ cache?: StylesheetCache }) | undefined | null)
   /** Inline CSS styles from <style> tags to matching elements in the HTML tree and return a string. */
   inline(html: string): string
   /** Inline CSS styles into an HTML fragment. */
@@ -62,8 +62,6 @@ export interface InlineOptions {
   baseUrl?: string
   /** Whether remote stylesheets should be loaded or not. */
   loadRemoteStylesheets?: boolean
-  /** An LRU Cache for external stylesheets. */
-  cache?: StylesheetCache
   /** Additional CSS to inline. */
   extraCss?: string
   /**

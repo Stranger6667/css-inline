@@ -16,6 +16,7 @@
 - **BREAKING**: WASM errors as `Error` objects instead of strings. Read the text from `error.message`.
 - **BREAKING**: Native options type to `InlineOptions`, matching the WASM build.
 - Error messages to use JavaScript option names.
+- **BREAKING**: `cache` option of the inlining functions; pass it to `CssInliner`.
 
 ### Fixed
 
