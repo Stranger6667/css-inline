@@ -146,7 +146,7 @@ inliner.inline("...")
 ```
 
 A `CSSInliner` instance has the same four methods as the module: `inline`, `inline_fragment`, `inline_many` and `inline_many_fragments`.
-Reuse one instance to share its stylesheet cache across calls.
+Reuse one instance across calls: it parses `extra_css` once and shares its stylesheet cache.
 The module functions accept the same keyword arguments, for example `CSSInline.inline(html, keep_style_tags: true)`.
 
 - `inline_style_tags`. Inline CSS from `style` tags. Default: `true`

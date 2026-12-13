@@ -1,3 +1,4 @@
+use crate::html::contains_var;
 use cssparser::{ParserState, Token};
 use std::{borrow::Cow, ops::Range};
 
@@ -279,6 +280,225 @@ impl<'d, 'i> RuleParser<'d, 'i> {
 
 fn offset_in(source: &str, slice: &str) -> usize {
     (slice.as_ptr() as usize).wrapping_sub(source.as_ptr() as usize)
+}
+
+fn range_in(source: &str, slice: &str) -> Range<usize> {
+    let start = offset_in(source, slice);
+    start..start.saturating_add(slice.len())
+}
+
+/// A stylesheet parsed once, stored as ranges of its source, whose rules every document reuses.
+#[derive(Debug)]
+pub(crate) struct ParsedStylesheet {
+    declarations: Vec<ParsedDeclaration>,
+    rules: Vec<ParsedRule>,
+    /// In the order of [`Layers`].
+    layers: Vec<ParsedLayer>,
+    /// Empty unless requested at parse time.
+    spans: Vec<ParsedSpan>,
+    /// Whether the source contains `var(`.
+    pub(crate) has_variables: bool,
+}
+
+#[derive(Debug)]
+struct ParsedDeclaration {
+    name: PropertyName,
+    value: Range<usize>,
+}
+
+/// A property name as written in the source, or unescaped when it has escapes.
+#[derive(Debug)]
+enum PropertyName {
+    Source(Range<usize>),
+    Unescaped(Box<str>),
+}
+
+#[derive(Debug)]
+struct ParsedRule {
+    selectors: Range<usize>,
+    declarations: (usize, usize),
+    layer: LayerId,
+}
+
+#[derive(Debug)]
+struct ParsedLayer {
+    parent: LayerId,
+    name: Option<Range<usize>>,
+}
+
+/// A [`Span`] with source ranges and layer ids local to the stylesheet.
+#[derive(Debug)]
+enum ParsedSpan {
+    AtRule {
+        range: Range<usize>,
+        layer: LayerId,
+    },
+    LayerStatement {
+        start: usize,
+        prelude: Range<usize>,
+        layers: Vec<LayerId>,
+    },
+    LayerBlock {
+        range: Range<usize>,
+        prelude: Range<usize>,
+        layer: LayerId,
+        created: bool,
+    },
+}
+
+impl ParsedStylesheet {
+    pub(crate) fn parse(
+        source: &str,
+        media_type: Option<&str>,
+        record_spans: bool,
+    ) -> ParsedStylesheet {
+        let mut declarations = Vec::new();
+        let mut rules = Vec::new();
+        let mut spans = Vec::new();
+        let mut rule_parser = RuleParser::new(
+            source,
+            &mut declarations,
+            &mut rules,
+            record_spans.then_some(&mut spans),
+            media_type,
+        );
+        let mut parser = cssparser::Parser::new(source);
+        let mut items = cssparser::StyleSheetParser::new(&mut parser, &mut rule_parser);
+        collect_rules(&mut items);
+        let layers = rule_parser.into_layers();
+        let source_range = source.as_bytes().as_ptr_range();
+        ParsedStylesheet {
+            declarations: declarations
+                .iter()
+                .map(|(name, value)| ParsedDeclaration {
+                    name: if source_range.contains(&name.as_ptr()) {
+                        PropertyName::Source(range_in(source, name))
+                    } else {
+                        PropertyName::Unescaped(Box::from(name.as_ref()))
+                    },
+                    value: range_in(source, value),
+                })
+                .collect(),
+            rules: rules
+                .iter()
+                .map(|rule| ParsedRule {
+                    selectors: range_in(source, rule.selectors),
+                    declarations: rule.declarations,
+                    layer: rule.layer,
+                })
+                .collect(),
+            layers: layers
+                .0
+                .iter()
+                .map(|layer| ParsedLayer {
+                    parent: layer.parent,
+                    name: layer.name.map(|name| range_in(source, name)),
+                })
+                .collect(),
+            spans: spans
+                .into_iter()
+                .map(|span| match span {
+                    Span::AtRule { range, layer } => ParsedSpan::AtRule { range, layer },
+                    Span::LayerStatement {
+                        start,
+                        prelude,
+                        layers,
+                    } => ParsedSpan::LayerStatement {
+                        start,
+                        prelude: range_in(source, prelude),
+                        layers,
+                    },
+                    Span::LayerBlock {
+                        range,
+                        prelude,
+                        layer,
+                        created,
+                    } => ParsedSpan::LayerBlock {
+                        range,
+                        prelude: range_in(source, prelude),
+                        layer,
+                        created,
+                    },
+                })
+                .collect(),
+            has_variables: contains_var(source.as_bytes()),
+        }
+    }
+
+    /// Append the rules after `rules`, as if `source` followed the CSS they were parsed from.
+    /// Layers join those of the same name in `layers`. Spans are appended to `spans`, with
+    /// their ranges moved by `offset`, the position of `source` in the combined CSS.
+    pub(crate) fn extend_into<'i>(
+        &'i self,
+        source: &'i str,
+        declarations: &mut Vec<Declaration<'i>>,
+        rules: &mut Vec<Rule<'i>>,
+        layers: &mut Layers<'i>,
+        spans: Option<(&mut Vec<Span<'i>>, usize)>,
+    ) {
+        let mut layer_ids: Vec<LayerId> = Vec::with_capacity(self.layers.len());
+        // Whether the layer is new to `layers`.
+        let mut new_layers: Vec<bool> = Vec::with_capacity(self.layers.len());
+        for layer in &self.layers {
+            let parent = layer_ids.get(layer.parent).copied().unwrap_or(0);
+            let (id, new) = match &layer.name {
+                Some(name) => layers.register(parent, &source[name.clone()]),
+                // The root
+                None if layer_ids.is_empty() => (0, false),
+                None => (layers.push(parent, None), true),
+            };
+            layer_ids.push(id);
+            new_layers.push(new);
+        }
+        if let Some((spans, offset)) = spans {
+            let shift = |range: &Range<usize>| {
+                range.start.saturating_add(offset)..range.end.saturating_add(offset)
+            };
+            spans.extend(self.spans.iter().map(|span| match span {
+                ParsedSpan::AtRule { range, layer } => Span::AtRule {
+                    range: shift(range),
+                    layer: layer_ids[*layer],
+                },
+                ParsedSpan::LayerStatement {
+                    start,
+                    prelude,
+                    layers,
+                } => Span::LayerStatement {
+                    start: start.saturating_add(offset),
+                    prelude: &source[prelude.clone()],
+                    layers: layers.iter().map(|&layer| layer_ids[layer]).collect(),
+                },
+                // A block creates its layer here only if no earlier CSS declared it.
+                ParsedSpan::LayerBlock {
+                    range,
+                    prelude,
+                    layer,
+                    created,
+                } => Span::LayerBlock {
+                    range: shift(range),
+                    prelude: &source[prelude.clone()],
+                    layer: layer_ids[*layer],
+                    created: *created && new_layers[*layer],
+                },
+            }));
+        }
+        let offset = declarations.len();
+        declarations.extend(self.declarations.iter().map(|declaration| {
+            let name = match &declaration.name {
+                PropertyName::Source(range) => &source[range.clone()],
+                PropertyName::Unescaped(name) => name.as_ref(),
+            };
+            (Name::from(name), &source[declaration.value.clone()])
+        }));
+        rules.extend(self.rules.iter().map(|rule| Rule {
+            selectors: &source[rule.selectors.clone()],
+            declarations: (
+                rule.declarations.0.saturating_add(offset),
+                rule.declarations.1.saturating_add(offset),
+            ),
+            layer: layer_ids[rule.layer],
+        }));
+    }
 }
 
 /// Drive `items` to the end, recording the spans of rejected `@`-rules.

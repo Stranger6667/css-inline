@@ -6,6 +6,10 @@
 
 - `CssInliner` class that keeps its configuration, parsed `extraCss` and stylesheet cache across calls.
 
+### Performance
+
+- Up to 5x faster inlining with a large `extraCss` when one inliner instance is reused. [#432](https://github.com/Stranger6667/css-inline/issues/432)
+
 ## [0.27.0] - 2026-12-07
 
 ### Added

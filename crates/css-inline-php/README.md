@@ -206,6 +206,8 @@ $inliner = new CssInliner(keepStyleTags: true);
 $inliner->inline($html);
 ```
 
+Reuse one instance across calls: it parses `extraCss` once and shares its stylesheet cache.
+
 - `inlineStyleTags`. Inline CSS from `style` tags. Default: `true`
 - `keepStyleTags`. Keep `style` tags after inlining. Default: `false`
 - `keepLinkTags`. Keep `link` tags after inlining. Default: `false`

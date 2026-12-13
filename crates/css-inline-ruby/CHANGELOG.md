@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Performance
+
+- Up to 5x faster inlining with a large `extra_css` when one inliner instance is reused. [#432](https://github.com/Stranger6667/css-inline/issues/432)
+
 ## [0.27.1] - 2026-12-09
 
 ### Fixed

@@ -6,6 +6,10 @@
 
 - Reusable `CssInliner` handle (`css_inliner_new`, `css_inliner_inline_to`, `css_inliner_inline_fragment_to`, `css_inliner_free`) that validates options once and keeps its stylesheet cache across calls.
 
+### Performance
+
+- Up to 5x faster inlining with a large `extra_css` when one inliner instance is reused. [#432](https://github.com/Stranger6667/css-inline/issues/432)
+
 ## [0.27.0] - 2026-12-07
 
 ### Added
