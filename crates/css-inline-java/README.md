@@ -69,7 +69,7 @@ The JAR bundles native libraries for:
 - **macOS** aarch64 (Apple Silicon)
 - **Windows** x86_64
 
-It requires Java 17+ on a 64-bit JVM. On other platforms, including musl, the first use of `CssInline` throws `UnsatisfiedLinkError`, and later uses throw `NoClassDefFoundError`.
+It requires Java 17+ on a 64-bit JVM. On other platforms, including musl, the first use of `CssInline` throws `UnsatisfiedLinkError`, and later uses throw `NoClassDefFoundError`. To load a library you built with `cargo build --release -p css-inline-java` instead of the bundled one, pass its absolute path: `-Dorg.cssinline.library.path=/path/to/libcss_inline_java.so`.
 
 On JDK 24+, loading the native library prints a restricted method warning. To silence it, start the JVM with `--enable-native-access=ALL-UNNAMED` when the jar is on the class path, or `--enable-native-access=org.cssinline` when it is on the module path.
 

@@ -8,7 +8,7 @@ repository.workspace = true
 rust-version.workspace = true
 
 [lib]
-name = "css_inline"
+name = "css_inline_java"
 crate-type = ["cdylib"]
 path = "src/main/rust/lib.rs"
 
