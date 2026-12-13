@@ -9,6 +9,8 @@ import {
   inlineAsync,
   inlineFragment,
   inlineFragmentAsync,
+  inlineMany,
+  inlineManyFragments,
   initWasm,
 } from "../wasm";
 
@@ -252,4 +254,60 @@ test("inliner reuses options across calls", async (t) => {
   } finally {
     inliner.free();
   }
+});
+
+test("inline many documents", (t) => {
+  t.deepEqual(
+    inlineMany(
+      [
+        "<html><head><style>h1 { color: red; }</style></head><body><h1>A</h1></body></html>",
+        "<html><head><style>p { margin: 0; }</style></head><body><p>B</p></body></html>",
+      ],
+      { keepStyleTags: false },
+    ),
+    [
+      '<html><head></head><body><h1 style="color: red;">A</h1></body></html>',
+      '<html><head></head><body><p style="margin: 0;">B</p></body></html>',
+    ],
+  );
+});
+
+test("inline many fragments with one stylesheet", (t) => {
+  t.deepEqual(
+    inlineManyFragments(
+      ["<h1>A</h1>", "<p>B</p>"],
+      "h1 { color: red; } p { margin: 0; }",
+    ),
+    ['<h1 style="color: red;">A</h1>', '<p style="margin: 0;">B</p>'],
+  );
+});
+
+test("inliner inlines many documents and fragments", (t) => {
+  const inliner = new CssInliner({ extraCss: "h1 { color: blue; }" });
+  t.deepEqual(
+    inliner.inlineMany([
+      "<html><head></head><body><h1>A</h1></body></html>",
+      "<html><head></head><body><h1>B</h1></body></html>",
+    ]),
+    [
+      '<html><head></head><body><h1 style="color: blue;">A</h1></body></html>',
+      '<html><head></head><body><h1 style="color: blue;">B</h1></body></html>',
+    ],
+  );
+  t.deepEqual(
+    inliner.inlineManyFragments(["<h1>A</h1>", "<p>B</p>"], "p { margin: 0; }"),
+    ['<h1 style="color: blue;">A</h1>', '<p style="margin: 0;">B</p>'],
+  );
+  inliner.free();
+});
+
+test("inline many fragments reports an error", (t) => {
+  const error = t.throws(
+    () =>
+      inlineManyFragments(["<h1>A</h1>"], "h1 { color: red; }", {
+        keepAtRules: true,
+      }),
+    { any: true },
+  );
+  t.is(error, "`keep_at_rules` is not supported for fragment inlining");
 });

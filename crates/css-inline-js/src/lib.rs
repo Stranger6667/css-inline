@@ -1,5 +1,7 @@
 #[cfg(not(target_arch = "wasm32"))]
 use napi_derive::napi;
+#[cfg(not(target_arch = "wasm32"))]
+use rayon::prelude::*;
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen::prelude::{JsValue, wasm_bindgen};
 
@@ -107,6 +109,49 @@ pub async fn inline_fragment_async(
 
 #[cfg(not(target_arch = "wasm32"))]
 #[napi]
+/// Inline CSS styles into many HTML documents in parallel.
+pub fn inline_many(
+    htmls: Vec<String>,
+    options: Option<Options>,
+) -> Result<Vec<String>, errors::JsError> {
+    let inliner = css_inline::CssInliner::new(options.unwrap_or_default().try_into()?);
+    inline_many_inner(&inliner, &htmls)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[napi]
+/// Inline one stylesheet into many HTML fragments in parallel.
+pub fn inline_many_fragments(
+    htmls: Vec<String>,
+    css: String,
+    options: Option<Options>,
+) -> Result<Vec<String>, errors::JsError> {
+    let inliner = css_inline::CssInliner::new(options.unwrap_or_default().try_into()?);
+    inline_many_fragments_inner(&inliner, &htmls, &css)
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen(js_name = "inlineMany", skip_typescript)]
+/// Inline CSS styles into many HTML documents.
+pub fn inline_many(htmls: Vec<String>, options: JsValue) -> Result<Vec<String>, errors::JsError> {
+    let inliner = css_inline::CssInliner::new(parse_options(options)?.try_into()?);
+    inline_many_inner(&inliner, &htmls)
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen(js_name = "inlineManyFragments", skip_typescript)]
+/// Inline one stylesheet into many HTML fragments.
+pub fn inline_many_fragments(
+    htmls: Vec<String>,
+    css: String,
+    options: JsValue,
+) -> Result<Vec<String>, errors::JsError> {
+    let inliner = css_inline::CssInliner::new(parse_options(options)?.try_into()?);
+    inline_many_fragments_inner(&inliner, &htmls, &css)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[napi]
 /// Inliner that keeps its options, parsed `extraCss` and stylesheet cache across calls.
 pub struct CssInliner {
     inner: std::sync::Arc<css_inline::CssInliner<'static>>,
@@ -161,6 +206,22 @@ impl CssInliner {
             .inline_fragment_async(&html, &css)
             .await
             .map_err(errors::InlineError)?)
+    }
+
+    #[napi]
+    /// Inline CSS styles into many HTML documents in parallel.
+    pub fn inline_many(&self, htmls: Vec<String>) -> Result<Vec<String>, errors::JsError> {
+        inline_many_inner(&self.inner, &htmls)
+    }
+
+    #[napi]
+    /// Inline one stylesheet into many HTML fragments in parallel.
+    pub fn inline_many_fragments(
+        &self,
+        htmls: Vec<String>,
+        css: String,
+    ) -> Result<Vec<String>, errors::JsError> {
+        inline_many_fragments_inner(&self.inner, &htmls, &css)
     }
 }
 
@@ -226,6 +287,22 @@ impl CssInliner {
             ))
         })
     }
+
+    #[wasm_bindgen(js_name = "inlineMany")]
+    /// Inline CSS styles into many HTML documents.
+    pub fn inline_many(&self, htmls: Vec<String>) -> Result<Vec<String>, errors::JsError> {
+        inline_many_inner(&self.inner, &htmls)
+    }
+
+    #[wasm_bindgen(js_name = "inlineManyFragments")]
+    /// Inline one stylesheet into many HTML fragments.
+    pub fn inline_many_fragments(
+        &self,
+        htmls: Vec<String>,
+        css: String,
+    ) -> Result<Vec<String>, errors::JsError> {
+        inline_many_fragments_inner(&self.inner, &htmls, &css)
+    }
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -272,6 +349,8 @@ export function inline(html: string, options?: InlineOptions): string;
 export function inlineFragment(html: string, css: string, options?: InlineOptions): string;
 export function inlineAsync(html: string, options?: InlineOptions): Promise<string>;
 export function inlineFragmentAsync(html: string, css: string, options?: InlineOptions): Promise<string>;
+export function inlineMany(htmls: string[], options?: InlineOptions): string[];
+export function inlineManyFragments(htmls: string[], css: string, options?: InlineOptions): string[];
 export function version(): string;
 
 export class CssInliner {
@@ -281,6 +360,8 @@ export class CssInliner {
     inlineFragment(html: string, css: string): string;
     inlineAsync(html: string): Promise<string>;
     inlineFragmentAsync(html: string, css: string): Promise<string>;
+    inlineMany(htmls: string[]): string[];
+    inlineManyFragments(htmls: string[], css: string): string[];
 }"#;
 
 fn inline_inner(html: String, options: Options) -> std::result::Result<String, errors::JsError> {
@@ -296,5 +377,35 @@ fn inline_fragment_inner(
     let inliner = css_inline::CssInliner::new(options.try_into()?);
     Ok(inliner
         .inline_fragment(&html, &css)
+        .map_err(errors::InlineError)?)
+}
+
+// WASM has no threads, so its documents are inlined one after another.
+fn inline_many_inner(
+    inliner: &css_inline::CssInliner<'_>,
+    htmls: &[String],
+) -> std::result::Result<Vec<String>, errors::JsError> {
+    #[cfg(not(target_arch = "wasm32"))]
+    let htmls = htmls.par_iter();
+    #[cfg(target_arch = "wasm32")]
+    let htmls = htmls.iter();
+    Ok(htmls
+        .map(|html| inliner.inline(html))
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(errors::InlineError)?)
+}
+
+fn inline_many_fragments_inner(
+    inliner: &css_inline::CssInliner<'_>,
+    htmls: &[String],
+    css: &str,
+) -> std::result::Result<Vec<String>, errors::JsError> {
+    #[cfg(not(target_arch = "wasm32"))]
+    let htmls = htmls.par_iter();
+    #[cfg(target_arch = "wasm32")]
+    let htmls = htmls.iter();
+    Ok(htmls
+        .map(|html| inliner.inline_fragment(html, css))
+        .collect::<Result<Vec<_>, _>>()
         .map_err(errors::InlineError)?)
 }
