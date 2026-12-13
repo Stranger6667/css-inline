@@ -176,6 +176,49 @@ h2 { color: red; }
     end
   end
 
+  it 'Runs initialize of CSSInliner subclasses' do
+    subclass = Class.new(CSSInline::CSSInliner) do
+      attr_reader :initialized
+
+      def initialize(**kwargs)
+        super(keep_style_tags: true, **kwargs)
+        @initialized = true
+      end
+    end
+    inliner = subclass.new
+    expect(inliner.initialized).to be true
+    expect(inliner.inline(SAMPLE_HTML)).to eq(make_html(SAMPLE_STYLE, SAMPLE_INLINED))
+  end
+
+  it 'Runs initialize of StylesheetCache subclasses' do
+    subclass = Class.new(CSSInline::StylesheetCache) do
+      attr_reader :initialized
+
+      def initialize
+        super(size: 2)
+        @initialized = true
+      end
+    end
+    cache = subclass.new
+    expect(cache.initialized).to be true
+    expect(CSSInline::CSSInliner.new(cache: cache).inline(SAMPLE_HTML)).to eq("<html><head></head><body>#{SAMPLE_INLINED}</body></html>")
+  end
+
+  [
+    ["CSSInliner", -> { CSSInline::CSSInliner.new }],
+    ["StylesheetCache", -> { CSSInline::StylesheetCache.new }],
+  ].each do |(name, build)|
+    %i[dup clone].each do |copy|
+      it "Errors on #{copy} of #{name}" do
+        expect { build.call.public_send(copy) }.to raise_error(TypeError, "can't copy CSSInline::#{name}")
+      end
+    end
+  end
+
+  it 'Errors on an uninitialized CSSInliner' do
+    expect { CSSInline::CSSInliner.allocate.inline(SAMPLE_HTML) }.to raise_error(TypeError, 'uninitialized CSSInline::CSSInliner')
+  end
+
   it 'Inlines inside a Ractor' do
     ractor = Ractor.new(SAMPLE_HTML) { |html| CSSInline::inline(html) }
     result = ractor.respond_to?(:value) ? ractor.value : ractor.take

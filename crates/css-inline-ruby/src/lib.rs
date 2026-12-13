@@ -38,10 +38,12 @@ use magnus::{
 use rayon::prelude::*;
 use std::{
     borrow::Cow,
+    cell::Cell,
     ffi::c_void,
     num::NonZeroUsize,
     panic::{AssertUnwindSafe, catch_unwind, resume_unwind},
     ptr::null_mut,
+    sync::OnceLock,
 };
 
 type RubyResult<T> = Result<T, magnus::Error>;
@@ -193,7 +195,7 @@ fn parse_options<Req>(
         .cache(
             kwargs
                 .cache
-                .map(|cache| rust_inline::StylesheetCache::new(cache.size)),
+                .map(|cache| rust_inline::StylesheetCache::new(cache.size.get())),
         )
         .extra_css(kwargs.extra_css.map(Cow::Owned))
         .preallocate_node_capacity(kwargs.preallocate_node_capacity.unwrap_or(32))
@@ -226,11 +228,26 @@ fn parse_module_options<Req>(
 #[derive(DataTypeFunctions, TypedData)]
 #[magnus(class = "CSSInline::StylesheetCache")]
 struct StylesheetCache {
-    size: NonZeroUsize,
+    size: Cell<NonZeroUsize>,
+}
+
+impl Default for StylesheetCache {
+    fn default() -> Self {
+        StylesheetCache {
+            size: Cell::new(DEFAULT_CACHE_SIZE),
+        }
+    }
+}
+
+const DEFAULT_CACHE_SIZE: NonZeroUsize = NonZeroUsize::new(8).expect("8 is not zero");
+
+fn copy_error(class: &str) -> magnus::Error {
+    let ruby = Ruby::get().expect("Always called from a Ruby thread");
+    magnus::Error::new(ruby.exception_type_error(), format!("can't copy {class}"))
 }
 
 impl StylesheetCache {
-    fn new(args: &[Value]) -> RubyResult<StylesheetCache> {
+    fn initialize(&self, args: &[Value]) -> RubyResult<()> {
         fn error() -> magnus::Error {
             let ruby = Ruby::get().expect("Always called from a Ruby thread");
             magnus::Error::new(
@@ -244,14 +261,23 @@ impl StylesheetCache {
         check_option_names(&ruby, args.keywords, &["size"])?;
         let kwargs = get_kwargs::<_, (), (Option<usize>,), ()>(args.keywords, &[], &["size"])
             .map_err(|_| error())?;
-        let size = NonZeroUsize::new(kwargs.optional.0.unwrap_or(8)).ok_or_else(error)?;
-        Ok(StylesheetCache { size })
+        let size = match kwargs.optional.0 {
+            Some(size) => NonZeroUsize::new(size).ok_or_else(error)?,
+            None => DEFAULT_CACHE_SIZE,
+        };
+        self.size.set(size);
+        Ok(())
+    }
+
+    fn initialize_copy(_receiver: Value, _source: Value) -> RubyResult<()> {
+        Err(copy_error("CSSInline::StylesheetCache"))
     }
 }
 
+#[derive(Default)]
 #[magnus::wrap(class = "CSSInline::CSSInliner")]
 struct CSSInliner {
-    inner: rust_inline::CssInliner<'static>,
+    inner: OnceLock<rust_inline::CssInliner<'static>>,
 }
 
 fn define_error(ruby: &Ruby, name: &str, superclass: ExceptionClass) -> ExceptionClass {
@@ -380,32 +406,59 @@ fn without_gvl<T, F: FnOnce() -> T>(func: F) -> T {
 }
 
 impl CSSInliner {
-    fn new(args: &[Value]) -> RubyResult<CSSInliner> {
+    fn initialize(&self, args: &[Value]) -> RubyResult<()> {
         let args = scan_args::<(), _, _, _, _, _>(args)?;
         let options = parse_options(&args)?;
-        Ok(CSSInliner {
-            inner: rust_inline::CssInliner::new(options),
+        self.inner
+            .set(rust_inline::CssInliner::new(options))
+            .map_err(|_| {
+                let ruby = Ruby::get_with(args.keywords);
+                magnus::Error::new(
+                    ruby.exception_type_error(),
+                    "already initialized CSSInline::CSSInliner",
+                )
+            })
+    }
+
+    fn initialize_copy(_receiver: Value, _source: Value) -> RubyResult<()> {
+        Err(copy_error("CSSInline::CSSInliner"))
+    }
+
+    fn inner(&self) -> RubyResult<&rust_inline::CssInliner<'static>> {
+        self.inner.get().ok_or_else(|| {
+            let ruby = Ruby::get().expect("Always called from a Ruby thread");
+            magnus::Error::new(
+                ruby.exception_type_error(),
+                "uninitialized CSSInline::CSSInliner",
+            )
         })
     }
 
     #[allow(clippy::needless_pass_by_value)]
     fn inline(&self, html: String) -> RubyResult<String> {
-        Ok(without_gvl(|| self.inner.inline(&html)).map_err(InlineErrorWrapper)?)
+        let inner = self.inner()?;
+        Ok(without_gvl(|| inner.inline(&html)).map_err(InlineErrorWrapper)?)
     }
 
     #[allow(clippy::needless_pass_by_value)]
     fn inline_fragment(&self, html: String, css: String) -> RubyResult<String> {
-        Ok(without_gvl(|| self.inner.inline_fragment(&html, &css)).map_err(InlineErrorWrapper)?)
+        let inner = self.inner()?;
+        Ok(without_gvl(|| inner.inline_fragment(&html, &css)).map_err(InlineErrorWrapper)?)
     }
 
     #[allow(clippy::needless_pass_by_value)]
     fn inline_many(&self, html: Vec<String>) -> RubyResult<Vec<String>> {
-        inline_many_impl(&html, &self.inner)
+        let inner = self.inner()?;
+        Ok(without_gvl(|| inline_many_impl(&html, inner)).map_err(InlineErrorWrapper)?)
     }
 
     #[allow(clippy::needless_pass_by_value)]
     fn inline_many_fragments(&self, html: Vec<String>, css: String) -> RubyResult<Vec<String>> {
-        inline_many_fragments_impl(&html, &css, &self.inner)
+        let inner = self.inner()?;
+        Ok(
+            without_gvl(|| inline_many_fragments_impl(&html, &css, inner))
+                .map_err(InlineErrorWrapper)?,
+        )
     }
 }
 
@@ -433,38 +486,39 @@ fn inline_fragment(args: &[Value]) -> RubyResult<String> {
 fn inline_many(args: &[Value]) -> RubyResult<Vec<String>> {
     let args = scan_args::<(Vec<String>,), _, _, _, _, _>(args)?;
     let options = parse_module_options(&args)?;
-    let inliner = rust_inline::CssInliner::new(options);
-    inline_many_impl(&args.required.0, &inliner)
+    let htmls = args.required.0;
+    Ok(
+        without_gvl(|| inline_many_impl(&htmls, &rust_inline::CssInliner::new(options)))
+            .map_err(InlineErrorWrapper)?,
+    )
 }
 
 fn inline_many_impl(
     htmls: &[String],
     inliner: &rust_inline::CssInliner<'static>,
-) -> RubyResult<Vec<String>> {
-    let output: Result<Vec<_>, _> =
-        without_gvl(|| htmls.par_iter().map(|html| inliner.inline(html)).collect());
-    Ok(output.map_err(InlineErrorWrapper)?)
+) -> Result<Vec<String>, rust_inline::InlineError> {
+    htmls.par_iter().map(|html| inliner.inline(html)).collect()
 }
 
 fn inline_many_fragments(args: &[Value]) -> RubyResult<Vec<String>> {
     let args = scan_args::<(Vec<String>, String), _, _, _, _, _>(args)?;
     let options = parse_module_options(&args)?;
-    let inliner = rust_inline::CssInliner::new(options);
-    inline_many_fragments_impl(&args.required.0, &args.required.1, &inliner)
+    let (htmls, css) = args.required;
+    Ok(without_gvl(|| {
+        inline_many_fragments_impl(&htmls, &css, &rust_inline::CssInliner::new(options))
+    })
+    .map_err(InlineErrorWrapper)?)
 }
 
 fn inline_many_fragments_impl(
     htmls: &[String],
     css: &str,
     inliner: &rust_inline::CssInliner<'static>,
-) -> RubyResult<Vec<String>> {
-    let output: Result<Vec<_>, _> = without_gvl(|| {
-        htmls
-            .par_iter()
-            .map(|html| inliner.inline_fragment(html, css))
-            .collect()
-    });
-    Ok(output.map_err(InlineErrorWrapper)?)
+) -> Result<Vec<String>, rust_inline::InlineError> {
+    htmls
+        .par_iter()
+        .map(|html| inliner.inline_fragment(html, css))
+        .collect()
 }
 
 #[magnus::init(name = "css_inline")]
@@ -486,7 +540,9 @@ fn init(ruby: &Ruby) -> RubyResult<()> {
     )?;
 
     let class = module.define_class("CSSInliner", ruby.class_object())?;
-    class.define_singleton_method("new", function!(CSSInliner::new, -1))?;
+    class.define_alloc_func::<CSSInliner>();
+    class.define_method("initialize", method!(CSSInliner::initialize, -1))?;
+    class.define_method("initialize_copy", method!(CSSInliner::initialize_copy, 1))?;
     class.define_method("inline", method!(CSSInliner::inline, 1))?;
     class.define_method("inline_fragment", method!(CSSInliner::inline_fragment, 2))?;
     class.define_method("inline_many", method!(CSSInliner::inline_many, 1))?;
@@ -496,7 +552,12 @@ fn init(ruby: &Ruby) -> RubyResult<()> {
     )?;
 
     let class = module.define_class("StylesheetCache", ruby.class_object())?;
-    class.define_singleton_method("new", function!(StylesheetCache::new, -1))?;
+    class.define_alloc_func::<StylesheetCache>();
+    class.define_method("initialize", method!(StylesheetCache::initialize, -1))?;
+    class.define_method(
+        "initialize_copy",
+        method!(StylesheetCache::initialize_copy, 1),
+    )?;
 
     for error in [
         &MISSING_STYLESHEET_ERROR,
