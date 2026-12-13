@@ -17,6 +17,10 @@
 
 - **BREAKING**: `cache` option of the module functions; pass it to `CSSInline::CSSInliner`.
 
+### Fixed
+
+- Cache size error instead of the unknown keyword name on a misspelled `StylesheetCache.new` keyword, such as `sz:`.
+
 ### Performance
 
 - Up to 5x faster inlining with a large `extra_css` when one inliner instance is reused. [#432](https://github.com/Stranger6667/css-inline/issues/432)

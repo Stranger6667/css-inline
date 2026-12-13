@@ -110,6 +110,20 @@ const OPTION_NAMES: &[&str] = &[
     "rewrite_urls_against",
 ];
 
+fn check_option_names(ruby: &Ruby, hash: RHash, allowed: &[&str]) -> RubyResult<()> {
+    hash.foreach(|name: Symbol, _: Value| {
+        let name = name.name()?;
+        if allowed.contains(&name.as_ref()) {
+            Ok(ForEach::Continue)
+        } else {
+            Err(magnus::Error::new(
+                ruby.exception_arg_error(),
+                format!("unknown option `{name}`"),
+            ))
+        }
+    })
+}
+
 /// Read a boolean option, rejecting values other than `true`, `false` and `nil`.
 fn bool_option(ruby: &Ruby, hash: RHash, name: &str) -> RubyResult<Option<bool>> {
     let value: Value = hash.aref(ruby.to_symbol(name))?;
@@ -131,17 +145,7 @@ impl TryConvert for Options {
     fn try_convert(v: Value) -> Result<Self, magnus::Error> {
         let h = RHash::try_convert(v)?;
         let ruby = Ruby::get_with(v);
-        h.foreach(|name: Symbol, _: Value| {
-            let name = name.name()?;
-            if OPTION_NAMES.contains(&name.as_ref()) {
-                Ok(ForEach::Continue)
-            } else {
-                Err(magnus::Error::new(
-                    ruby.exception_arg_error(),
-                    format!("unknown option `{name}`"),
-                ))
-            }
-        })?;
+        check_option_names(&ruby, h, OPTION_NAMES)?;
         Ok(Self {
             inline_style_tags: bool_option(&ruby, h, "inline_style_tags")?,
             keep_style_tags: bool_option(&ruby, h, "keep_style_tags")?,
@@ -230,6 +234,8 @@ impl StylesheetCache {
         }
 
         let args: Args<(), (), (), (), RHash, ()> = scan_args::<(), _, _, _, RHash, _>(args)?;
+        let ruby = Ruby::get_with(args.keywords);
+        check_option_names(&ruby, args.keywords, &["size"])?;
         let kwargs = get_kwargs::<_, (), (Option<usize>,), ()>(args.keywords, &[], &["size"])
             .map_err(|_| error())?;
         let size = NonZeroUsize::new(kwargs.optional.0.unwrap_or(8)).ok_or_else(error)?;
