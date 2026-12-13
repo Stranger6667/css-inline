@@ -30,7 +30,7 @@ class CssInlineTest extends TestCase
     {
         $html = '<h1>Hello</h1>';
         $css = 'h1 { color: red; }';
-        $result = CssInline\inlineFragment($html, $css);
+        $result = CssInline\inlineFragment(html: $html, css: $css);
         $this->assertStringContainsString('style="color: red;"', $result);
     }
 

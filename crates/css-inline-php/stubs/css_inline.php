@@ -17,7 +17,7 @@ function inline(string $html): string {}
 /**
  * Inline CSS into an HTML fragment.
  */
-function inlineFragment(string $fragment, string $css): string {}
+function inlineFragment(string $html, string $css): string {}
 
 /**
  * Inline CSS from style tags into matching elements for multiple HTML documents.

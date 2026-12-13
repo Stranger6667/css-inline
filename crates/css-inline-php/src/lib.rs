@@ -225,8 +225,8 @@ pub fn inline(html: &str) -> PhpResult<String> {
 
 #[php_function]
 #[php(name = "CssInline\\inlineFragment")]
-pub fn inline_fragment(fragment: &str, css: &str) -> PhpResult<String> {
-    css_inline::inline_fragment(fragment, css).map_err(from_error)
+pub fn inline_fragment(html: &str, css: &str) -> PhpResult<String> {
+    css_inline::inline_fragment(html, css).map_err(from_error)
 }
 
 #[php_function]
