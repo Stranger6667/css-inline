@@ -11,6 +11,7 @@
 - **BREAKING**: `inline_many_fragments` to take one CSS string for all fragments instead of a list. Pass the shared stylesheet as a string.
 - **BREAKING**: Error on unknown option names instead of ignoring them.
 - **BREAKING**: `CSSInline::InlineError` to subclass `StandardError` instead of `ArgumentError`.
+- **BREAKING**: `TypeError` on boolean options set to anything other than `true`, `false` or `nil` instead of using their truthiness.
 
 ### Performance
 

@@ -33,7 +33,7 @@ use magnus::{
     r_hash::ForEach,
     scan_args::{Args, get_kwargs, scan_args},
     typed_data::Obj,
-    value::Lazy,
+    value::{Lazy, Qfalse, Qtrue},
 };
 use rayon::prelude::*;
 use std::{borrow::Cow, num::NonZeroUsize};
@@ -110,6 +110,23 @@ const OPTION_NAMES: &[&str] = &[
     "rewrite_urls_against",
 ];
 
+/// Read a boolean option, rejecting values other than `true`, `false` and `nil`.
+fn bool_option(ruby: &Ruby, hash: RHash, name: &str) -> RubyResult<Option<bool>> {
+    let value: Value = hash.aref(ruby.to_symbol(name))?;
+    if value.is_nil() {
+        Ok(None)
+    } else if Qtrue::from_value(value).is_some() {
+        Ok(Some(true))
+    } else if Qfalse::from_value(value).is_some() {
+        Ok(Some(false))
+    } else {
+        Err(magnus::Error::new(
+            ruby.exception_type_error(),
+            format!("`{name}` must be true, false or nil"),
+        ))
+    }
+}
+
 impl TryConvert for Options {
     fn try_convert(v: Value) -> Result<Self, magnus::Error> {
         let h = RHash::try_convert(v)?;
@@ -126,31 +143,25 @@ impl TryConvert for Options {
             }
         })?;
         Ok(Self {
-            inline_style_tags: h.aref::<_, Option<bool>>(ruby.to_symbol("inline_style_tags"))?,
-            keep_style_tags: h.aref::<_, Option<bool>>(ruby.to_symbol("keep_style_tags"))?,
-            keep_link_tags: h.aref::<_, Option<bool>>(ruby.to_symbol("keep_link_tags"))?,
-            keep_at_rules: h.aref::<_, Option<bool>>(ruby.to_symbol("keep_at_rules"))?,
-            minify_css: h.aref::<_, Option<bool>>(ruby.to_symbol("minify_css"))?,
+            inline_style_tags: bool_option(&ruby, h, "inline_style_tags")?,
+            keep_style_tags: bool_option(&ruby, h, "keep_style_tags")?,
+            keep_link_tags: bool_option(&ruby, h, "keep_link_tags")?,
+            keep_at_rules: bool_option(&ruby, h, "keep_at_rules")?,
+            minify_css: bool_option(&ruby, h, "minify_css")?,
             base_url: h.aref::<_, Option<String>>(ruby.to_symbol("base_url"))?,
-            load_remote_stylesheets: h
-                .aref::<_, Option<bool>>(ruby.to_symbol("load_remote_stylesheets"))?,
+            load_remote_stylesheets: bool_option(&ruby, h, "load_remote_stylesheets")?,
             cache: h.aref::<_, Option<Obj<StylesheetCache>>>(ruby.to_symbol("cache"))?,
             extra_css: h.aref::<_, Option<String>>(ruby.to_symbol("extra_css"))?,
             preallocate_node_capacity: h
                 .aref::<_, Option<usize>>(ruby.to_symbol("preallocate_node_capacity"))?,
-            remove_inlined_selectors: h
-                .aref::<_, Option<bool>>(ruby.to_symbol("remove_inlined_selectors"))?,
-            apply_width_attributes: h
-                .aref::<_, Option<bool>>(ruby.to_symbol("apply_width_attributes"))?,
-            apply_height_attributes: h
-                .aref::<_, Option<bool>>(ruby.to_symbol("apply_height_attributes"))?,
-            resolve_css_variables: h
-                .aref::<_, Option<bool>>(ruby.to_symbol("resolve_css_variables"))?,
+            remove_inlined_selectors: bool_option(&ruby, h, "remove_inlined_selectors")?,
+            apply_width_attributes: bool_option(&ruby, h, "apply_width_attributes")?,
+            apply_height_attributes: bool_option(&ruby, h, "apply_height_attributes")?,
+            resolve_css_variables: bool_option(&ruby, h, "resolve_css_variables")?,
             media_type: h.aref::<_, Option<String>>(ruby.to_symbol("media_type"))?,
-            keep_classes: h.aref::<_, Option<bool>>(ruby.to_symbol("keep_classes"))?,
-            remove_unused_at_rules: h
-                .aref::<_, Option<bool>>(ruby.to_symbol("remove_unused_at_rules"))?,
-            keep_ids: h.aref::<_, Option<bool>>(ruby.to_symbol("keep_ids"))?,
+            keep_classes: bool_option(&ruby, h, "keep_classes")?,
+            remove_unused_at_rules: bool_option(&ruby, h, "remove_unused_at_rules")?,
+            keep_ids: bool_option(&ruby, h, "keep_ids")?,
             rewrite_urls_against: h
                 .aref::<_, Option<String>>(ruby.to_symbol("rewrite_urls_against"))?,
         })

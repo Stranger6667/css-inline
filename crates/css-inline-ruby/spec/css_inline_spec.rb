@@ -167,6 +167,26 @@ h2 { color: red; }
     expect { CSSInline::CSSInliner.new(keep_style_tag: true) }.to raise_error(ArgumentError, 'unknown option `keep_style_tag`')
   end
 
+  %w[
+    inline_style_tags keep_style_tags keep_link_tags keep_at_rules minify_css load_remote_stylesheets
+    remove_inlined_selectors apply_width_attributes apply_height_attributes resolve_css_variables
+    keep_classes remove_unused_at_rules keep_ids
+  ].each do |name|
+    it "Errors on a non-boolean #{name}" do
+      expect { CSSInline::CSSInliner.new(name.to_sym => "no") }.to raise_error(TypeError, "`#{name}` must be true, false or nil")
+    end
+
+    it "Accepts true, false and nil for #{name}" do
+      [true, false, nil].each do |value|
+        expect { CSSInline::CSSInliner.new(name.to_sym => value) }.not_to raise_error
+      end
+    end
+  end
+
+  it 'Errors on a non-boolean option in module functions' do
+    expect { CSSInline::inline(SAMPLE_HTML, keep_style_tags: "no") }.to raise_error(TypeError, "`keep_style_tags` must be true, false or nil")
+  end
+
   it 'Shows the stylesheet location in base url errors' do
     expect { CSSInline::CSSInliner.new(base_url: 'foo') }.to raise_error(CSSInline::InvalidUrlError, 'relative URL without a base: foo')
   end
