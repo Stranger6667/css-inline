@@ -9,6 +9,7 @@
 ### Changed
 
 - **BREAKING**: `inline_many_fragments` to take one CSS string for all fragments instead of a list. Pass the shared stylesheet as a string.
+- **BREAKING**: Keyword-only options of `CSSInliner` and the inlining functions.
 
 ### Removed
 

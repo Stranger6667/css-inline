@@ -247,6 +247,21 @@ def test_functions_reject_cache(func):
         func(css_inline.StylesheetCache(size=3))
 
 
+@pytest.mark.parametrize(
+    "func",
+    (
+        lambda: css_inline.CSSInliner(True),
+        lambda: css_inline.inline("<p></p>", True),
+        lambda: css_inline.inline_fragment("<p></p>", "", True),
+        lambda: css_inline.inline_many(["<p></p>"], True),
+        lambda: css_inline.inline_many_fragments(["<p></p>"], "", True),
+    ),
+)
+def test_options_are_keyword_only(func):
+    with pytest.raises(TypeError):
+        func()
+
+
 FRAGMENT = """<main>
 <h1>Hello</h1>
 <section>
