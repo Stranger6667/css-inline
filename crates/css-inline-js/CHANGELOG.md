@@ -14,6 +14,10 @@
 - **BREAKING**: Error `code` for failed inlining and invalid URLs from `GenericFailure` and `InvalidArg` to the failure kind: `MissingStylesheet`, `Io`, `Network`, `UnsupportedFragmentOption` or `InvalidUrl`.
 - **BREAKING**: WASM errors as `Error` objects instead of strings. Read the text from `error.message`.
 
+### Fixed
+
+- Loading the uninitialized WASM package instead of failing when no native binding is available for the platform.
+
 ### Performance
 
 - Up to 5x faster inlining with a large `extraCss` when one inliner instance is reused. [#432](https://github.com/Stranger6667/css-inline/issues/432)
