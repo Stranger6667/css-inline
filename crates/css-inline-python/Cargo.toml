@@ -6,18 +6,14 @@ edition = "2024"
 license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
-include = ["src/lib.rs", "README.md", "CHANGELOG.md", "build.rs"]
+include = ["src/lib.rs", "README.md", "CHANGELOG.md"]
 
 [lib]
 name = "css_inline"
 crate-type = ["cdylib"]
 
-[build-dependencies]
-built = { version = "0.9.0", features = ["cargo-lock", "jiff"] }
-
 [dependencies]
 pyo3 = { version = "0.30.1", features = ["extension-module", "abi3-py311", "experimental-async"] }
-pyo3-built = "0.6"
 rayon = "1"
 url = "2"
 

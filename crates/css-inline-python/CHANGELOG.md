@@ -17,6 +17,7 @@
 ### Removed
 
 - **BREAKING**: `cache` argument of `inline`, `inline_fragment`, `inline_many` and `inline_many_fragments`, which had no effect across calls. Pass it to `CSSInliner`.
+- `__build__` attribute.
 
 ### Fixed
 

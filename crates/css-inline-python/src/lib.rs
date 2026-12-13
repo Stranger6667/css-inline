@@ -32,8 +32,6 @@ use rayon::prelude::*;
 use std::panic::resume_unwind;
 #[cfg(not(target_arch = "wasm32"))]
 use tokio::task::JoinHandle;
-#[macro_use]
-extern crate pyo3_built;
 
 create_exception!(
     css_inline,
@@ -614,11 +612,6 @@ fn inline_many_fragments_impl(
     collect_batch(results)
 }
 
-#[allow(dead_code, clippy::doc_markdown, clippy::needless_raw_string_hashes)]
-mod build {
-    include!(concat!(env!("OUT_DIR"), "/built.rs"));
-}
-
 /// Fast CSS inlining written in Rust
 #[pymodule]
 fn css_inline(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()> {
@@ -646,6 +639,5 @@ fn css_inline(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()> {
         py.get_type::<UnsupportedFragmentOptionError>(),
     )?;
     module.add("InvalidUrlError", py.get_type::<InvalidUrlError>())?;
-    module.add("__build__", pyo3_built::pyo3_built!(py, build))?;
     Ok(())
 }
