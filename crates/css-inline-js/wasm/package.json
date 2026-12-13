@@ -39,7 +39,7 @@
   ],
   "license": "MIT",
   "engines": {
-    "node": ">= 10"
+    "node": ">= 22"
   },
   "ava": {
     "require": [
