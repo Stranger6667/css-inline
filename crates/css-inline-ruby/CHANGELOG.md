@@ -22,6 +22,7 @@
 ### Fixed
 
 - Cache size error instead of the unknown keyword name on a misspelled `StylesheetCache.new` keyword, such as `sz:`.
+- `initialize` of `CSSInliner` and `StylesheetCache` subclasses never running.
 
 ### Performance
 
