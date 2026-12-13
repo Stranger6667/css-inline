@@ -7,7 +7,7 @@ fn main() {
 #[cfg(feature = "cli")]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     use core::fmt;
-    use css_inline::{CSSInliner, InlineOptions, Url};
+    use css_inline::{CssInliner, InlineOptions, Url};
     use std::{
         borrow::Cow,
         error::Error,
@@ -385,7 +385,7 @@ OPTIONS:
             if let Some(media_type) = &args.media_type {
                 options = options.media_type(media_type.clone());
             }
-            CSSInliner::new(options)
+            CssInliner::new(options)
         };
         let shared_inliner = new_inliner(base_url.clone());
         if args.files.is_empty() {

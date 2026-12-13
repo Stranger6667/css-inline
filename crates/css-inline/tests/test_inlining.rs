@@ -5,7 +5,7 @@ mod utils;
 
 #[cfg(feature = "stylesheet-cache")]
 use css_inline::StylesheetCache;
-use css_inline::{inline, CSSInliner, InlineOptions, Url};
+use css_inline::{inline, CssInliner, InlineOptions, Url};
 #[cfg(feature = "stylesheet-cache")]
 use std::num::NonZeroUsize;
 use test_case::test_case;
@@ -329,7 +329,7 @@ fn important_spelling(style: &str, body: &str, expected: &str) {
 #[test_case("img{width:100px !IMPORTANT}", r#"<img width="100" style="width: 100px !IMPORTANT;">"#; "uppercase")]
 #[test_case("img{width:100px ! important}", r#"<img width="100" style="width: 100px ! important;">"#; "space after bang")]
 fn apply_width_important_spelling(style: &str, expected: &str) {
-    let inliner = CSSInliner::options().apply_width_attributes(true).build();
+    let inliner = CssInliner::options().apply_width_attributes(true).build();
     let inlined = inliner.inline(&html!(style, "<img>")).unwrap();
     assert_eq!(inlined, html!(expected));
 }
@@ -339,7 +339,7 @@ fn important_override_with_minify_css() {
     // With minify_css enabled, `!important` should still be preserved when overriding inline styles.
     // Regression: the property lookup used ": " (non-minified separator) even when styles were
     // stored with ":" (minified), causing duplicated properties and lost `!important` flags.
-    let inliner = CSSInliner::options().minify_css(true).build();
+    let inliner = CssInliner::options().minify_css(true).build();
     let html = r#"<html><head><style>h1 { color: blue !important; }</style></head><body><h1 style="color: red;">Big Text</h1></body></html>"#;
     let result = inliner.inline(html).unwrap();
     assert!(
@@ -358,7 +358,7 @@ fn important_override_with_minify_css() {
 #[test]
 fn important_no_rule_exists_with_minify_css() {
     // With minify_css enabled, `!important` should be preserved when adding new rules
-    let inliner = CSSInliner::options().minify_css(true).build();
+    let inliner = CssInliner::options().minify_css(true).build();
     let html = r#"<html><head><style>h1 { color: blue !important; }</style></head><body><h1 style="margin:0">Big Text</h1></body></html>"#;
     let result = inliner.inline(html).unwrap();
     assert!(
@@ -377,7 +377,7 @@ fn important_no_rule_exists_with_minify_css() {
 fn important_multiple_properties_with_existing_inline() {
     // Multiple `!important` properties from a stylesheet should all be preserved when merging
     // with an element that has existing inline styles
-    let inliner = CSSInliner::options().build();
+    let inliner = CssInliner::options().build();
     let html = r##"<html><head><style>.btn a { display: inline-block !important; padding: 12px 20px !important; text-decoration: none !important; }</style></head><body><div class="btn"><a href="#" style="display: block; color: #fff;">Click</a></div></body></html>"##;
     let result = inliner.inline(html).unwrap();
     assert!(
@@ -618,7 +618,7 @@ a {
 </body>
 </html>
     "#;
-    let inliner = CSSInliner::options()
+    let inliner = CssInliner::options()
         .keep_style_tags(false)
         .inline_style_tags(false)
         .build();
@@ -647,7 +647,7 @@ fn do_not_process_style_tag() {
     let options = InlineOptions::default()
         .inline_style_tags(false)
         .keep_style_tags(true);
-    let inliner = CSSInliner::new(options);
+    let inliner = CssInliner::new(options);
     let result = inliner.inline(&html).unwrap();
     assert_eq!(
         result,
@@ -664,7 +664,7 @@ fn do_not_process_and_remove_style_tag() {
     let options = InlineOptions::default()
         .keep_style_tags(false)
         .inline_style_tags(false);
-    let inliner = CSSInliner::new(options);
+    let inliner = CssInliner::new(options);
     let result = inliner.inline(&html).unwrap();
     assert_eq!(
         result,
@@ -682,7 +682,7 @@ fn do_not_process_and_remove_style_tag_but_keep_at_rules() {
         .keep_style_tags(false)
         .inline_style_tags(false)
         .keep_at_rules(true);
-    let inliner = CSSInliner::new(options);
+    let inliner = CssInliner::new(options);
     let result = inliner.inline(&html).unwrap();
     assert_eq!(
         result,
@@ -697,7 +697,7 @@ fn do_not_process_style_tag_but_inline_extra_css(keep_at_rules: bool, expected: 
         "@media (max-width: 767px) { h1 { padding: 0; } } h1 { background-color: blue; }",
         "<h1>Hello world!</h1>"
     );
-    let inliner = CSSInliner::options()
+    let inliner = CssInliner::options()
         .inline_style_tags(false)
         .keep_at_rules(keep_at_rules)
         .extra_css(Some(
@@ -711,7 +711,7 @@ fn do_not_process_style_tag_but_inline_extra_css(keep_at_rules: bool, expected: 
 #[test_case(true; "with keep_at_rules")]
 fn do_not_process_style_tag_but_inline_linked_stylesheet(keep_at_rules: bool) {
     let html = r#"<html><head><link href="tests/external.css" rel="stylesheet"><style>h1 { background-color: blue; }</style></head><body><h1>Hello world!</h1></body></html>"#;
-    let inliner = CSSInliner::options()
+    let inliner = CssInliner::options()
         .inline_style_tags(false)
         .keep_at_rules(keep_at_rules)
         .build();
@@ -723,7 +723,7 @@ fn do_not_process_style_tag_but_inline_linked_stylesheet(keep_at_rules: bool) {
 
 #[test]
 fn do_not_process_style_tag_but_inline_fragment_css() {
-    let inliner = CSSInliner::options().inline_style_tags(false).build();
+    let inliner = CssInliner::options().inline_style_tags(false).build();
     assert_eq!(
         inliner
             .inline_fragment(
@@ -850,7 +850,7 @@ fn keep_multiple_at_rules() {
     "#;
 
     let options = InlineOptions::default().keep_at_rules(true);
-    let inliner = CSSInliner::new(options);
+    let inliner = CssInliner::new(options);
     let result = inliner.inline(html).unwrap();
     assert_eq!(
         result,
@@ -886,7 +886,7 @@ fn keep_at_rules_without_block() {
     "#;
 
     let options = InlineOptions::default().keep_at_rules(true);
-    let inliner = CSSInliner::new(options);
+    let inliner = CssInliner::new(options);
     let result = inliner.inline(html).unwrap();
     assert_eq!(
         result,
@@ -907,7 +907,7 @@ fn extra_css() {
     let options = InlineOptions::default()
         .inline_style_tags(false)
         .extra_css(Some("h1 {background-color: green;}".into()));
-    let inliner = CSSInliner::new(options);
+    let inliner = CssInliner::new(options);
     let result = inliner.inline(&html).unwrap();
     assert_eq!(
         result,
@@ -917,7 +917,7 @@ fn extra_css() {
 
 #[test]
 fn extra_css_with_escaped_property_name() {
-    let inliner = CSSInliner::options()
+    let inliner = CssInliner::options()
         .extra_css(Some(r"h1 { c\olor: green }".into()))
         .build();
     assert_eq!(
@@ -1080,7 +1080,7 @@ h2 { color: red; }
 <h2>Smaller Text</h2>
 </body>
 </html>"#;
-    let inliner = CSSInliner::options()
+    let inliner = CssInliner::options()
         .base_url(Some(Url::parse("http://127.0.0.1:1234").unwrap()))
         .build();
     let inlined = inliner.inline(html);
@@ -1110,7 +1110,7 @@ h2 { color: red; }
 <h2>Smaller Text</h2>
 </body>
 </html>"#;
-    let inliner = CSSInliner::options()
+    let inliner = CssInliner::options()
         .base_url(Some(Url::parse("http://127.0.0.1:1234").unwrap()))
         .build();
     let inlined = inliner.inline(html);
@@ -1141,7 +1141,7 @@ h2 { color: red; }
 </body>
 </html>"#;
     let options = InlineOptions::default().base_url(Some(Url::parse("file://tests/").unwrap()));
-    let inliner = CSSInliner::new(options);
+    let inliner = CssInliner::new(options);
     let inlined = inliner.inline(html);
     assert_file(
         inlined,
@@ -1172,7 +1172,7 @@ fn file_scheme_absolute_path() {
 </body>
 </html>"#;
     let options = InlineOptions::default().base_url(Some(base_url));
-    let inlined = CSSInliner::new(options).inline(html);
+    let inlined = CssInliner::new(options).inline(html);
     assert_file(
         inlined,
         r#"<body>
@@ -1185,7 +1185,7 @@ fn file_scheme_absolute_path() {
 #[test]
 fn use_builder() {
     let url = Url::parse("https://api.example.com").unwrap();
-    let _ = CSSInliner::options()
+    let _ = CssInliner::options()
         .keep_style_tags(true)
         .base_url(Some(url))
         .load_remote_stylesheets(false)
@@ -1206,7 +1206,7 @@ fn inline_to() {
 
 #[test]
 fn keep_style_tags() {
-    let inliner = CSSInliner::options().keep_style_tags(true).build();
+    let inliner = CssInliner::options().keep_style_tags(true).build();
     let html = r#"
 <html>
 <head>
@@ -1226,7 +1226,7 @@ h2 { color: red; }
 #[test_case(false, r#"<html><head></head><body><svg><rect class="bar" style="fill: red;"></rect></svg><p class="bar" style="fill: red;"></p></body></html>"#; "removed")]
 #[test_case(true, r#"<html><head></head><body><svg><style>.bar { fill: red; }</style><rect class="bar" style="fill: red;"></rect></svg><p class="bar" style="fill: red;"></p></body></html>"#; "kept")]
 fn svg_style_tag(keep_style_tags: bool, expected: &str) {
-    let inliner = CSSInliner::options()
+    let inliner = CssInliner::options()
         .keep_style_tags(keep_style_tags)
         .build();
     let html = r#"<html><head></head><body><svg><style>.bar { fill: red; }</style><rect class="bar"></rect></svg><p class="bar"></p></body></html>"#;
@@ -1235,7 +1235,7 @@ fn svg_style_tag(keep_style_tags: bool, expected: &str) {
 
 #[test]
 fn keep_link_tags() {
-    let inliner = CSSInliner::options()
+    let inliner = CssInliner::options()
         .base_url(Some(Url::parse("http://127.0.0.1:1234").unwrap()))
         .keep_link_tags(true)
         .build();
@@ -1257,7 +1257,7 @@ fn keep_link_tags() {
 
 #[test]
 fn keep_at_rules() {
-    let inliner = CSSInliner::options().keep_at_rules(true).build();
+    let inliner = CssInliner::options().keep_at_rules(true).build();
     let html = r#"
 <html>
 <head>
@@ -1278,7 +1278,7 @@ p { margin: 10px; }
 
 #[test]
 fn keep_at_rules_from_extra_css_with_reused_inliner() {
-    let inliner = CSSInliner::options()
+    let inliner = CssInliner::options()
         .keep_at_rules(true)
         .extra_css(Some("@media (max-width: 600px) { p { margin: 0 } }".into()))
         .build();
@@ -1299,7 +1299,7 @@ fn keep_at_rules_from_extra_css_with_reused_inliner() {
 
 #[test]
 fn minify_css() {
-    let inliner = CSSInliner::options().minify_css(true).build();
+    let inliner = CssInliner::options().minify_css(true).build();
     let html = r#"
 <html>
 <head>
@@ -1418,7 +1418,7 @@ h2 { color: red; }
 
     let hits = Arc::new(Mutex::new(0));
 
-    let inliner = CSSInliner::options()
+    let inliner = CssInliner::options()
         .resolver(Arc::new(CustomStylesheetResolver { hits: hits.clone() }))
         .cache(css_inline::StylesheetCache::new(
             NonZeroUsize::new(3).unwrap(),
@@ -1441,7 +1441,7 @@ h2 { color: red; }
 #[test]
 #[cfg(feature = "stylesheet-cache")]
 fn debug_output_with_cache() {
-    let inliner = CSSInliner::options()
+    let inliner = CssInliner::options()
         .cache(StylesheetCache::new(NonZeroUsize::new(3).unwrap()))
         .build();
     assert!(format!("{inliner:?}").contains("cache: Some(StylesheetCache { size: 3 })"));
@@ -1452,14 +1452,14 @@ fn debug_output_with_cache() {
 fn test_disable_cache() {
     use std::num::NonZeroUsize;
 
-    let inliner = CSSInliner::options()
+    let inliner = CssInliner::options()
         .cache(css_inline::StylesheetCache::new(
             NonZeroUsize::new(3).unwrap(),
         ))
         .cache(None)
         .build();
     let debug = format!("{inliner:?}");
-    assert_eq!(debug, "CSSInliner { options: InlineOptions { inline_style_tags: true, keep_style_tags: false, keep_link_tags: false, base_url: None, load_remote_stylesheets: true, cache: None, extra_css: None, preallocate_node_capacity: 32, remove_inlined_selectors: false, remove_unused_at_rules: false, apply_width_attributes: false, apply_height_attributes: false, resolve_css_variables: false, media_type: None, keep_classes: true, keep_ids: true, rewrite_urls_against: None, .. } }");
+    assert_eq!(debug, "CssInliner { options: InlineOptions { inline_style_tags: true, keep_style_tags: false, keep_link_tags: false, base_url: None, load_remote_stylesheets: true, cache: None, extra_css: None, preallocate_node_capacity: 32, remove_inlined_selectors: false, remove_unused_at_rules: false, apply_width_attributes: false, apply_height_attributes: false, resolve_css_variables: false, media_type: None, keep_classes: true, keep_ids: true, rewrite_urls_against: None, .. } }");
 }
 
 #[test]
@@ -1476,7 +1476,7 @@ fn test_resolver_without_implementation() {
 
     impl css_inline::StylesheetResolver for CustomStylesheetResolver {}
 
-    let inliner = CSSInliner::options()
+    let inliner = CssInliner::options()
         .resolver(Arc::new(CustomStylesheetResolver))
         .build();
 
@@ -1574,7 +1574,7 @@ fn inline_fragment_empty() {
 
 #[test]
 fn inline_fragment_keep_at_rules() {
-    let inliner = CSSInliner::options().keep_at_rules(true).build();
+    let inliner = CssInliner::options().keep_at_rules(true).build();
     let error = inliner.inline_fragment(FRAGMENT, CSS).unwrap_err();
     assert_eq!(
         error.to_string(),
@@ -1584,7 +1584,7 @@ fn inline_fragment_keep_at_rules() {
 
 #[test]
 fn inline_fragment_keep_style_and_link_tags() {
-    let inliner = CSSInliner::options()
+    let inliner = CssInliner::options()
         .keep_style_tags(true)
         .keep_link_tags(true)
         .load_remote_stylesheets(false)
@@ -1860,7 +1860,7 @@ fn class_attribute_selector(selector: &str, padding: &str, large: bool) {
 #[test_case(""; "small")]
 #[test_case(PADDING; "large")]
 fn remove_inlined_selectors_class_attribute_substring(padding: &str) {
-    let inliner = CSSInliner::options().remove_inlined_selectors(true).build();
+    let inliner = CssInliner::options().remove_inlined_selectors(true).build();
     let html = format!(
         r#"<html><head><style>[class*="col-"] {{ color: red; }}</style></head><body><!--{padding}--><div class="col-6">Test</div></body></html>"#
     );
@@ -1871,7 +1871,7 @@ fn remove_inlined_selectors_class_attribute_substring(padding: &str) {
 
 #[test]
 fn keep_classes_document() {
-    let inliner = CSSInliner::options().keep_classes(false).build();
+    let inliner = CssInliner::options().keep_classes(false).build();
     let html = r#"<html><head><style>.a { color: blue; }</style></head><body><h1 class="a b">Test</h1><p class="c">Text</p></body></html>"#;
     let result = inliner.inline(html).unwrap();
     assert_eq!(
@@ -1882,7 +1882,7 @@ fn keep_classes_document() {
 
 #[test]
 fn keep_classes_fragment() {
-    let inliner = CSSInliner::options().keep_classes(false).build();
+    let inliner = CssInliner::options().keep_classes(false).build();
     let result = inliner
         .inline_fragment(
             r#"<main class="m"><h1 class="a">Test</h1></main>"#,
@@ -1903,13 +1903,13 @@ fn keep_classes_fragment() {
     "between attributes"
 )]
 fn keep_ids_document(html: &str, expected: &str) {
-    let inliner = CSSInliner::options().keep_ids(false).build();
+    let inliner = CssInliner::options().keep_ids(false).build();
     assert_eq!(inliner.inline(html).unwrap(), expected);
 }
 
 #[test]
 fn keep_ids_fragment() {
-    let inliner = CSSInliner::options().keep_ids(false).build();
+    let inliner = CssInliner::options().keep_ids(false).build();
     let result = inliner
         .inline_fragment(
             r#"<main id="m"><h1 id="a">Test</h1></main>"#,
@@ -1919,8 +1919,8 @@ fn keep_ids_fragment() {
     assert_eq!(result, r#"<main><h1 style="color: blue;">Test</h1></main>"#);
 }
 
-fn absolute_urls_inliner() -> CSSInliner<'static> {
-    CSSInliner::options()
+fn absolute_urls_inliner() -> CssInliner<'static> {
+    CssInliner::options()
         .rewrite_urls_against(Some(
             Url::parse("https://example.com/mail/").expect("Invalid URL"),
         ))
@@ -2013,7 +2013,7 @@ fn rewrite_urls_against_attributes(fragment: &str, expected: &str) {
 #[test_case(r#"<div class="a">A</div>"#, ".a { background: url(img/a.png) }", r#"<div class="a" style="background: url(img/a.png);">A</div>"#; "inlined rule")]
 #[test_case(r#"<div class="a" style="color: red">A</div>"#, r#".a { background: url("img/a.png") }"#, r#"<div class="a" style="background: url('img/a.png');color: red">A</div>"#; "merged with existing style")]
 fn rewrite_urls_against_unset(fragment: &str, css: &str, expected: &str) {
-    let result = CSSInliner::default()
+    let result = CssInliner::default()
         .inline_fragment(fragment, css)
         .expect("Inlining failed");
     assert_eq!(result, expected);
@@ -2030,7 +2030,7 @@ fn rewrite_urls_against_inlined_styles(fragment: &str, css: &str, expected: &str
 
 #[test]
 fn rewrite_urls_against_document() {
-    let inliner = CSSInliner::options()
+    let inliner = CssInliner::options()
         .keep_style_tags(true)
         .rewrite_urls_against(Some(
             Url::parse("https://example.com/mail/").expect("Invalid URL"),
@@ -2046,7 +2046,7 @@ fn rewrite_urls_against_document() {
 
 #[test]
 fn rewrite_urls_against_ignored_style_tag() {
-    let inliner = CSSInliner::options()
+    let inliner = CssInliner::options()
         .keep_style_tags(true)
         .rewrite_urls_against(Some(
             Url::parse("https://example.com/mail/").expect("Invalid URL"),
@@ -2062,7 +2062,7 @@ fn rewrite_urls_against_ignored_style_tag() {
 
 #[test]
 fn rewrite_urls_against_kept_style_tag_strings_and_comments() {
-    let inliner = CSSInliner::options()
+    let inliner = CssInliner::options()
         .keep_style_tags(true)
         .rewrite_urls_against(Some(
             Url::parse("https://example.com/mail/").expect("Invalid URL"),
@@ -2081,7 +2081,7 @@ fn rewrite_urls_against_kept_style_tag_strings_and_comments() {
 #[test_case(r#"<div style='background: url("a.png")'>A</div>"#, r#"<div style="background: url(&quot;https://example.com/it's(1)/a&amp;b/a.png&quot;)">A</div>"#; "double quotes")]
 #[test_case(r#"<a href="a.png">A</a>"#, r#"<a href="https://example.com/it's(1)/a&amp;b/a.png">A</a>"#; "attribute")]
 fn rewrite_urls_against_base_with_css_delimiters(fragment: &str, expected: &str) {
-    let result = CSSInliner::options()
+    let result = CssInliner::options()
         .rewrite_urls_against(Some(
             Url::parse("https://example.com/it's(1)/a&b/").expect("Invalid URL"),
         ))
@@ -2093,7 +2093,7 @@ fn rewrite_urls_against_base_with_css_delimiters(fragment: &str, expected: &str)
 
 #[test]
 fn rewrite_urls_against_at_rules() {
-    let inliner = CSSInliner::options()
+    let inliner = CssInliner::options()
         .keep_at_rules(true)
         .rewrite_urls_against(Some(
             Url::parse("https://example.com/mail/").expect("Invalid URL"),
@@ -2109,7 +2109,7 @@ fn rewrite_urls_against_at_rules() {
 
 #[test]
 fn remove_inlined_selectors_basic() {
-    let inliner = CSSInliner::options().remove_inlined_selectors(true).build();
+    let inliner = CssInliner::options().remove_inlined_selectors(true).build();
     let html =
         r#"<html><head><style>h1 { color: blue; }</style></head><body><h1>Test</h1></body></html>"#;
     let result = inliner.inline(html).unwrap();
@@ -2121,7 +2121,7 @@ fn remove_inlined_selectors_basic() {
 
 #[test]
 fn remove_inlined_selectors_partial() {
-    let inliner = CSSInliner::options().remove_inlined_selectors(true).build();
+    let inliner = CssInliner::options().remove_inlined_selectors(true).build();
     let html = r#"<html><head><style>
 h1 { color: blue; }
 h2 { color: red; }
@@ -2135,7 +2135,7 @@ h2 { color: red; }
 
 #[test]
 fn remove_inlined_selectors_multiple_blocks() {
-    let inliner = CSSInliner::options().remove_inlined_selectors(true).build();
+    let inliner = CssInliner::options().remove_inlined_selectors(true).build();
     let html = r#"<html><head>
 <style>h1 { color: blue; }</style>
 <style>h2 { color: red; }</style>
@@ -2149,7 +2149,7 @@ fn remove_inlined_selectors_multiple_blocks() {
 
 #[test]
 fn remove_inlined_selectors_comma_separated() {
-    let inliner = CSSInliner::options().remove_inlined_selectors(true).build();
+    let inliner = CssInliner::options().remove_inlined_selectors(true).build();
     let html = r#"<html><head><style>.a, .b { color: blue; }</style></head><body><div class="a">Test</div></body></html>"#;
     let result = inliner.inline(html).unwrap();
     assert_eq!(
@@ -2160,7 +2160,7 @@ fn remove_inlined_selectors_comma_separated() {
 
 #[test]
 fn remove_inlined_selectors_with_at_rules() {
-    let inliner = CSSInliner::options()
+    let inliner = CssInliner::options()
         .remove_inlined_selectors(true)
         .keep_at_rules(true)
         .build();
@@ -2210,7 +2210,7 @@ fn remove_inlined_selectors_with_keep_at_rules_writes_at_rules_once(
     keep_style_tags: bool,
     expected_head: &str,
 ) {
-    let inliner = CSSInliner::options()
+    let inliner = CssInliner::options()
         .keep_at_rules(true)
         .remove_inlined_selectors(true)
         .keep_style_tags(keep_style_tags)
@@ -2227,7 +2227,7 @@ fn remove_inlined_selectors_with_keep_at_rules_writes_at_rules_once(
 #[test]
 fn remove_inlined_selectors_with_keep_at_rules_keeps_extra_css_at_rules() {
     // `extra_css` has no `<style>` block, so its `@`-rules still go to a new one.
-    let inliner = CSSInliner::options()
+    let inliner = CssInliner::options()
         .keep_at_rules(true)
         .remove_inlined_selectors(true)
         .extra_css(Some("@media print { p { color: red } }".into()))
@@ -2263,7 +2263,7 @@ fn keep_style_tags_with_keep_at_rules_writes_at_rules_once(
     inline_style_tags: bool,
     expected_body: &str,
 ) {
-    let inliner = CSSInliner::options()
+    let inliner = CssInliner::options()
         .keep_at_rules(true)
         .keep_style_tags(true)
         .inline_style_tags(inline_style_tags)
@@ -2278,7 +2278,7 @@ fn keep_style_tags_with_keep_at_rules_writes_at_rules_once(
 #[test]
 fn keep_style_tags_with_keep_at_rules_keeps_extra_css_at_rules() {
     // `extra_css` has no `<style>` block, so its `@`-rules still go to a new one.
-    let inliner = CSSInliner::options()
+    let inliner = CssInliner::options()
         .keep_at_rules(true)
         .keep_style_tags(true)
         .extra_css(Some("@media print { p { color: red } }".into()))
@@ -2292,7 +2292,7 @@ fn keep_style_tags_with_keep_at_rules_keeps_extra_css_at_rules() {
 
 #[test]
 fn keep_style_tags_and_remove_inlined_selectors_with_keep_at_rules_keeps_extra_css_at_rules() {
-    let inliner = CSSInliner::options()
+    let inliner = CssInliner::options()
         .keep_at_rules(true)
         .keep_style_tags(true)
         .remove_inlined_selectors(true)
@@ -2307,7 +2307,7 @@ fn keep_style_tags_and_remove_inlined_selectors_with_keep_at_rules_keeps_extra_c
 
 #[test]
 fn remove_inlined_selectors_with_at_rules_in_fragment() {
-    let inliner = CSSInliner::options()
+    let inliner = CssInliner::options()
         .remove_inlined_selectors(true)
         .keep_style_tags(true)
         .build();
@@ -2324,7 +2324,7 @@ p { color: black; }
 
 #[test]
 fn remove_inlined_selectors_with_keep_style_tags() {
-    let inliner = CSSInliner::options()
+    let inliner = CssInliner::options()
         .remove_inlined_selectors(true)
         .keep_style_tags(true)
         .build();
@@ -2339,7 +2339,7 @@ fn remove_inlined_selectors_with_keep_style_tags() {
 
 #[test]
 fn remove_inlined_selectors_empty_result() {
-    let inliner = CSSInliner::options().remove_inlined_selectors(true).build();
+    let inliner = CssInliner::options().remove_inlined_selectors(true).build();
     let html = r#"<html><head><style>h1 { color: blue; } p { color: red; }</style></head><body><h1>Test</h1><p>Para</p></body></html>"#;
     let result = inliner.inline(html).unwrap();
     assert_eq!(
@@ -2350,7 +2350,7 @@ fn remove_inlined_selectors_empty_result() {
 
 #[test]
 fn remove_inlined_selectors_no_match() {
-    let inliner = CSSInliner::options().remove_inlined_selectors(true).build();
+    let inliner = CssInliner::options().remove_inlined_selectors(true).build();
     let html = r#"<html><head><style>.nonexistent { color: blue; }</style></head><body><h1>Test</h1></body></html>"#;
     let result = inliner.inline(html).unwrap();
     assert_eq!(
@@ -2361,7 +2361,7 @@ fn remove_inlined_selectors_no_match() {
 
 #[test]
 fn remove_inlined_selectors_disabled() {
-    let inliner = CSSInliner::options()
+    let inliner = CssInliner::options()
         .remove_inlined_selectors(false)
         .build();
     let html =
@@ -2375,7 +2375,7 @@ fn remove_inlined_selectors_disabled() {
 
 #[test]
 fn remove_inlined_selectors_multiple_unmatched_after_removal() {
-    let inliner = CSSInliner::options().remove_inlined_selectors(true).build();
+    let inliner = CssInliner::options().remove_inlined_selectors(true).build();
     // h1 matches and gets removed, .a and .b don't match and need to be comma-joined
     let html = r#"<html><head><style>h1, .a, .b { color: blue; }</style></head><body><h1>Test</h1></body></html>"#;
     let result = inliner.inline(html).unwrap();
@@ -2387,7 +2387,7 @@ fn remove_inlined_selectors_multiple_unmatched_after_removal() {
 
 #[test]
 fn remove_inlined_selectors_empty_selector_in_list() {
-    let inliner = CSSInliner::options().remove_inlined_selectors(true).build();
+    let inliner = CssInliner::options().remove_inlined_selectors(true).build();
     let html = r#"<html><head><style>.a, , .b { color: blue; }</style></head><body><h1>Test</h1></body></html>"#;
     let result = inliner.inline(html).unwrap();
     assert_eq!(
@@ -2398,7 +2398,7 @@ fn remove_inlined_selectors_empty_selector_in_list() {
 
 #[test]
 fn remove_inlined_selectors_only_at_rules() {
-    let inliner = CSSInliner::options()
+    let inliner = CssInliner::options()
         .remove_inlined_selectors(true)
         .keep_at_rules(true)
         .build();
@@ -2409,7 +2409,7 @@ fn remove_inlined_selectors_only_at_rules() {
 
 #[test]
 fn remove_inlined_selectors_no_style_tags() {
-    let inliner = CSSInliner::options().remove_inlined_selectors(true).build();
+    let inliner = CssInliner::options().remove_inlined_selectors(true).build();
     let html = r#"<html><head></head><body><h1>Test</h1></body></html>"#;
     let result = inliner.inline(html).unwrap();
     assert_eq!(
@@ -2420,7 +2420,7 @@ fn remove_inlined_selectors_no_style_tags() {
 
 #[test]
 fn remove_inlined_selectors_all_matched_removes_style() {
-    let inliner = CSSInliner::options().remove_inlined_selectors(true).build();
+    let inliner = CssInliner::options().remove_inlined_selectors(true).build();
     let html = r#"<html><head><style>h1, p { color: blue; }</style></head><body><h1>Title</h1><p>Text</p></body></html>"#;
     let result = inliner.inline(html).unwrap();
     assert_eq!(
@@ -2431,7 +2431,7 @@ fn remove_inlined_selectors_all_matched_removes_style() {
 
 #[test]
 fn remove_inlined_selectors_keep_style_tags_partial() {
-    let inliner = CSSInliner::options()
+    let inliner = CssInliner::options()
         .remove_inlined_selectors(true)
         .keep_style_tags(true)
         .build();
@@ -2522,7 +2522,7 @@ fn remove_inlined_selectors_rebuilds_style_content(
     minify_css: bool,
     expected: &str,
 ) {
-    let inliner = CSSInliner::options()
+    let inliner = CssInliner::options()
         .remove_inlined_selectors(true)
         .keep_at_rules(keep_at_rules)
         .keep_style_tags(keep_style_tags)
@@ -2534,7 +2534,7 @@ fn remove_inlined_selectors_rebuilds_style_content(
 
 #[test]
 fn remove_inlined_selectors_empty_style_tag() {
-    let inliner = CSSInliner::options()
+    let inliner = CssInliner::options()
         .remove_inlined_selectors(true)
         .keep_style_tags(true)
         .build();
@@ -2560,7 +2560,7 @@ fn make_large_html(style: &str) -> String {
 #[test]
 fn remove_inlined_selectors_nonexistent_class_with_indexes() {
     // Tests the anchor_exists fast path for class selectors
-    let inliner = CSSInliner::options().remove_inlined_selectors(true).build();
+    let inliner = CssInliner::options().remove_inlined_selectors(true).build();
     let html = make_large_html(".nonexistent { color: blue; }");
     let result = inliner.inline(&html).unwrap();
     // Class doesn't exist, selector should be kept
@@ -2570,7 +2570,7 @@ fn remove_inlined_selectors_nonexistent_class_with_indexes() {
 #[test]
 fn remove_inlined_selectors_nonexistent_id_with_indexes() {
     // Tests the anchor_exists fast path for ID selectors
-    let inliner = CSSInliner::options().remove_inlined_selectors(true).build();
+    let inliner = CssInliner::options().remove_inlined_selectors(true).build();
     let html = make_large_html("#nonexistent { color: blue; }");
     let result = inliner.inline(&html).unwrap();
     // ID doesn't exist, selector should be kept
@@ -2580,7 +2580,7 @@ fn remove_inlined_selectors_nonexistent_id_with_indexes() {
 #[test]
 fn remove_inlined_selectors_nonexistent_tag_with_indexes() {
     // Tests the anchor_exists fast path for tag selectors
-    let inliner = CSSInliner::options().remove_inlined_selectors(true).build();
+    let inliner = CssInliner::options().remove_inlined_selectors(true).build();
     let html = make_large_html("article { color: blue; }");
     let result = inliner.inline(&html).unwrap();
     // Tag doesn't exist, selector should be kept
@@ -2590,7 +2590,7 @@ fn remove_inlined_selectors_nonexistent_tag_with_indexes() {
 #[test]
 fn remove_inlined_selectors_mixed_existent_nonexistent_with_indexes() {
     // Tests mixed selectors: one matches via anchor_exists, one doesn't
-    let inliner = CSSInliner::options().remove_inlined_selectors(true).build();
+    let inliner = CssInliner::options().remove_inlined_selectors(true).build();
     let html = make_large_html("h1 { color: blue; } .nonexistent { color: red; }");
     let result = inliner.inline(&html).unwrap();
     // h1 exists and matches, so its selector is removed and style is inlined
@@ -2602,7 +2602,7 @@ fn remove_inlined_selectors_mixed_existent_nonexistent_with_indexes() {
 #[test]
 fn remove_inlined_selectors_comma_list_with_nonexistent_anchor() {
     // Tests comma-separated selectors where one anchor doesn't exist
-    let inliner = CSSInliner::options().remove_inlined_selectors(true).build();
+    let inliner = CssInliner::options().remove_inlined_selectors(true).build();
     let html = make_large_html("h1, .nonexistent { color: blue; }");
     let result = inliner.inline(&html).unwrap();
     // h1 matches and gets inlined
@@ -2616,7 +2616,7 @@ fn remove_inlined_selectors_universal_and_attribute_selectors_with_indexes() {
     // Tests selectors that hit the `_ => true` branch in anchor_exists:
     // universal (*), attribute ([), pseudo-class (:)
     // These all return true from anchor_exists, so they proceed to normal matching
-    let inliner = CSSInliner::options().remove_inlined_selectors(true).build();
+    let inliner = CssInliner::options().remove_inlined_selectors(true).build();
 
     // Universal selector - matches all elements, gets inlined and removed
     let html = make_large_html("* { margin: 0; }");
@@ -2640,7 +2640,7 @@ fn remove_inlined_selectors_universal_and_attribute_selectors_with_indexes() {
 #[test]
 fn remove_inlined_selectors_nonexistent_attribute_with_indexes() {
     // No element has the attribute, so the index has no candidates
-    let inliner = CSSInliner::options().remove_inlined_selectors(true).build();
+    let inliner = CssInliner::options().remove_inlined_selectors(true).build();
     let html = make_large_html("[data-nonexistent] { color: blue; }");
     let result = inliner.inline(&html).unwrap();
     assert!(result.contains("[data-nonexistent] { color: blue; }"));
@@ -2650,7 +2650,7 @@ fn remove_inlined_selectors_nonexistent_attribute_with_indexes() {
 #[test]
 fn remove_inlined_selectors_nonexistent_inner_names_with_indexes() {
     // The leftmost part exists, but a later one does not
-    let inliner = CSSInliner::options().remove_inlined_selectors(true).build();
+    let inliner = CssInliner::options().remove_inlined_selectors(true).build();
     let html =
         make_large_html("h1.nonexistent { color: blue; } body .nonexistent h1 { color: red; }");
     let result = inliner.inline(&html).unwrap();
@@ -2663,7 +2663,7 @@ fn remove_inlined_selectors_nonexistent_inner_names_with_indexes() {
 fn remove_inlined_selectors_invalid_identifier_with_indexes() {
     // Tests edge case where selector starts with . or # but has no valid identifier
     // CSS parser may reject these, but anchor_exists handles them defensively
-    let inliner = CSSInliner::options().remove_inlined_selectors(true).build();
+    let inliner = CssInliner::options().remove_inlined_selectors(true).build();
 
     // Empty class name after dot - extract_identifier returns None, anchor_exists returns true
     // These are invalid CSS but we handle them gracefully
@@ -2677,7 +2677,7 @@ fn remove_inlined_selectors_invalid_identifier_with_indexes() {
 
 #[test]
 fn apply_width_attribute_img() {
-    let inliner = CSSInliner::options().apply_width_attributes(true).build();
+    let inliner = CssInliner::options().apply_width_attributes(true).build();
     let html = r#"<html><head><style>img { width: 100px; }</style></head><body><img src="test.jpg"></body></html>"#;
     let result = inliner.inline(html).unwrap();
     assert!(result.contains(r#"width="100""#));
@@ -2686,7 +2686,7 @@ fn apply_width_attribute_img() {
 
 #[test]
 fn apply_height_attribute_img() {
-    let inliner = CSSInliner::options().apply_height_attributes(true).build();
+    let inliner = CssInliner::options().apply_height_attributes(true).build();
     let html = r#"<html><head><style>img { height: 50px; }</style></head><body><img src="test.jpg"></body></html>"#;
     let result = inliner.inline(html).unwrap();
     assert!(result.contains(r#"height="50""#));
@@ -2695,7 +2695,7 @@ fn apply_height_attribute_img() {
 
 #[test]
 fn apply_both_dimension_attributes_img() {
-    let inliner = CSSInliner::options()
+    let inliner = CssInliner::options()
         .apply_width_attributes(true)
         .apply_height_attributes(true)
         .build();
@@ -2708,7 +2708,7 @@ fn apply_both_dimension_attributes_img() {
 #[test]
 fn apply_width_percent_table() {
     // Tables support percentages
-    let inliner = CSSInliner::options().apply_width_attributes(true).build();
+    let inliner = CssInliner::options().apply_width_attributes(true).build();
     let html = r#"<html><head><style>table { width: 100%; }</style></head><body><table></table></body></html>"#;
     let result = inliner.inline(html).unwrap();
     assert!(result.contains(r#"width="100%""#));
@@ -2717,7 +2717,7 @@ fn apply_width_percent_table() {
 #[test]
 fn apply_width_percent_td() {
     // TD supports percentages
-    let inliner = CSSInliner::options().apply_width_attributes(true).build();
+    let inliner = CssInliner::options().apply_width_attributes(true).build();
     let html = r#"<html><head><style>td { width: 50%; }</style></head><body><table><tr><td></td></tr></table></body></html>"#;
     let result = inliner.inline(html).unwrap();
     assert!(result.contains(r#"width="50%""#));
@@ -2726,7 +2726,7 @@ fn apply_width_percent_td() {
 #[test]
 fn apply_width_percent_th() {
     // TH supports percentages
-    let inliner = CSSInliner::options().apply_width_attributes(true).build();
+    let inliner = CssInliner::options().apply_width_attributes(true).build();
     let html = r#"<html><head><style>th { width: 25%; }</style></head><body><table><tr><th></th></tr></table></body></html>"#;
     let result = inliner.inline(html).unwrap();
     assert!(result.contains(r#"width="25%""#));
@@ -2735,7 +2735,7 @@ fn apply_width_percent_th() {
 #[test]
 fn apply_width_percent_img_ignored() {
     // IMG does NOT support percentages - should not add attribute
-    let inliner = CSSInliner::options().apply_width_attributes(true).build();
+    let inliner = CssInliner::options().apply_width_attributes(true).build();
     let html = r#"<html><head><style>img { width: 100%; }</style></head><body><img src="test.jpg"></body></html>"#;
     let result = inliner.inline(html).unwrap();
     assert!(!result.contains(r#" width=""#));
@@ -2746,7 +2746,7 @@ fn apply_width_percent_img_ignored() {
 #[test]
 fn skip_existing_width_attribute() {
     // Don't override existing HTML attributes
-    let inliner = CSSInliner::options().apply_width_attributes(true).build();
+    let inliner = CssInliner::options().apply_width_attributes(true).build();
     let html = r#"<html><head><style>img { width: 100px; }</style></head><body><img width="200"></body></html>"#;
     let result = inliner.inline(html).unwrap();
     assert!(result.contains(r#"width="200""#));
@@ -2756,7 +2756,7 @@ fn skip_existing_width_attribute() {
 #[test]
 fn skip_existing_height_attribute() {
     // Don't override existing HTML attributes
-    let inliner = CSSInliner::options().apply_height_attributes(true).build();
+    let inliner = CssInliner::options().apply_height_attributes(true).build();
     let html = r#"<html><head><style>img { height: 100px; }</style></head><body><img height="200"></body></html>"#;
     let result = inliner.inline(html).unwrap();
     assert!(result.contains(r#"height="200""#));
@@ -2766,7 +2766,7 @@ fn skip_existing_height_attribute() {
 #[test]
 fn ignore_complex_css_values() {
     // calc(), em, rem, etc. are not converted
-    let inliner = CSSInliner::options().apply_width_attributes(true).build();
+    let inliner = CssInliner::options().apply_width_attributes(true).build();
 
     // calc() - not supported
     let html = r#"<html><head><style>img { width: calc(100% - 20px); }</style></head><body><img></body></html>"#;
@@ -2798,7 +2798,7 @@ fn ignore_complex_css_values() {
 #[test]
 fn apply_auto_width() {
     // auto should be passed through
-    let inliner = CSSInliner::options().apply_width_attributes(true).build();
+    let inliner = CssInliner::options().apply_width_attributes(true).build();
     let html = r#"<html><head><style>img { width: auto; }</style></head><body><img></body></html>"#;
     let result = inliner.inline(html).unwrap();
     assert!(result.contains(r#"width="auto""#));
@@ -2807,7 +2807,7 @@ fn apply_auto_width() {
 #[test]
 fn apply_unitless_width() {
     // Unitless values should work (treated as pixels)
-    let inliner = CSSInliner::options().apply_width_attributes(true).build();
+    let inliner = CssInliner::options().apply_width_attributes(true).build();
     let html = r#"<html><head><style>img { width: 100; }</style></head><body><img></body></html>"#;
     let result = inliner.inline(html).unwrap();
     assert!(result.contains(r#"width="100""#));
@@ -2826,7 +2826,7 @@ fn dimension_attributes_disabled_by_default() {
 #[test]
 fn dimension_attributes_on_unsupported_elements() {
     // Only table, td, th, img support dimension attributes
-    let inliner = CSSInliner::options()
+    let inliner = CssInliner::options()
         .apply_width_attributes(true)
         .apply_height_attributes(true)
         .build();
@@ -2839,7 +2839,7 @@ fn dimension_attributes_on_unsupported_elements() {
 #[test]
 fn dimension_attributes_decimal_values() {
     // Decimal values should work
-    let inliner = CSSInliner::options().apply_width_attributes(true).build();
+    let inliner = CssInliner::options().apply_width_attributes(true).build();
     let html =
         r#"<html><head><style>img { width: 100.5px; }</style></head><body><img></body></html>"#;
     let result = inliner.inline(html).unwrap();
@@ -2849,7 +2849,7 @@ fn dimension_attributes_decimal_values() {
 #[test]
 fn dimension_attributes_negative_values() {
     // Negative values are passed through (let the browser handle validity)
-    let inliner = CSSInliner::options().apply_width_attributes(true).build();
+    let inliner = CssInliner::options().apply_width_attributes(true).build();
     let html =
         r#"<html><head><style>img { width: -10px; }</style></head><body><img></body></html>"#;
     let result = inliner.inline(html).unwrap();
@@ -2859,7 +2859,7 @@ fn dimension_attributes_negative_values() {
 #[test]
 fn outlook_compatibility_example() {
     // Test simulating Outlook-compatible email HTML
-    let inliner = CSSInliner::options()
+    let inliner = CssInliner::options()
         .apply_width_attributes(true)
         .apply_height_attributes(true)
         .build();
@@ -2884,7 +2884,7 @@ fn outlook_compatibility_example() {
 #[test]
 fn apply_dimensions_all_supported_elements() {
     // Verify all supported elements (table, td, th, img) work together
-    let inliner = CSSInliner::options()
+    let inliner = CssInliner::options()
         .apply_width_attributes(true)
         .apply_height_attributes(true)
         .build();
@@ -2914,7 +2914,7 @@ fn apply_dimensions_all_supported_elements() {
 #[test]
 fn apply_zero_width_height() {
     // Zero values should be applied
-    let inliner = CSSInliner::options()
+    let inliner = CssInliner::options()
         .apply_width_attributes(true)
         .apply_height_attributes(true)
         .build();
@@ -2927,7 +2927,7 @@ fn apply_zero_width_height() {
 #[test]
 fn apply_width_with_important() {
     // !important declarations are converted to attributes (with !important stripped from the attribute value)
-    let inliner = CSSInliner::options().apply_width_attributes(true).build();
+    let inliner = CssInliner::options().apply_width_attributes(true).build();
     let html = r#"<html><head><style>img { width: 100px !important; }</style></head><body><img></body></html>"#;
     let result = inliner.inline(html).unwrap();
     // Width attribute is added with the numeric value (no !important)
@@ -2939,7 +2939,7 @@ fn apply_width_with_important() {
 #[test]
 fn apply_width_percent_with_important() {
     // !important percentage values for table elements
-    let inliner = CSSInliner::options().apply_width_attributes(true).build();
+    let inliner = CssInliner::options().apply_width_attributes(true).build();
     let html = r#"<html><head><style>table { width: 50% !important; }</style></head><body><table></table></body></html>"#;
     let result = inliner.inline(html).unwrap();
     // Width attribute is added with the percentage value (no !important)
@@ -2951,7 +2951,7 @@ fn apply_width_percent_with_important() {
 #[test]
 fn apply_width_specificity() {
     // More specific selector should win
-    let inliner = CSSInliner::options().apply_width_attributes(true).build();
+    let inliner = CssInliner::options().apply_width_attributes(true).build();
     let html = r#"<html><head><style>
         img { width: 50px; }
         img.large { width: 200px; }
@@ -2966,7 +2966,7 @@ fn apply_width_specificity() {
 fn apply_width_from_inline_style() {
     // Inline `style` wins over stylesheet rules (CSS cascade), and the dimension attribute
     // reflects that effective value.
-    let inliner = CSSInliner::options().apply_width_attributes(true).build();
+    let inliner = CssInliner::options().apply_width_attributes(true).build();
     let html = r#"<html><head><style>img { width: 50px; }</style></head><body><img style="width: 100px;"></body></html>"#;
     let result = inliner.inline(html).unwrap();
     // Effective (inline) value is used for the attribute
@@ -2978,7 +2978,7 @@ fn apply_width_from_inline_style() {
 fn apply_dimension_from_inline_style_only() {
     // Dimensions present only in the element's inline `style` attribute (no stylesheet rule)
     // still produce width/height attributes. See GH-725.
-    let inliner = CSSInliner::options()
+    let inliner = CssInliner::options()
         .apply_width_attributes(true)
         .apply_height_attributes(true)
         .build();
@@ -2993,7 +2993,7 @@ fn apply_dimension_from_inline_style_only() {
 fn apply_width_stylesheet_important_beats_inline() {
     // Cascade: stylesheet `!important` beats a normal inline declaration, so the
     // attribute reflects the stylesheet value (not the inline one).
-    let inliner = CSSInliner::options().apply_width_attributes(true).build();
+    let inliner = CssInliner::options().apply_width_attributes(true).build();
     let html = r#"<html><head><style>img { width: 50px !important; }</style></head><body><img style="width: 100px;"></body></html>"#;
     let result = inliner.inline(html).unwrap();
     assert!(result.contains(r#"width="50""#));
@@ -3002,7 +3002,7 @@ fn apply_width_stylesheet_important_beats_inline() {
 #[test]
 fn apply_width_inline_important_beats_stylesheet_important() {
     // Inline `!important` wins over stylesheet `!important`.
-    let inliner = CSSInliner::options().apply_width_attributes(true).build();
+    let inliner = CssInliner::options().apply_width_attributes(true).build();
     let html = r#"<html><head><style>img { width: 50px !important; }</style></head><body><img style="width: 100px !important;"></body></html>"#;
     let result = inliner.inline(html).unwrap();
     assert!(result.contains(r#"width="100""#));
@@ -3011,7 +3011,7 @@ fn apply_width_inline_important_beats_stylesheet_important() {
 #[test]
 fn ignore_shorthand_dimensions() {
     // Ensure we don't accidentally process shorthands like `border-width`
-    let inliner = CSSInliner::options().apply_width_attributes(true).build();
+    let inliner = CssInliner::options().apply_width_attributes(true).build();
     let html =
         r#"<html><head><style>img { border-width: 5px; }</style></head><body><img></body></html>"#;
     let result = inliner.inline(html).unwrap();
@@ -3043,7 +3043,7 @@ fn inline_fragment_structural_tags(input: &str, css: &str, expected: &str) {
 
 #[test]
 fn remove_inlined_selectors_keeps_at_rules() {
-    let inliner = CSSInliner::options().remove_inlined_selectors(true).build();
+    let inliner = CssInliner::options().remove_inlined_selectors(true).build();
     let html = r#"<html><head><style>h1 { color: blue; } @media (max-width: 600px) { h1 { font-size: 18px; } }</style></head><body><h1>Test</h1></body></html>"#;
     assert_eq!(
         inliner.inline(html).unwrap(),
@@ -3053,7 +3053,7 @@ fn remove_inlined_selectors_keeps_at_rules() {
 
 #[test]
 fn remove_inlined_selectors_keeps_at_rules_with_keep_style_tags() {
-    let inliner = CSSInliner::options()
+    let inliner = CssInliner::options()
         .remove_inlined_selectors(true)
         .keep_style_tags(true)
         .build();
@@ -3066,7 +3066,7 @@ fn remove_inlined_selectors_keeps_at_rules_with_keep_style_tags() {
 
 #[test]
 fn remove_inlined_selectors_keeps_source_order_with_at_rules() {
-    let inliner = CSSInliner::options().remove_inlined_selectors(true).build();
+    let inliner = CssInliner::options().remove_inlined_selectors(true).build();
     let html = r#"<html><head><style>h2 { color: red; } @media (max-width: 600px) { h1 { font-size: 18px; } } h3 { color: green; } h1 { color: blue; }</style></head><body><h1>Test</h1></body></html>"#;
     assert_eq!(
         inliner.inline(html).unwrap(),
@@ -3076,7 +3076,7 @@ fn remove_inlined_selectors_keeps_source_order_with_at_rules() {
 
 #[test]
 fn remove_inlined_selectors_keeps_at_rules_without_block() {
-    let inliner = CSSInliner::options().remove_inlined_selectors(true).build();
+    let inliner = CssInliner::options().remove_inlined_selectors(true).build();
     let html = r#"<html><head><style>@import url("print.css"); h1 { color: blue; }</style></head><body><h1>Test</h1></body></html>"#;
     assert_eq!(
         inliner.inline(html).unwrap(),
@@ -3087,7 +3087,7 @@ fn remove_inlined_selectors_keeps_at_rules_without_block() {
 #[test]
 #[allow(deprecated)]
 fn remove_inlined_selectors_without_inlining_style_tags_keeps_blocks() {
-    let inliner = CSSInliner::options()
+    let inliner = CssInliner::options()
         .remove_inlined_selectors(true)
         .inline_style_tags(false)
         .keep_at_rules(true)
@@ -3099,7 +3099,7 @@ fn remove_inlined_selectors_without_inlining_style_tags_keeps_blocks() {
 
 #[test]
 fn remove_inlined_selectors_keeps_at_rules_after_comments() {
-    let inliner = CSSInliner::options().remove_inlined_selectors(true).build();
+    let inliner = CssInliner::options().remove_inlined_selectors(true).build();
     let html = r#"<html><head><style>h1 { color: blue; } /* mobile */ @media (max-width: 600px) { h1 { font-size: 18px; } }</style></head><body><h1>Test</h1></body></html>"#;
     let inlined = inliner.inline(html).unwrap();
     assert!(
@@ -3111,7 +3111,7 @@ fn remove_inlined_selectors_keeps_at_rules_after_comments() {
 #[test]
 fn remove_inlined_selectors_ignores_at_rules_outside_style_tags() {
     // An `@`-rule from `extra_css` has no `<style>` block to stay in.
-    let inliner = CSSInliner::options()
+    let inliner = CssInliner::options()
         .remove_inlined_selectors(true)
         .extra_css(Some(
             "@media (max-width: 600px) { h1 { font-size: 18px; } }".into(),
@@ -3126,7 +3126,7 @@ fn remove_inlined_selectors_ignores_at_rules_outside_style_tags() {
 
 #[test]
 fn remove_inlined_selectors_ends_unterminated_at_rules_with_their_block() {
-    let inliner = CSSInliner::options().remove_inlined_selectors(true).build();
+    let inliner = CssInliner::options().remove_inlined_selectors(true).build();
     let html = r#"<html><head><style>h1 { color: blue; } @media (max-width: 600px) { h1 { font-size: 18px; }</style><style>h2 { color: green; }</style></head><body><h1>Test</h1><h2>Test</h2></body></html>"#;
     let inlined = inliner.inline(html).unwrap();
     assert!(
@@ -3138,7 +3138,7 @@ fn remove_inlined_selectors_ends_unterminated_at_rules_with_their_block() {
 #[test]
 fn remove_inlined_selectors_ignores_rejected_qualified_rules() {
     // A trailing selector without a block is rejected by the parser but is not an `@`-rule.
-    let inliner = CSSInliner::options().remove_inlined_selectors(true).build();
+    let inliner = CssInliner::options().remove_inlined_selectors(true).build();
     let html = r#"<html><head><style>h1 { color: blue; } @media (max-width: 600px) { h1 { font-size: 18px; } } h2</style></head><body><h1>Test</h1></body></html>"#;
     assert_eq!(
         inliner.inline(html).unwrap(),
@@ -3218,7 +3218,7 @@ fn selectors_with_names_outside_compounds(selector: &str, padding: &str, expecte
 fn assert_index_paths_agree(css: &str, body: &str, fragment: bool) {
     let padding = format!("<!--{PADDING}{PADDING}-->");
     for remove_inlined_selectors in [false, true] {
-        let inliner = CSSInliner::options()
+        let inliner = CssInliner::options()
             .remove_inlined_selectors(remove_inlined_selectors)
             .build();
         let run = |pad: &str| {
@@ -3374,7 +3374,7 @@ fn selector_list_top_level_commas(selectors: &str, body: &str, expected: &str, p
 #[test_case(""; "small")]
 #[test_case(PADDING; "large")]
 fn remove_inlined_selectors_keeps_unmatched_not_list(padding: &str) {
-    let inliner = CSSInliner::options().remove_inlined_selectors(true).build();
+    let inliner = CssInliner::options().remove_inlined_selectors(true).build();
     let html = format!(
         r#"<html><head><style>h1, .y:not(.a, .b) {{ color: red; }}</style></head><body><!--{padding}--><h1>T</h1><p class="y b">P</p></body></html>"#
     );
@@ -3480,7 +3480,7 @@ fn root_selector_fragment(padding: &str) {
 #[test_case("print", "@layer a, b; @layer b { p { color: blue } } @layer a { @media print { p { color: red } } }", r#"<p style="color: blue;">x</p>"#; "media inside earlier layer")]
 #[test_case("print", "@layer a { @media print { p { color: red } } } @layer b { @media screen { p { color: blue } } }", r#"<p style="color: red;">x</p>"#; "media inside layers")]
 fn media_type(media_type: &str, style: &str, expected: &str) {
-    let inliner = CSSInliner::options().media_type(media_type).build();
+    let inliner = CssInliner::options().media_type(media_type).build();
     assert_eq!(
         inliner.inline(&html!(style, "<p>x</p>")).unwrap(),
         html!(expected)
@@ -3508,7 +3508,7 @@ fn media_type(media_type: &str, style: &str, expected: &str) {
     "inside supports"
 )]
 fn media_type_with_keep_at_rules(style: &str, expected: &str) {
-    let inliner = CSSInliner::options()
+    let inliner = CssInliner::options()
         .media_type("print")
         .keep_at_rules(true)
         .build();
@@ -3517,7 +3517,7 @@ fn media_type_with_keep_at_rules(style: &str, expected: &str) {
 
 #[test]
 fn media_type_with_remove_inlined_selectors() {
-    let inliner = CSSInliner::options()
+    let inliner = CssInliner::options()
         .media_type("print")
         .remove_inlined_selectors(true)
         .build();
@@ -3543,7 +3543,7 @@ fn media_type_unset(keep_at_rules: bool, expected: &str) {
         "<p>x</p>"
     );
     let options = InlineOptions::default().keep_at_rules(keep_at_rules);
-    assert_eq!(CSSInliner::new(options).inline(&html).unwrap(), expected);
+    assert_eq!(CssInliner::new(options).inline(&html).unwrap(), expected);
 }
 
 #[test]
@@ -3558,14 +3558,14 @@ fn media_type_keeps_at_rules_of_ignored_style_tags_and_extra_css() {
         "<p>x</p>"
     );
     assert_eq!(
-        CSSInliner::new(options).inline(&html).unwrap(),
+        CssInliner::new(options).inline(&html).unwrap(),
         "<html><head><style>@media print { p { color: red } } @media screen { p { margin: 0 } } @media print { p { color: blue } } </style></head><body><p>x</p></body></html>"
     );
 }
 
 #[test]
 fn media_type_in_extra_css_and_fragments() {
-    let inliner = CSSInliner::options()
+    let inliner = CssInliner::options()
         .media_type("print")
         .extra_css(Some("@media print { p { color: red } }".into()))
         .build();
@@ -3616,7 +3616,7 @@ fn style_media_attribute(open_tag: &str, inlined: bool) {
 #[test_case("screen", false; "other type")]
 #[test_case("print and (min-width: 1px)", false; "type with feature")]
 fn style_media_attribute_with_media_type(media: &str, inlined: bool) {
-    let inliner = CSSInliner::options().media_type("print").build();
+    let inliner = CssInliner::options().media_type("print").build();
     let html = format!(
         r#"<html><head><style media="{media}">p {{ color: red }}</style></head><body><p>x</p></body></html>"#
     );
@@ -3657,14 +3657,14 @@ const RESPONSIVE: &str = r#"<html><head><style>p { color: red }</style><style me
 )]
 fn style_media_attribute_not_applying(options: InlineOptions, expected: &str) {
     assert_eq!(
-        CSSInliner::new(options).inline(RESPONSIVE).unwrap(),
+        CssInliner::new(options).inline(RESPONSIVE).unwrap(),
         expected
     );
 }
 
 #[test]
 fn style_media_attribute_keeps_nested_at_rules_in_place() {
-    let inliner = CSSInliner::options().keep_at_rules(true).build();
+    let inliner = CssInliner::options().keep_at_rules(true).build();
     let html = r#"<html><head><style media="print">@media (min-width: 1px) { p { margin: 0 } } p { color: red }</style></head><body><p>x</p></body></html>"#;
     assert_eq!(
         inliner.inline(html).unwrap(),
@@ -3685,7 +3685,7 @@ fn style_media_attribute_keeps_nested_at_rules_in_place() {
 )]
 fn link_media_attribute_not_applying(options: InlineOptions, expected: &str) {
     let html = r#"<html><head><link rel="stylesheet" href="tests/external.css" media="print"></head><body><h1>x</h1></body></html>"#;
-    assert_eq!(CSSInliner::new(options).inline(html).unwrap(), expected);
+    assert_eq!(CssInliner::new(options).inline(html).unwrap(), expected);
 }
 
 #[test_case("all"; "all")]
@@ -3841,7 +3841,7 @@ fn link_media_attribute_applying(media: &str) {
     "trailing comment"
 )]
 fn remove_unused_at_rules(css: &str, expected: &str) {
-    let inliner = CSSInliner::options()
+    let inliner = CssInliner::options()
         .keep_at_rules(true)
         .remove_unused_at_rules(true)
         .build();
@@ -3868,7 +3868,7 @@ fn remove_unused_at_rules(css: &str, expected: &str) {
 fn remove_unused_at_rules_is_off_by_default() {
     let html = r#"<html><head><style>@media print { .h { color: red } .zzz { color: blue } }</style></head><body><h1 class="h">t</h1></body></html>"#;
     assert_eq!(
-        CSSInliner::options()
+        CssInliner::options()
             .keep_at_rules(true)
             .build()
             .inline(html)
@@ -3881,7 +3881,7 @@ fn remove_unused_at_rules_is_off_by_default() {
 fn remove_unused_at_rules_without_kept_at_rules() {
     let html = r#"<html><head><style>@media print { .h { color: red } .zzz { color: blue } }</style></head><body><h1 class="h">t</h1></body></html>"#;
     assert_eq!(
-        CSSInliner::options()
+        CssInliner::options()
             .remove_unused_at_rules(true)
             .build()
             .inline(html)
@@ -3922,7 +3922,7 @@ fn remove_unused_at_rules_with_remove_inlined_selectors(
 ) {
     // With and without `keep_at_rules` the `<style>` at-rules stay in their rewritten block
     for keep_at_rules in [false, true] {
-        let inliner = CSSInliner::options()
+        let inliner = CssInliner::options()
             .remove_inlined_selectors(true)
             .remove_unused_at_rules(true)
             .keep_at_rules(keep_at_rules)
@@ -3943,7 +3943,7 @@ fn remove_unused_at_rules_with_remove_inlined_selectors(
 #[test]
 fn remove_unused_at_rules_with_keep_style_tags() {
     // Kept `<style>` tags stay as written; `extra_css` at-rules go to a new one without unused rules
-    let inliner = CSSInliner::options()
+    let inliner = CssInliner::options()
         .keep_at_rules(true)
         .keep_style_tags(true)
         .remove_unused_at_rules(true)
@@ -3961,7 +3961,7 @@ fn remove_unused_at_rules_with_keep_style_tags() {
 #[test]
 fn remove_unused_at_rules_keeps_at_rule_split_across_style_tags() {
     let html = r#"<html><head><style>@media print { .zzz { color: red }</style><style>.yyy { color: red } }</style></head><body><h1 class="h">t</h1></body></html>"#;
-    let options = || CSSInliner::options().remove_inlined_selectors(true);
+    let options = || CssInliner::options().remove_inlined_selectors(true);
     assert_eq!(
         options()
             .remove_unused_at_rules(true)

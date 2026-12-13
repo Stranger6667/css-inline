@@ -22,7 +22,7 @@ fn parse_base_url(url: Option<String>) -> std::result::Result<Option<css_inline:
         })?;
         if parsed.cannot_be_a_base() {
             return Err(UrlError {
-                error: css_inline::ParseError::RelativeUrlWithCannotBeABaseBase,
+                error: url::ParseError::RelativeUrlWithCannotBeABaseBase,
                 url,
             }
             .into());

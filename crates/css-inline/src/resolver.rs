@@ -87,7 +87,7 @@ pub trait StylesheetResolver: Send + Sync {
                 "Loading local files is not supported on WASM: {}",
                 path.display()
             )),
-            _ => InlineError::IO(error),
+            _ => InlineError::Io(error),
         })
     }
     /// Non-blocking version of [`StylesheetResolver::retrieve`]. Calls it by default.

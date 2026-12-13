@@ -1,4 +1,4 @@
-use css_inline::{CSSInliner, InlineError, InlineOptions, Url};
+use css_inline::{InlineError, InlineOptions, Url};
 use libc::{c_char, size_t};
 use std::{borrow::Cow, cmp, ffi::CStr, io::Write, num::NonZeroUsize, ptr};
 
@@ -33,7 +33,7 @@ pub enum CssResult {
 impl From<InlineError> for CssResult {
     fn from(value: InlineError) -> Self {
         match value {
-            InlineError::IO(_) => CssResult::IoError,
+            InlineError::Io(_) => CssResult::IoError,
             InlineError::Network { .. } => CssResult::RemoteStylesheetNotAvailable,
             InlineError::MissingStyleSheet { .. } => CssResult::MissingStylesheet,
             InlineError::UnsupportedFragmentOption => CssResult::UnsupportedFragmentOption,
@@ -117,7 +117,7 @@ pub struct CssInlinerOptions {
 
 macro_rules! inliner {
     ($options:expr) => {
-        CSSInliner::new(
+        css_inline::CssInliner::new(
             match InlineOptions::try_from(match unsafe { $options.as_ref() } {
                 Some(ptr) => ptr,
                 None => return CssResult::NullOptions,
@@ -191,7 +191,7 @@ pub unsafe extern "C" fn css_inline_fragment_to(
 
 /// Inliner built once from CssInlinerOptions and reused across calls.
 /// One handle can be used from several threads at once.
-pub struct CssInliner(CSSInliner<'static>);
+pub struct CssInliner(css_inline::CssInliner<'static>);
 
 const _: () = {
     const fn assert_send_sync<T: Send + Sync>() {}
@@ -220,7 +220,9 @@ pub unsafe extern "C" fn css_inliner_new(
         Ok(inline_options) => inline_options,
         Err(error) => return error.into(),
     };
-    *out = Box::into_raw(Box::new(CssInliner(CSSInliner::new(inline_options))));
+    *out = Box::into_raw(Box::new(CssInliner(css_inline::CssInliner::new(
+        inline_options,
+    ))));
     CssResult::Ok
 }
 

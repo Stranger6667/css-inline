@@ -41,7 +41,7 @@ impl StylesheetCache {
 #[php_class]
 #[php(name = "CssInline\\CssInliner")]
 pub struct CssInliner {
-    inner: css_inline::CSSInliner<'static>,
+    inner: css_inline::CssInliner<'static>,
 }
 
 #[php_impl]
@@ -105,7 +105,7 @@ impl CssInliner {
             let url = css_inline::Url::parse(&url).map_err(from_error)?;
             if url.cannot_be_a_base() {
                 return Err(from_error(
-                    css_inline::ParseError::RelativeUrlWithCannotBeABaseBase,
+                    url::ParseError::RelativeUrlWithCannotBeABaseBase,
                 ));
             }
             Some(url)
@@ -138,7 +138,7 @@ impl CssInliner {
         }
 
         Ok(CssInliner {
-            inner: css_inline::CSSInliner::new(options),
+            inner: css_inline::CssInliner::new(options),
         })
     }
 
@@ -185,7 +185,7 @@ pub fn inline_fragment(fragment: &str, css: &str) -> PhpResult<String> {
 #[php_function]
 #[php(name = "CssInline\\inlineMany")]
 pub fn inline_many(htmls: Vec<String>) -> PhpResult<Vec<String>> {
-    let inliner = css_inline::CSSInliner::default();
+    let inliner = css_inline::CssInliner::default();
     htmls
         .par_iter()
         .map(|html| inliner.inline(html))
@@ -196,7 +196,7 @@ pub fn inline_many(htmls: Vec<String>) -> PhpResult<Vec<String>> {
 #[php_function]
 #[php(name = "CssInline\\inlineManyFragments")]
 pub fn inline_many_fragments(htmls: Vec<String>, css: &str) -> PhpResult<Vec<String>> {
-    let inliner = css_inline::CSSInliner::default();
+    let inliner = css_inline::CssInliner::default();
     htmls
         .par_iter()
         .map(|html| inliner.inline_fragment(html, css))

@@ -162,19 +162,19 @@ fn main() -> css_inline::Result<()> {
 
 - `MissingStyleSheet`: a local stylesheet file does not exist
 - `Network`: fetching a remote stylesheet failed (`http` feature)
-- `IO`: reading a stylesheet failed, or writing to the target of `inline_to` / `inline_fragment_to` (which write into any `std::io::Write`) failed
+- `Io`: reading a stylesheet failed, or writing to the target of `inline_to` / `inline_fragment_to` (which write into any `std::io::Write`) failed
 
 A stylesheet that fails to load aborts inlining with an error. Inside a `style` tag or stylesheet, `css-inline` skips rules with invalid or unsupported selectors and inlines the rest.
 
 ### Configuration
 
-Configure `css-inline` with the builder that `CSSInliner::options()` returns:
+Configure `css-inline` with the builder that `CssInliner::options()` returns:
 
 ```rust
 const HTML: &str = "...";
 
 fn main() -> css_inline::Result<()> {
-    let inliner = css_inline::CSSInliner::options()
+    let inliner = css_inline::CssInliner::options()
         .load_remote_stylesheets(false)
         .build();
     let inlined = inliner.inline(HTML)?;
@@ -183,7 +183,7 @@ fn main() -> css_inline::Result<()> {
 }
 ```
 
-`CSSInliner` is `Send + Sync`: build it once and reuse it across calls and threads.
+`CssInliner` is `Send + Sync`: build it once and reuse it across calls and threads.
 
 - `inline_style_tags`. Inline CSS from `style` tags. With `false`, `css-inline` ignores their CSS and still removes the tags unless `keep_style_tags` is `true`. Default: `true`
 - `keep_style_tags`. Keep `style` tags after inlining. Default: `false`
@@ -298,7 +298,7 @@ const HTML: &str = "...";
 
 fn main() -> css_inline::Result<()> {
     let base_url = css_inline::Url::parse("file://styles/email/").expect("Invalid URL");
-    let inliner = css_inline::CSSInliner::options()
+    let inliner = css_inline::CssInliner::options()
         .base_url(Some(base_url))
         .build();
     let inlined = inliner.inline(HTML)?;
@@ -307,7 +307,7 @@ fn main() -> css_inline::Result<()> {
 }
 ```
 
-To control how `css-inline` fetches external stylesheets, implement `StylesheetResolver`. Override `retrieve`, or only `retrieve_from_url` / `retrieve_from_path`. The trait's default `unsupported` method builds an `InlineError::IO` with `std::io::ErrorKind::Unsupported` for locations your resolver rejects:
+To control how `css-inline` fetches external stylesheets, implement `StylesheetResolver`. Override `retrieve`, or only `retrieve_from_url` / `retrieve_from_path`. The trait's default `unsupported` method builds an `InlineError::Io` with `std::io::ErrorKind::Unsupported` for locations your resolver rejects:
 
 ```rust
 #[derive(Debug, Default)]
@@ -320,7 +320,7 @@ impl css_inline::StylesheetResolver for CustomStylesheetResolver {
 }
 
 fn main() -> css_inline::Result<()> {
-    let inliner = css_inline::CSSInliner::options()
+    let inliner = css_inline::CssInliner::options()
         .resolver(std::sync::Arc::new(CustomStylesheetResolver))
         .build();
     Ok(())
@@ -343,7 +343,7 @@ const HTML: &str = "...";
 async fn main() -> css_inline::Result<()> {
     let inlined = css_inline::inline_async(HTML).await?;
     // Or with a configured inliner
-    let inliner = css_inline::CSSInliner::options()
+    let inliner = css_inline::CssInliner::options()
         .keep_style_tags(true)
         .build();
     let inlined = inliner.inline_async(HTML).await?;
@@ -381,7 +381,7 @@ use std::num::NonZeroUsize;
 
 #[cfg(feature = "stylesheet-cache")]
 fn main() -> css_inline::Result<()> {
-    let inliner = css_inline::CSSInliner::options()
+    let inliner = css_inline::CssInliner::options()
         .cache(
             // LRU cache keyed by resolved URL; holds up to 5 stylesheets
             css_inline::StylesheetCache::new(

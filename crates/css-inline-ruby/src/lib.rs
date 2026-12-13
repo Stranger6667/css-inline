@@ -179,7 +179,7 @@ impl StylesheetCache {
 
 #[magnus::wrap(class = "CSSInline::CSSInliner")]
 struct CSSInliner {
-    inner: rust_inline::CSSInliner<'static>,
+    inner: rust_inline::CssInliner<'static>,
 }
 
 struct InlineErrorWrapper(rust_inline::InlineError);
@@ -188,7 +188,7 @@ impl From<InlineErrorWrapper> for magnus::Error {
     fn from(error: InlineErrorWrapper) -> Self {
         let ruby = Ruby::get().expect("Always called from a Ruby thread");
         match error.0 {
-            rust_inline::InlineError::IO(error) => {
+            rust_inline::InlineError::Io(error) => {
                 magnus::Error::new(ruby.exception_arg_error(), error.to_string())
             }
             rust_inline::InlineError::Network { error, location } => {
@@ -203,7 +203,7 @@ impl From<InlineErrorWrapper> for magnus::Error {
 }
 
 struct UrlError {
-    error: rust_inline::ParseError,
+    error: url::ParseError,
     url: String,
 }
 
@@ -234,7 +234,7 @@ fn parse_base_url(url: Option<String>) -> RubyResult<Option<rust_inline::Url>> {
         })?;
         if parsed.cannot_be_a_base() {
             return Err(UrlError {
-                error: rust_inline::ParseError::RelativeUrlWithCannotBeABaseBase,
+                error: url::ParseError::RelativeUrlWithCannotBeABaseBase,
                 url,
             }
             .into());
@@ -250,7 +250,7 @@ impl CSSInliner {
         let args = scan_args::<(), _, _, _, _, _>(args)?;
         let options = parse_options(&args)?;
         Ok(CSSInliner {
-            inner: rust_inline::CSSInliner::new(options),
+            inner: rust_inline::CssInliner::new(options),
         })
     }
 
@@ -286,7 +286,7 @@ fn inline(args: &[Value]) -> RubyResult<String> {
     let args = scan_args::<(String,), _, _, _, _, _>(args)?;
     let options = parse_options(&args)?;
     let html = args.required.0;
-    Ok(rust_inline::CSSInliner::new(options)
+    Ok(rust_inline::CssInliner::new(options)
         .inline(&html)
         .map_err(InlineErrorWrapper)?)
 }
@@ -296,7 +296,7 @@ fn inline_fragment(args: &[Value]) -> RubyResult<String> {
     let options = parse_options(&args)?;
     let html = args.required.0;
     let css = args.required.1;
-    Ok(rust_inline::CSSInliner::new(options)
+    Ok(rust_inline::CssInliner::new(options)
         .inline_fragment(&html, &css)
         .map_err(InlineErrorWrapper)?)
 }
@@ -304,13 +304,13 @@ fn inline_fragment(args: &[Value]) -> RubyResult<String> {
 fn inline_many(args: &[Value]) -> RubyResult<Vec<String>> {
     let args = scan_args::<(Vec<String>,), _, _, _, _, _>(args)?;
     let options = parse_options(&args)?;
-    let inliner = rust_inline::CSSInliner::new(options);
+    let inliner = rust_inline::CssInliner::new(options);
     inline_many_impl(&args.required.0, &inliner)
 }
 
 fn inline_many_impl(
     htmls: &[String],
-    inliner: &rust_inline::CSSInliner<'static>,
+    inliner: &rust_inline::CssInliner<'static>,
 ) -> RubyResult<Vec<String>> {
     let output: Result<Vec<_>, _> = htmls.par_iter().map(|html| inliner.inline(html)).collect();
     Ok(output.map_err(InlineErrorWrapper)?)
@@ -319,14 +319,14 @@ fn inline_many_impl(
 fn inline_many_fragments(args: &[Value]) -> RubyResult<Vec<String>> {
     let args = scan_args::<(Vec<String>, Vec<String>), _, _, _, _, _>(args)?;
     let options = parse_options(&args)?;
-    let inliner = rust_inline::CSSInliner::new(options);
+    let inliner = rust_inline::CssInliner::new(options);
     inline_many_fragments_impl(&args.required.0, &args.required.1, &inliner)
 }
 
 fn inline_many_fragments_impl(
     htmls: &[String],
     css: &[String],
-    inliner: &rust_inline::CSSInliner<'static>,
+    inliner: &rust_inline::CssInliner<'static>,
 ) -> RubyResult<Vec<String>> {
     let output: Result<Vec<_>, _> = htmls
         .par_iter()
