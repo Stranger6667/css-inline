@@ -71,6 +71,8 @@ The JAR bundles native libraries for:
 
 It requires Java 17+ on a 64-bit JVM. On other platforms, including musl, the first use of `CssInline` throws `UnsatisfiedLinkError`, and later uses throw `NoClassDefFoundError`.
 
+On JDK 24+, loading the native library prints a restricted method warning. To silence it, start the JVM with `--enable-native-access=ALL-UNNAMED` when the jar is on the class path, or `--enable-native-access=org.cssinline` when it is on the module path.
+
 ## Usage
 
 ```java
