@@ -4,6 +4,7 @@ import { join } from "path";
 import test from "ava";
 
 import {
+  CssInliner,
   inline,
   inlineAsync,
   inlineFragment,
@@ -231,4 +232,24 @@ test("async unsupported filesystem operation", async (t) => {
     error,
     "Loading local files is not supported on WASM: tests/external.css",
   );
+});
+
+test("inliner reuses options across calls", async (t) => {
+  const inliner = new CssInliner({ extraCss: "h1 { color: blue; }" });
+  try {
+    t.is(
+      inliner.inline("<html><head></head><body><h1>Test</h1></body></html>"),
+      '<html><head></head><body><h1 style="color: blue;">Test</h1></body></html>',
+    );
+    t.is(
+      inliner.inlineFragment("<h1>Test</h1>", "h1 { margin: 0; }"),
+      '<h1 style="color: blue;margin: 0;">Test</h1>',
+    );
+    t.is(
+      await inliner.inlineFragmentAsync("<h1>Test</h1>", "h1 { margin: 0; }"),
+      '<h1 style="color: blue;margin: 0;">Test</h1>',
+    );
+  } finally {
+    inliner.free();
+  }
 });

@@ -105,6 +105,129 @@ pub async fn inline_fragment_async(
         .map_err(errors::InlineError)?)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+#[napi]
+/// Inliner that keeps its options, parsed `extraCss` and stylesheet cache across calls.
+pub struct CssInliner {
+    inner: std::sync::Arc<css_inline::CSSInliner<'static>>,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[napi]
+impl CssInliner {
+    #[napi(constructor)]
+    pub fn new(options: Option<Options>) -> Result<Self, errors::JsError> {
+        Ok(CssInliner {
+            inner: std::sync::Arc::new(css_inline::CSSInliner::new(
+                options.unwrap_or_default().try_into()?,
+            )),
+        })
+    }
+
+    #[napi]
+    /// Inline CSS styles from <style> tags to matching elements in the HTML tree and return a string.
+    pub fn inline(&self, html: String) -> Result<String, errors::JsError> {
+        Ok(self.inner.inline(&html).map_err(errors::InlineError)?)
+    }
+
+    #[napi]
+    /// Inline CSS styles into an HTML fragment.
+    pub fn inline_fragment(&self, html: String, css: String) -> Result<String, errors::JsError> {
+        Ok(self
+            .inner
+            .inline_fragment(&html, &css)
+            .map_err(errors::InlineError)?)
+    }
+
+    #[napi]
+    /// Inline CSS styles into the HTML, loading external stylesheets without blocking the event loop.
+    pub async fn inline_async(&self, html: String) -> Result<String, errors::JsError> {
+        let inner = std::sync::Arc::clone(&self.inner);
+        Ok(inner
+            .inline_async(&html)
+            .await
+            .map_err(errors::InlineError)?)
+    }
+
+    #[napi]
+    /// Inline CSS styles into an HTML fragment, loading external stylesheets without blocking the event loop.
+    pub async fn inline_fragment_async(
+        &self,
+        html: String,
+        css: String,
+    ) -> Result<String, errors::JsError> {
+        let inner = std::sync::Arc::clone(&self.inner);
+        Ok(inner
+            .inline_fragment_async(&html, &css)
+            .await
+            .map_err(errors::InlineError)?)
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen(skip_typescript)]
+/// Inliner that keeps its options and parsed `extraCss` across calls.
+pub struct CssInliner {
+    inner: std::rc::Rc<css_inline::CSSInliner<'static>>,
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+impl CssInliner {
+    #[wasm_bindgen(constructor)]
+    pub fn new(options: JsValue) -> Result<CssInliner, errors::JsError> {
+        Ok(CssInliner {
+            inner: std::rc::Rc::new(css_inline::CSSInliner::new(
+                parse_options(options)?.try_into()?,
+            )),
+        })
+    }
+
+    /// Inline CSS styles from <style> tags to matching elements in the HTML tree and return a string.
+    pub fn inline(&self, html: String) -> Result<String, errors::JsError> {
+        Ok(self.inner.inline(&html).map_err(errors::InlineError)?)
+    }
+
+    #[wasm_bindgen(js_name = "inlineFragment")]
+    /// Inline CSS styles into an HTML fragment.
+    pub fn inline_fragment(&self, html: String, css: String) -> Result<String, errors::JsError> {
+        Ok(self
+            .inner
+            .inline_fragment(&html, &css)
+            .map_err(errors::InlineError)?)
+    }
+
+    #[wasm_bindgen(js_name = "inlineAsync")]
+    /// Inline CSS styles into the HTML, fetching remote stylesheets without blocking.
+    pub fn inline_async(&self, html: String) -> js_sys::Promise {
+        let inner = std::rc::Rc::clone(&self.inner);
+        wasm_bindgen_futures::future_to_promise(async move {
+            Ok(JsValue::from_str(
+                &inner
+                    .inline_async(&html)
+                    .await
+                    .map_err(errors::InlineError)
+                    .map_err(errors::JsError::from)?,
+            ))
+        })
+    }
+
+    #[wasm_bindgen(js_name = "inlineFragmentAsync")]
+    /// Inline CSS styles into an HTML fragment, fetching remote stylesheets without blocking.
+    pub fn inline_fragment_async(&self, html: String, css: String) -> js_sys::Promise {
+        let inner = std::rc::Rc::clone(&self.inner);
+        wasm_bindgen_futures::future_to_promise(async move {
+            Ok(JsValue::from_str(
+                &inner
+                    .inline_fragment_async(&html, &css)
+                    .await
+                    .map_err(errors::InlineError)
+                    .map_err(errors::JsError::from)?,
+            ))
+        })
+    }
+}
+
 #[cfg(target_arch = "wasm32")]
 fn parse_options(options: JsValue) -> Result<Options, errors::JsError> {
     if options.is_undefined() {
@@ -149,7 +272,16 @@ export function inline(html: string, options?: InlineOptions): string;
 export function inlineFragment(html: string, css: string, options?: InlineOptions): string;
 export function inlineAsync(html: string, options?: InlineOptions): Promise<string>;
 export function inlineFragmentAsync(html: string, css: string, options?: InlineOptions): Promise<string>;
-export function version(): string;"#;
+export function version(): string;
+
+export class CssInliner {
+    constructor(options?: InlineOptions);
+    free(): void;
+    inline(html: string): string;
+    inlineFragment(html: string, css: string): string;
+    inlineAsync(html: string): Promise<string>;
+    inlineFragmentAsync(html: string, css: string): Promise<string>;
+}"#;
 
 fn inline_inner(html: String, options: Options) -> std::result::Result<String, errors::JsError> {
     let inliner = css_inline::CSSInliner::new(options.try_into()?);

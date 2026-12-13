@@ -22,6 +22,14 @@ export interface InlineOptions {
 	keepIds?: boolean;
 	rewriteUrlsAgainst?: string;
 }
+export class CssInliner {
+	constructor(options?: InlineOptions);
+	free(): void;
+	inline(html: string): string;
+	inlineFragment(html: string, css: string): string;
+	inlineAsync(html: string): Promise<string>;
+	inlineFragmentAsync(html: string, css: string): Promise<string>;
+}
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 /**
  * Initialize Wasm module
