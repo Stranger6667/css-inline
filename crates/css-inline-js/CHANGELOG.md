@@ -7,6 +7,10 @@
 - `inlineMany` and `inlineManyFragments` for inlining several documents in parallel, as functions and `CssInliner` methods.
 - `CssInliner` class that keeps its options, parsed `extraCss` and stylesheet cache across calls.
 
+### Changed
+
+- **BREAKING**: Minimum Node.js version in `engines` to 22.
+
 ### Performance
 
 - Up to 5x faster inlining with a large `extraCss` when one inliner instance is reused. [#432](https://github.com/Stranger6667/css-inline/issues/432)
