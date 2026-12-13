@@ -2,6 +2,13 @@ package org.cssinline;
 
 import java.io.*;
 import java.nio.file.*;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.nio.file.attribute.UserPrincipal;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
+import java.util.Set;
 
 class NativeLibraryLoader {
 	private static final String LIBRARY_NAME = "css_inline_java";
@@ -27,26 +34,92 @@ class NativeLibraryLoader {
 				throw new UnsatisfiedLinkError("Native library not found: " + resourcePath
 						+ ". Available platforms: linux-x86_64, linux-aarch64, darwin-x86_64, darwin-aarch64, win32-x86_64");
 			}
-
-			// Extract to temporary file
-			Path tempDir = Files.createTempDirectory("css-inline-native");
-			Path tempFile = tempDir.resolve(getLibraryFileName());
-			Files.copy(is, tempFile, StandardCopyOption.REPLACE_EXISTING);
-
-			// Load library
-			System.load(tempFile.toAbsolutePath().toString());
+			System.load(extract(is.readAllBytes()).toAbsolutePath().toString());
 			loaded = true;
-
-			Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-				try {
-					Files.deleteIfExists(tempFile);
-					Files.deleteIfExists(tempDir);
-				} catch (IOException ignored) {
-				}
-			}));
-
 		} catch (IOException e) {
 			throw new UnsatisfiedLinkError("Failed to load native library: " + e.getMessage());
+		}
+	}
+
+	/** Writes the library once per content hash and reuses it in later JVM runs. */
+	private static Path extract(byte[] library) throws IOException {
+		String fileName = sha256(library).substring(0, 16) + "-" + getLibraryFileName();
+		Path directory = cacheDirectory();
+		if (directory == null) {
+			directory = Files.createTempDirectory("css-inline-native");
+			directory.toFile().deleteOnExit();
+			Path file = Files.write(directory.resolve(fileName), library);
+			file.toFile().deleteOnExit();
+			return file;
+		}
+		Path target = directory.resolve(fileName);
+		if (isComplete(target, library)) {
+			return target;
+		}
+		Path temporary = Files.createTempFile(directory, fileName, ".tmp");
+		try {
+			Files.write(temporary, library);
+			Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE);
+		} catch (IOException e) {
+			// Another JVM wrote the same file first; Windows also refuses to replace a loaded library
+			if (!isComplete(target, library)) {
+				throw e;
+			}
+		} finally {
+			Files.deleteIfExists(temporary);
+		}
+		return target;
+	}
+
+	private static boolean isComplete(Path target, byte[] library) throws IOException {
+		return Files.isRegularFile(target, LinkOption.NOFOLLOW_LINKS) && Files.size(target) == library.length;
+	}
+
+	/**
+	 * A per-user directory under the temporary directory, or null if it is not safe to reuse: on a shared
+	 * temporary directory another user could create it first and plant a library.
+	 */
+	private static Path cacheDirectory() throws IOException {
+		String user = System.getProperty("user.name", "").replaceAll("[^A-Za-z0-9._-]", "_");
+		Path directory = Paths.get(System.getProperty("java.io.tmpdir"), "css-inline-" + user);
+		boolean posix = directory.getFileSystem().supportedFileAttributeViews().contains("posix");
+		try {
+			if (posix) {
+				Files.createDirectory(directory,
+						PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
+			} else {
+				Files.createDirectory(directory);
+			}
+		} catch (FileAlreadyExistsException e) {
+			// Checked below
+		}
+		if (!Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) {
+			return null;
+		}
+		if (posix) {
+			UserPrincipal owner = Files.getOwner(directory, LinkOption.NOFOLLOW_LINKS);
+			UserPrincipal current;
+			try {
+				current = directory.getFileSystem().getUserPrincipalLookupService()
+						.lookupPrincipalByName(System.getProperty("user.name"));
+			} catch (IOException e) {
+				// Containers often run under a UID with no user entry
+				return null;
+			}
+			Set<PosixFilePermission> permissions = Files.getPosixFilePermissions(directory, LinkOption.NOFOLLOW_LINKS);
+			if (!owner.equals(current) || permissions.contains(PosixFilePermission.GROUP_WRITE)
+					|| permissions.contains(PosixFilePermission.OTHERS_WRITE)) {
+				return null;
+			}
+		}
+		return directory;
+	}
+
+	private static String sha256(byte[] bytes) {
+		try {
+			return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+		} catch (NoSuchAlgorithmException e) {
+			throw new IllegalStateException(e);
 		}
 	}
 
