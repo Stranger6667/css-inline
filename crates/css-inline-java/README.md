@@ -124,7 +124,6 @@ public class ConfigExample {
 - **`setRewriteUrlsAgainst(String)`** - Rewrite relative URLs in `href`, `src`, `srcset`, `poster` and `background` attributes and in CSS `url()` values to absolute URLs against this base, e.g. `https://example.com/`. `url()` values from `link` stylesheets resolve against it too, not the stylesheet's own URL (default: `null`)
 - **`setLoadRemoteStylesheets(boolean)`** - Load stylesheets from `link` tags, over the network or from local files. A `link` tag can point to any URL the process can reach or any file it can read, so disable this for untrusted HTML (default: `true`)
 - **`setExtraCss(String)`** - Extra CSS to inline (default: `null`)
-- **`setCacheSize(int)`** - External stylesheet cache size, `0` disables the cache; the setter throws `IllegalArgumentException` on negative values (default: `0`)
 - **`setPreallocateNodeCapacity(int)`** - HTML node capacity; the setter throws `IllegalArgumentException` on values ≤ 0 (default: `32`)
 - **`setRemoveInlinedSelectors(boolean)`** - Remove inlined selectors from `<style>` blocks (default: `false`)
 - **`setApplyWidthAttributes(boolean)`** - Add `width` HTML attributes from CSS `width` properties on supported elements (`table`, `td`, `th`, `img`) (default: `false`)
@@ -135,7 +134,7 @@ public class ConfigExample {
 - **`setKeepIds(boolean)`** - Keep `id` attributes in the output; when disabled, id selectors in kept `<style>` blocks and at-rules match nothing (default: `true`)
 - **`setRemoveUnusedAtRules(boolean)`** - Remove rules that match no element from kept at-rules (`@media`, `@supports`, ...), along with blocks left empty. Needs `setKeepAtRules` or `setRemoveInlinedSelectors`. Matching ignores `:hover`, `::before` and similar. This also removes rules that target markup injected by an email client (e.g. Gmail's `u ~ div .x`) (default: `false`)
 
-To inline many documents with the same configuration, create one `CssInliner` and reuse it. It parses `extraCss` once and keeps its stylesheet cache across calls. It is thread-safe; close it to free native memory:
+To inline many documents with the same configuration, create one `CssInliner` and reuse it. It parses `extraCss` once and keeps its stylesheet cache across calls. It is thread-safe; close it to free native memory. `setCacheSize(int)` sets how many external stylesheets it caches (default: `0`, no cache); the static `CssInline` methods throw `IllegalArgumentException` on a config with a cache size:
 
 ```java
 import org.cssinline.CssInliner;
