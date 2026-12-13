@@ -10,6 +10,7 @@
 
 - **BREAKING**: `inline_many_fragments` to take one CSS string for all fragments instead of a list. Pass the shared stylesheet as a string.
 - **BREAKING**: Keyword-only options of `CSSInliner` and the inlining functions.
+- **BREAKING**: `ValueError` instead of `InlineError` for a `StylesheetCache` size below one, and `TypeError` for a size that is not an integer.
 
 ### Removed
 
@@ -18,6 +19,8 @@
 ### Fixed
 
 - `html` instead of `htmls` as the first parameter of `inline_many` and `inline_many_fragments` in the type stubs.
+- `TypeError` from `StylesheetCache()` called without `size`, which defaults to 8.
+- `OverflowError` instead of `ValueError` for a negative `preallocate_node_capacity`.
 
 ### Performance
 

@@ -264,7 +264,7 @@ inliner = css_inline.CSSInliner(
 inliner.inline("...")
 ```
 
-`size` is the maximum number of stylesheets in the cache and must be greater than zero; otherwise `StylesheetCache` raises `InlineError`. When it is full, the least recently used entry is evicted. Caching is off by default.
+`size` is the maximum number of stylesheets in the cache and defaults to 8. It must be greater than zero; otherwise `StylesheetCache` raises `ValueError`. When it is full, the least recently used entry is evicted. Caching is off by default.
 
 In `asyncio` code, `inline_async` and `inline_fragment_async` inline without blocking the event loop and fetch a document's external stylesheets concurrently:
 
