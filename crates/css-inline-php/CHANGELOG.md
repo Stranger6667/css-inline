@@ -9,6 +9,7 @@
 ### Changed
 
 - **BREAKING**: `\ValueError` instead of `\Exception` for invalid `StylesheetCache` size and `preallocateNodeCapacity`.
+- **BREAKING**: `final` `CssInliner` and `StylesheetCache` classes.
 
 ### Performance
 

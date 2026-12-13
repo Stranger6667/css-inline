@@ -68,7 +68,7 @@ class InvalidUrlError extends InlineError {}
 /**
  * Cache for external stylesheets.
  */
-class StylesheetCache
+final class StylesheetCache
 {
     /**
      * @param int $size Maximum number of stylesheets to cache
@@ -79,7 +79,7 @@ class StylesheetCache
 /**
  * High-performance CSS inliner.
  */
-class CssInliner
+final class CssInliner
 {
     /**
      * @param bool $inlineStyleTags Whether to inline CSS from "style" tags

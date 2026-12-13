@@ -3,7 +3,7 @@
 
 use std::{borrow::Cow, num::NonZeroUsize};
 
-use ext_php_rs::{exception::PhpException, prelude::*, zend::ce};
+use ext_php_rs::{exception::PhpException, flags::ClassFlags, prelude::*, zend::ce};
 use rayon::prelude::*;
 
 #[php_const]
@@ -72,6 +72,7 @@ fn from_url_error(error: url::ParseError) -> PhpException {
 
 #[php_class]
 #[php(name = "CssInline\\StylesheetCache")]
+#[php(flags = ClassFlags::Final)]
 pub struct StylesheetCache {
     size: NonZeroUsize,
 }
@@ -87,6 +88,7 @@ impl StylesheetCache {
 
 #[php_class]
 #[php(name = "CssInline\\CssInliner")]
+#[php(flags = ClassFlags::Final)]
 pub struct CssInliner {
     inner: css_inline::CssInliner<'static>,
 }
