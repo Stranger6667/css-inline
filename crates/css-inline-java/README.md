@@ -141,6 +141,22 @@ public class ConfigExample {
 - **`setKeepIds(boolean)`** - Keep `id` attributes in the output; when disabled, id selectors in kept `<style>` blocks and at-rules match nothing (default: `true`)
 - **`setRemoveUnusedAtRules(boolean)`** - Remove rules that match no element from kept at-rules (`@media`, `@supports`, ...), along with blocks left empty. Needs `setKeepAtRules` or `setRemoveInlinedSelectors`. Matching ignores `:hover`, `::before` and similar. This also removes rules that target markup injected by an email client (e.g. Gmail's `u ~ div .x`) (default: `false`)
 
+To inline many documents with the same configuration, create one `CssInliner` and reuse it. It parses `extraCss` once and keeps its stylesheet cache across calls. It is thread-safe; close it to free native memory:
+
+```java
+import org.cssinline.CssInliner;
+
+CssInlineConfig config = new CssInlineConfig.Builder()
+    .setExtraCss("h1 { color: blue; }")
+    .setCacheSize(5)
+    .build();
+
+try (CssInliner inliner = new CssInliner(config)) {
+    String inlined = inliner.inline(html);
+    String fragment = inliner.inlineFragment("<h1>Hello</h1>", "h1 { margin: 0; }");
+}
+```
+
 `inline` and `inlineFragment` throw `org.cssinline.CssInlineException` (a `RuntimeException`) when inlining fails. A malformed `setBaseUrl` or `setRewriteUrlsAgainst` value passes `build()` and fails here, as does a stylesheet that cannot be loaded.
 
 ### HTML Fragments
