@@ -4,28 +4,27 @@ import java.io.*;
 import java.nio.file.*;
 
 class NativeLibraryLoader {
-	private static final String LIBRARY_NAME = "css_inline";
+	private static final String LIBRARY_NAME = "css_inline_java";
+	private static final String LIBRARY_PATH_PROPERTY = "org.cssinline.library.path";
 	private static boolean loaded = false;
 
 	static synchronized void loadLibrary() {
 		if (loaded)
 			return;
 
-		try {
-			// Try system library first (for development)
-			System.loadLibrary(LIBRARY_NAME);
+		String libraryPath = System.getProperty(LIBRARY_PATH_PROPERTY);
+		if (libraryPath != null) {
+			System.load(libraryPath);
 			loaded = true;
 			return;
-		} catch (UnsatisfiedLinkError e) {
-			// Fall back to bundled library
 		}
 
 		String platform = detectPlatform();
-		String libraryPath = "/org/cssinline/native/" + platform + "/" + getLibraryFileName();
+		String resourcePath = "/org/cssinline/native/" + platform + "/" + getLibraryFileName();
 
-		try (InputStream is = NativeLibraryLoader.class.getResourceAsStream(libraryPath)) {
+		try (InputStream is = NativeLibraryLoader.class.getResourceAsStream(resourcePath)) {
 			if (is == null) {
-				throw new UnsatisfiedLinkError("Native library not found: " + libraryPath
+				throw new UnsatisfiedLinkError("Native library not found: " + resourcePath
 						+ ". Available platforms: linux-x86_64, linux-aarch64, darwin-x86_64, darwin-aarch64, win32-x86_64");
 			}
 

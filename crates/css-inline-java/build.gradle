@@ -74,6 +74,8 @@ tasks.withType(Jar).matching { it.name == 'sourcesJar' }.configureEach {
     exclude 'org/cssinline/native/**'
 }
 
+def nativeLibrary = file("../../target/release/${System.mapLibraryName('css_inline_java')}")
+
 jmh {
     jmhVersion = '1.37'
 
@@ -84,10 +86,9 @@ jmh {
         '--enable-native-access=ALL-UNNAMED'
     ]
 
-    def nativeDir = file('../../target/release')
-    if (nativeDir.exists()) {
-        jvmArgs = baseArgs + ["-Djava.library.path=${nativeDir.absolutePath}"]
-        println "Using native library path: ${nativeDir.absolutePath}"
+    if (nativeLibrary.exists()) {
+        jvmArgs = baseArgs + ["-Dorg.cssinline.library.path=${nativeLibrary.absolutePath}"]
+        println "Using native library: ${nativeLibrary.absolutePath}"
     } else {
         jvmArgs = baseArgs
         println "Native dir not found, using bundled libraries"
@@ -97,10 +98,9 @@ jmh {
 test {
     useJUnitPlatform()
 
-    def nativeDir = file('../../target/release')
-    if (nativeDir.exists()) {
-        jvmArgs += "-Djava.library.path=${nativeDir.absolutePath}"
-        println "Test using native library path: ${nativeDir.absolutePath}"
+    if (nativeLibrary.exists()) {
+        jvmArgs += "-Dorg.cssinline.library.path=${nativeLibrary.absolutePath}"
+        println "Test using native library: ${nativeLibrary.absolutePath}"
     } else {
         println "Test using bundled libraries"
     }

@@ -23,25 +23,25 @@ jobs:
         include:
           - os: ubuntu-22.04
             target: x86_64-unknown-linux-gnu
-            lib: libcss_inline.so
+            lib: libcss_inline_java.so
             platform: linux-x86_64
           - os: ubuntu-22.04-arm
             target: aarch64-unknown-linux-gnu
-            lib: libcss_inline.so
+            lib: libcss_inline_java.so
             platform: linux-aarch64
 
           - os: macos-15-intel
             target: x86_64-apple-darwin
-            lib: libcss_inline.dylib
+            lib: libcss_inline_java.dylib
             platform: darwin-x86_64
           - os: macos-15
             target: aarch64-apple-darwin
-            lib: libcss_inline.dylib
+            lib: libcss_inline_java.dylib
             platform: darwin-aarch64
 
           - os: windows-2022
             target: x86_64-pc-windows-msvc
-            lib: css_inline.dll
+            lib: css_inline_java.dll
             platform: win32-x86_64
 
     name: Build native library for ${{ matrix.target }}
