@@ -359,6 +359,18 @@ class CssInlineTest {
 	}
 
 	@Test
+	void staticMethodsRejectCacheSize() {
+		CssInlineConfig cfg = new CssInlineConfig.Builder().setCacheSize(5).build();
+		IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+				() -> CssInline.inline("<p>Hi</p>", cfg));
+		assertEquals("cacheSize is only supported by CssInliner", ex.getMessage());
+		assertThrows(IllegalArgumentException.class, () -> CssInline.inlineFragment("<p>Hi</p>", "p {}", cfg));
+		assertThrows(IllegalArgumentException.class, () -> CssInline.inlineMany(List.of("<p>Hi</p>"), cfg));
+		assertThrows(IllegalArgumentException.class,
+				() -> CssInline.inlineManyFragments(List.of("<p>Hi</p>"), "p {}", cfg));
+	}
+
+	@Test
 	void closedInlinerThrows() {
 		CssInliner inliner = new CssInliner();
 		inliner.close();

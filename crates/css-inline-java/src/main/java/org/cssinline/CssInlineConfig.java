@@ -81,6 +81,10 @@ public final class CssInlineConfig {
 		this.rewriteUrlsAgainst = rewriteUrlsAgainst;
 	}
 
+	int cacheSize() {
+		return cacheSize;
+	}
+
 	@Override
 	public String toString() {
 		return "CssInlineConfig{inlineStyleTags=" + inlineStyleTags
@@ -226,7 +230,8 @@ public final class CssInlineConfig {
 		}
 
 		/**
-		 * External stylesheet cache size.
+		 * External stylesheet cache size. Only {@link CssInliner} supports a cache; the static
+		 * {@link CssInline} methods reject a configuration with a positive size.
 		 *
 		 * @param size
 		 *            cache size, must be non-negative

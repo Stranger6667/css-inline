@@ -35,10 +35,12 @@ public class CssInline {
 	 * @return the HTML document with CSS styles inlined
 	 * @throws CssInlineException
 	 *             if an error occurs during processing
+	 * @throws IllegalArgumentException
+	 *             if the configuration sets a cache size
 	 */
 	public static String inline(String html, CssInlineConfig cfg) {
 		Objects.requireNonNull(html, "html");
-		Objects.requireNonNull(cfg, "cfg");
+		checkConfig(cfg);
 		return nativeInline(html, cfg);
 	}
 
@@ -67,11 +69,12 @@ public class CssInline {
 	 * @param cfg the configuration object specifying inlining behavior
 	 * @return the HTML fragment with CSS styles inlined
 	 * @throws CssInlineException if an error occurs during processing
+	 * @throws IllegalArgumentException if the configuration sets a cache size
 	 */
 	public static String inlineFragment(String fragment, String css, CssInlineConfig cfg) {
 		Objects.requireNonNull(fragment, "fragment");
 		Objects.requireNonNull(css, "css");
-		Objects.requireNonNull(cfg, "cfg");
+		checkConfig(cfg);
 		return nativeInlineFragment(fragment, css, cfg);
 	}
 
@@ -98,10 +101,11 @@ public class CssInline {
 	 * @param cfg the configuration object specifying inlining behavior
 	 * @return the HTML documents with CSS styles inlined, in input order
 	 * @throws CssInlineException if an error occurs while processing any document
+	 * @throws IllegalArgumentException if the configuration sets a cache size
 	 */
 	public static List<String> inlineMany(List<String> htmls, CssInlineConfig cfg) {
 		String[] input = toArray(htmls, "htmls");
-		Objects.requireNonNull(cfg, "cfg");
+		checkConfig(cfg);
 		return List.of(nativeInlineMany(input, cfg));
 	}
 
@@ -124,11 +128,12 @@ public class CssInline {
 	 * @param cfg the configuration object specifying inlining behavior
 	 * @return the HTML fragments with CSS styles inlined, in input order
 	 * @throws CssInlineException if an error occurs while processing any fragment
+	 * @throws IllegalArgumentException if the configuration sets a cache size
 	 */
 	public static List<String> inlineManyFragments(List<String> fragments, String css, CssInlineConfig cfg) {
 		String[] input = toArray(fragments, "fragments");
 		Objects.requireNonNull(css, "css");
-		Objects.requireNonNull(cfg, "cfg");
+		checkConfig(cfg);
 		return List.of(nativeInlineManyFragments(input, css, cfg));
 	}
 
@@ -152,5 +157,13 @@ public class CssInline {
 			}
 		}
 		return array;
+	}
+
+	private static void checkConfig(CssInlineConfig cfg) {
+		Objects.requireNonNull(cfg, "cfg");
+		// Each static call builds a new inliner, so a cache would never be reused
+		if (cfg.cacheSize() > 0) {
+			throw new IllegalArgumentException("cacheSize is only supported by CssInliner");
+		}
 	}
 }
