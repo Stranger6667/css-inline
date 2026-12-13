@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.sun.net.httpserver.HttpServer;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
@@ -261,6 +262,45 @@ class CssInlineTest {
 			assertEquals("<h1 style=\"color: blue;margin: 0;\">Hello</h1>",
 					inliner.inlineFragment("<h1>Hello</h1>", "h1 { margin: 0; }"));
 		}
+	}
+
+	@Test
+	void inlinesManyDocuments() {
+		List<String> out = CssInline.inlineMany(List.of(
+				"<html><head><style>h1 { color: red; }</style></head><body><h1>A</h1></body></html>",
+				"<html><head><style>p { margin: 0; }</style></head><body><p>B</p></body></html>"));
+
+		assertEquals(List.of("<html><head></head><body><h1 style=\"color: red;\">A</h1></body></html>",
+				"<html><head></head><body><p style=\"margin: 0;\">B</p></body></html>"), out);
+	}
+
+	@Test
+	void inlinesManyFragmentsWithOneStylesheet() {
+		List<String> out = CssInline.inlineManyFragments(List.of("<h1>A</h1>", "<p>B</p>"),
+				"h1 { color: red; } p { margin: 0; }");
+
+		assertEquals(List.of("<h1 style=\"color: red;\">A</h1>", "<p style=\"margin: 0;\">B</p>"), out);
+	}
+
+	@Test
+	void inlinerInlinesManyDocumentsAndFragments() {
+		CssInlineConfig cfg = new CssInlineConfig.Builder().setExtraCss("h1 { color: blue; }").build();
+		try (CssInliner inliner = new CssInliner(cfg)) {
+			assertEquals(List.of("<html><head></head><body><h1 style=\"color: blue;\">A</h1></body></html>",
+					"<html><head></head><body><h1 style=\"color: blue;\">B</h1></body></html>"),
+					inliner.inlineMany(List.of("<html><head></head><body><h1>A</h1></body></html>",
+							"<html><head></head><body><h1>B</h1></body></html>")));
+			assertEquals(List.of("<h1 style=\"color: blue;\">A</h1>", "<p style=\"margin: 0;\">B</p>"),
+					inliner.inlineManyFragments(List.of("<h1>A</h1>", "<p>B</p>"), "p { margin: 0; }"));
+		}
+	}
+
+	@Test
+	void inlineManyFragmentsReportsAnError() {
+		CssInlineConfig cfg = new CssInlineConfig.Builder().setKeepAtRules(true).build();
+		CssInlineException ex = assertThrows(CssInlineException.class,
+				() -> CssInline.inlineManyFragments(List.of("<h1>A</h1>"), "h1 { color: red; }", cfg));
+		assertEquals("`keep_at_rules` is not supported for fragment inlining", ex.getMessage());
 	}
 
 	@Test

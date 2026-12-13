@@ -4,6 +4,7 @@
 
 ### Added
 
+- `inlineMany` and `inlineManyFragments` for inlining several documents in parallel, on `CssInline` and `CssInliner`.
 - `CssInliner` class that keeps its configuration, parsed `extraCss` and stylesheet cache across calls.
 
 ### Performance

@@ -157,7 +157,15 @@ try (CssInliner inliner = new CssInliner(config)) {
 }
 ```
 
-`inline` and `inlineFragment` throw `org.cssinline.CssInlineException` (a `RuntimeException`) when inlining fails. A malformed `setBaseUrl` or `setRewriteUrlsAgainst` value passes `build()` and fails here, as does a stylesheet that cannot be loaded.
+`CssInline.inlineMany(htmls)` and `CssInline.inlineManyFragments(fragments, css)` inline several documents in parallel and return a `List<String>` in input order. `inlineManyFragments` applies one `css` string to every fragment. Both take an optional config, and `CssInliner` has the same methods without it:
+
+```java
+List<String> inlined = CssInline.inlineManyFragments(
+    List.of("<h1>Hello</h1>", "<p>World</p>"),
+    "h1 { color: blue; } p { margin: 0; }");
+```
+
+Inlining methods throw `org.cssinline.CssInlineException` (a `RuntimeException`) when inlining fails. A malformed `setBaseUrl` or `setRewriteUrlsAgainst` value passes `build()` and fails here, as does a stylesheet that cannot be loaded.
 
 ### HTML Fragments
 
