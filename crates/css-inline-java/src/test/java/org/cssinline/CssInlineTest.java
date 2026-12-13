@@ -91,14 +91,13 @@ class CssInlineTest {
 	}
 
 	@Test
-	void zeroOrNegativePreallocateCapacityThrows() {
-		IllegalArgumentException ex1 = assertThrows(IllegalArgumentException.class,
-				() -> new CssInlineConfig.Builder().setPreallocateNodeCapacity(0));
-		assertEquals("Preallocate node capacity must be positive, got: 0", ex1.getMessage());
+	void preallocateCapacityAcceptsZeroAndRejectsNegative() {
+		CssInlineConfig cfg = new CssInlineConfig.Builder().setPreallocateNodeCapacity(0).build();
+		assertEquals("<html><head></head><body><p>Hi</p></body></html>", CssInline.inline("<p>Hi</p>", cfg));
 
-		IllegalArgumentException ex2 = assertThrows(IllegalArgumentException.class,
+		IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
 				() -> new CssInlineConfig.Builder().setPreallocateNodeCapacity(-5));
-		assertEquals("Preallocate node capacity must be positive, got: -5", ex2.getMessage());
+		assertEquals("Preallocate node capacity must be non-negative, got: -5", ex.getMessage());
 	}
 
 	@Test

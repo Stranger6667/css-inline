@@ -16,6 +16,7 @@
 - **BREAKING**: `IllegalArgumentException` from the static `CssInline` methods on a config with `setCacheSize`, which only `CssInliner` supports.
 - `InvalidUrlException` messages to include the option name and the URL, and the `UnsupportedFragmentOptionException` message to name `setKeepAtRules(true)`.
 - **BREAKING**: native library loading to use the bundled library even when another `css_inline` library is on `java.library.path`; set the `org.cssinline.library.path` system property to load your own build.
+- `setPreallocateNodeCapacity` to accept `0`.
 
 ### Removed
 
