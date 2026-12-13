@@ -211,8 +211,9 @@ def test_errors_are_inline_errors(name):
     assert issubclass(error, ValueError)
 
 
-def test_cache():
-    inliner = css_inline.CSSInliner(cache=css_inline.StylesheetCache(size=3))
+@pytest.mark.parametrize("cache", (css_inline.StylesheetCache(), css_inline.StylesheetCache(size=3)))
+def test_cache(cache):
+    inliner = css_inline.CSSInliner(cache=cache)
     html = """<html>
 <head>
 <link href="http://127.0.0.1:1234/external.css" rel="stylesheet">
@@ -311,10 +312,29 @@ def test_inline_many_fragments_method():
     ]
 
 
-@pytest.mark.parametrize("size", (0, -1, "foo"))
-def test_invalid_cache(size):
-    with pytest.raises(ValueError, match="Cache size must be an integer greater than zero"):
+@pytest.mark.parametrize("size", (0, -1))
+def test_invalid_cache_size(size):
+    with pytest.raises(ValueError, match="Cache size must be an integer greater than zero") as excinfo:
         css_inline.StylesheetCache(size=size)
+    assert excinfo.type is ValueError
+
+
+def test_invalid_cache_size_type():
+    with pytest.raises(TypeError):
+        css_inline.StylesheetCache(size="foo")
+
+
+@pytest.mark.parametrize(
+    "func",
+    (
+        lambda: css_inline.CSSInliner(preallocate_node_capacity=-1),
+        lambda: css_inline.inline("<p></p>", preallocate_node_capacity=-1),
+    ),
+)
+def test_negative_preallocate_node_capacity(func):
+    with pytest.raises(ValueError, match="preallocate_node_capacity must not be negative") as excinfo:
+        func()
+    assert excinfo.type is ValueError
 
 
 def test_remove_inlined_selectors():

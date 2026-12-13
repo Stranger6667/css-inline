@@ -125,6 +125,14 @@ fn parse_base_url(url: Option<String>) -> PyResult<Option<rust_inline::Url>> {
     })
 }
 
+fn node_capacity(capacity: Option<i64>) -> PyResult<usize> {
+    capacity.map_or(Ok(32), |capacity| {
+        usize::try_from(capacity).map_err(|_| {
+            exceptions::PyValueError::new_err("preallocate_node_capacity must not be negative")
+        })
+    })
+}
+
 /// StylesheetCache(size=8)
 ///
 /// An LRU Cache for external stylesheets.
@@ -137,17 +145,14 @@ struct StylesheetCache {
 #[pymethods]
 impl StylesheetCache {
     #[new]
-    #[pyo3(signature = (size))]
-    fn new(size: Option<&Bound<'_, PyAny>>) -> PyResult<Self> {
-        let size = if let Some(size) = size {
-            const ERROR_MESSAGE: &str = "Cache size must be an integer greater than zero";
-            let size = size
-                .extract::<usize>()
-                .map_err(|_| InlineError::new_err(ERROR_MESSAGE))?;
-            NonZeroUsize::new(size).ok_or_else(|| InlineError::new_err(ERROR_MESSAGE))?
-        } else {
-            NonZeroUsize::new(8).expect("8 is not zero")
-        };
+    #[pyo3(signature = (size=8))]
+    fn new(size: i64) -> PyResult<Self> {
+        let size = usize::try_from(size)
+            .ok()
+            .and_then(NonZeroUsize::new)
+            .ok_or_else(|| {
+                exceptions::PyValueError::new_err("Cache size must be an integer greater than zero")
+            })?;
         Ok(StylesheetCache { size })
     }
 }
@@ -172,7 +177,7 @@ macro_rules! inliner {
             .load_remote_stylesheets($load_remote_stylesheets.unwrap_or(true))
             .cache($cache.map(|cache| rust_inline::StylesheetCache::new(cache.size)))
             .extra_css($extra_css.map(Cow::from))
-            .preallocate_node_capacity($preallocate_node_capacity.unwrap_or(32))
+            .preallocate_node_capacity($crate::node_capacity($preallocate_node_capacity)?)
             .remove_inlined_selectors($remove_inlined_selectors.unwrap_or(false))
             .apply_width_attributes($apply_width_attributes.unwrap_or(false))
             .apply_height_attributes($apply_height_attributes.unwrap_or(false))
@@ -203,7 +208,7 @@ impl CSSInliner {
         load_remote_stylesheets: Option<bool>,
         cache: Option<StylesheetCache>,
         extra_css: Option<String>,
-        preallocate_node_capacity: Option<usize>,
+        preallocate_node_capacity: Option<i64>,
         remove_inlined_selectors: Option<bool>,
         apply_width_attributes: Option<bool>,
         apply_height_attributes: Option<bool>,
@@ -325,7 +330,7 @@ fn inline(
     base_url: Option<String>,
     load_remote_stylesheets: Option<bool>,
     extra_css: Option<&str>,
-    preallocate_node_capacity: Option<usize>,
+    preallocate_node_capacity: Option<i64>,
     remove_inlined_selectors: Option<bool>,
     apply_width_attributes: Option<bool>,
     apply_height_attributes: Option<bool>,
@@ -379,7 +384,7 @@ fn inline_fragment(
     base_url: Option<String>,
     load_remote_stylesheets: Option<bool>,
     extra_css: Option<&str>,
-    preallocate_node_capacity: Option<usize>,
+    preallocate_node_capacity: Option<i64>,
     remove_inlined_selectors: Option<bool>,
     apply_width_attributes: Option<bool>,
     apply_height_attributes: Option<bool>,
@@ -434,7 +439,7 @@ fn inline_many(
     base_url: Option<String>,
     load_remote_stylesheets: Option<bool>,
     extra_css: Option<&str>,
-    preallocate_node_capacity: Option<usize>,
+    preallocate_node_capacity: Option<i64>,
     remove_inlined_selectors: Option<bool>,
     apply_width_attributes: Option<bool>,
     apply_height_attributes: Option<bool>,
@@ -501,7 +506,7 @@ fn inline_many_fragments(
     base_url: Option<String>,
     load_remote_stylesheets: Option<bool>,
     extra_css: Option<&str>,
-    preallocate_node_capacity: Option<usize>,
+    preallocate_node_capacity: Option<i64>,
     remove_inlined_selectors: Option<bool>,
     apply_width_attributes: Option<bool>,
     apply_height_attributes: Option<bool>,
