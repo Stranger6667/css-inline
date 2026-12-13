@@ -7,6 +7,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
@@ -336,6 +337,25 @@ class CssInlineTest {
 		CssInlineConfig cfg = new CssInlineConfig.Builder().setBaseUrl("not a url").build();
 		InvalidUrlException ex = assertThrows(InvalidUrlException.class, () -> new CssInliner(cfg));
 		assertEquals("relative URL without a base", ex.getMessage());
+	}
+
+	@Test
+	void nullArgumentsThrowNullPointerException() {
+		NullPointerException ex = assertThrows(NullPointerException.class, () -> CssInline.inline(null));
+		assertEquals("html", ex.getMessage());
+		assertThrows(NullPointerException.class, () -> CssInline.inline("<p>Hi</p>", null));
+		assertThrows(NullPointerException.class, () -> CssInline.inlineFragment("<p>Hi</p>", null));
+		ex = assertThrows(NullPointerException.class,
+				() -> CssInline.inlineMany(Arrays.asList("<p>Hi</p>", null)));
+		assertEquals("htmls contains null at index 1", ex.getMessage());
+		assertThrows(NullPointerException.class, () -> new CssInliner(null));
+		try (CssInliner inliner = new CssInliner()) {
+			assertThrows(NullPointerException.class, () -> inliner.inline(null));
+			assertThrows(NullPointerException.class, () -> inliner.inlineManyFragments(List.of("<p>Hi</p>"), null));
+			ex = assertThrows(NullPointerException.class,
+					() -> inliner.inlineManyFragments(Arrays.asList(null, "<p>Hi</p>"), "p { margin: 0; }"));
+			assertEquals("fragments contains null at index 0", ex.getMessage());
+		}
 	}
 
 	@Test

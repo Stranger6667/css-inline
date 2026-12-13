@@ -12,6 +12,7 @@
 ### Changed
 
 - **BREAKING**: `CssInlineConfig` fields to private, and `CssInlineConfig` and `CssInlineConfig.Builder` to final classes.
+- **BREAKING**: `NullPointerException` for null arguments and null list elements instead of `CssInlineException`.
 
 ### Removed
 

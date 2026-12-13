@@ -2,6 +2,7 @@ package org.cssinline;
 
 import java.lang.ref.Cleaner;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 
 /**
@@ -60,7 +61,7 @@ public final class CssInliner implements AutoCloseable {
 	 *             if the configuration is invalid
 	 */
 	public CssInliner(CssInlineConfig cfg) {
-		this.handle = new NativeHandle(nativeNew(cfg));
+		this.handle = new NativeHandle(nativeNew(Objects.requireNonNull(cfg, "cfg")));
 		this.cleanable = CLEANER.register(this, handle);
 	}
 
@@ -83,6 +84,7 @@ public final class CssInliner implements AutoCloseable {
 	 *             if the inliner is closed
 	 */
 	public String inline(String html) {
+		Objects.requireNonNull(html, "html");
 		handle.lock.readLock().lock();
 		try {
 			return nativeInline(pointer(), html);
@@ -105,6 +107,8 @@ public final class CssInliner implements AutoCloseable {
 	 *             if the inliner is closed
 	 */
 	public String inlineFragment(String fragment, String css) {
+		Objects.requireNonNull(fragment, "fragment");
+		Objects.requireNonNull(css, "css");
 		handle.lock.readLock().lock();
 		try {
 			return nativeInlineFragment(pointer(), fragment, css);
@@ -125,7 +129,7 @@ public final class CssInliner implements AutoCloseable {
 	 *             if the inliner is closed
 	 */
 	public List<String> inlineMany(List<String> htmls) {
-		String[] input = htmls.toArray(new String[0]);
+		String[] input = CssInline.toArray(htmls, "htmls");
 		handle.lock.readLock().lock();
 		try {
 			return List.of(nativeInlineMany(pointer(), input));
@@ -148,7 +152,8 @@ public final class CssInliner implements AutoCloseable {
 	 *             if the inliner is closed
 	 */
 	public List<String> inlineManyFragments(List<String> fragments, String css) {
-		String[] input = fragments.toArray(new String[0]);
+		String[] input = CssInline.toArray(fragments, "fragments");
+		Objects.requireNonNull(css, "css");
 		handle.lock.readLock().lock();
 		try {
 			return List.of(nativeInlineManyFragments(pointer(), input, css));

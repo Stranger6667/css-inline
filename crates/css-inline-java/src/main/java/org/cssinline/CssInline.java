@@ -1,6 +1,7 @@
 package org.cssinline;
 
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Main entry point for CSS inlining.
@@ -36,6 +37,8 @@ public class CssInline {
 	 *             if an error occurs during processing
 	 */
 	public static String inline(String html, CssInlineConfig cfg) {
+		Objects.requireNonNull(html, "html");
+		Objects.requireNonNull(cfg, "cfg");
 		return nativeInline(html, cfg);
 	}
 
@@ -66,6 +69,9 @@ public class CssInline {
 	 * @throws CssInlineException if an error occurs during processing
 	 */
 	public static String inlineFragment(String fragment, String css, CssInlineConfig cfg) {
+		Objects.requireNonNull(fragment, "fragment");
+		Objects.requireNonNull(css, "css");
+		Objects.requireNonNull(cfg, "cfg");
 		return nativeInlineFragment(fragment, css, cfg);
 	}
 
@@ -94,7 +100,9 @@ public class CssInline {
 	 * @throws CssInlineException if an error occurs while processing any document
 	 */
 	public static List<String> inlineMany(List<String> htmls, CssInlineConfig cfg) {
-		return List.of(nativeInlineMany(htmls.toArray(new String[0]), cfg));
+		String[] input = toArray(htmls, "htmls");
+		Objects.requireNonNull(cfg, "cfg");
+		return List.of(nativeInlineMany(input, cfg));
 	}
 
 	/**
@@ -118,7 +126,10 @@ public class CssInline {
 	 * @throws CssInlineException if an error occurs while processing any fragment
 	 */
 	public static List<String> inlineManyFragments(List<String> fragments, String css, CssInlineConfig cfg) {
-		return List.of(nativeInlineManyFragments(fragments.toArray(new String[0]), css, cfg));
+		String[] input = toArray(fragments, "fragments");
+		Objects.requireNonNull(css, "css");
+		Objects.requireNonNull(cfg, "cfg");
+		return List.of(nativeInlineManyFragments(input, css, cfg));
 	}
 
 	/**
@@ -131,5 +142,15 @@ public class CssInline {
 	 */
 	public static List<String> inlineManyFragments(List<String> fragments, String css) {
 		return inlineManyFragments(fragments, css, new CssInlineConfig.Builder().build());
+	}
+
+	static String[] toArray(List<String> strings, String name) {
+		String[] array = Objects.requireNonNull(strings, name).toArray(new String[0]);
+		for (int index = 0; index < array.length; index++) {
+			if (array[index] == null) {
+				throw new NullPointerException(name + " contains null at index " + index);
+			}
+		}
+		return array;
 	}
 }
