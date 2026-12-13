@@ -33,11 +33,7 @@ use magnus::{
     typed_data::Obj,
 };
 use rayon::prelude::*;
-use std::{
-    borrow::Cow,
-    num::NonZeroUsize,
-    sync::{Arc, Mutex},
-};
+use std::{borrow::Cow, num::NonZeroUsize};
 
 type RubyResult<T> = Result<T, magnus::Error>;
 
@@ -128,30 +124,33 @@ fn parse_options<Req>(
     args: &Args<Req, (), (), (), RHash, ()>,
 ) -> RubyResult<rust_inline::InlineOptions<'static>> {
     let kwargs: Options = Options::try_convert(args.keywords.as_value())?;
-    Ok(rust_inline::InlineOptions {
-        inline_style_tags: kwargs.inline_style_tags.unwrap_or(true),
-        keep_style_tags: kwargs.keep_style_tags.unwrap_or(false),
-        keep_link_tags: kwargs.keep_link_tags.unwrap_or(false),
-        keep_at_rules: kwargs.keep_at_rules.unwrap_or(false),
-        minify_css: kwargs.minify_css.unwrap_or(false),
-        base_url: parse_url(kwargs.base_url)?,
-        load_remote_stylesheets: kwargs.load_remote_stylesheets.unwrap_or(true),
-        cache: kwargs
-            .cache
-            .map(|cache| Mutex::new(rust_inline::StylesheetCache::new(cache.size))),
-        extra_css: kwargs.extra_css.map(Cow::Owned),
-        preallocate_node_capacity: kwargs.preallocate_node_capacity.unwrap_or(32),
-        resolver: Arc::new(rust_inline::DefaultStylesheetResolver),
-        remove_inlined_selectors: kwargs.remove_inlined_selectors.unwrap_or(false),
-        apply_width_attributes: kwargs.apply_width_attributes.unwrap_or(false),
-        apply_height_attributes: kwargs.apply_height_attributes.unwrap_or(false),
-        resolve_css_variables: kwargs.resolve_css_variables.unwrap_or(false),
-        media_type: kwargs.media_type,
-        keep_classes: kwargs.keep_classes.unwrap_or(true),
-        remove_unused_at_rules: kwargs.remove_unused_at_rules.unwrap_or(false),
-        keep_ids: kwargs.keep_ids.unwrap_or(true),
-        rewrite_urls_against: parse_base_url(kwargs.rewrite_urls_against)?,
-    })
+    let mut options = rust_inline::InlineOptions::default()
+        .inline_style_tags(kwargs.inline_style_tags.unwrap_or(true))
+        .keep_style_tags(kwargs.keep_style_tags.unwrap_or(false))
+        .keep_link_tags(kwargs.keep_link_tags.unwrap_or(false))
+        .keep_at_rules(kwargs.keep_at_rules.unwrap_or(false))
+        .minify_css(kwargs.minify_css.unwrap_or(false))
+        .base_url(parse_url(kwargs.base_url)?)
+        .load_remote_stylesheets(kwargs.load_remote_stylesheets.unwrap_or(true))
+        .cache(
+            kwargs
+                .cache
+                .map(|cache| rust_inline::StylesheetCache::new(cache.size)),
+        )
+        .extra_css(kwargs.extra_css.map(Cow::Owned))
+        .preallocate_node_capacity(kwargs.preallocate_node_capacity.unwrap_or(32))
+        .remove_inlined_selectors(kwargs.remove_inlined_selectors.unwrap_or(false))
+        .apply_width_attributes(kwargs.apply_width_attributes.unwrap_or(false))
+        .apply_height_attributes(kwargs.apply_height_attributes.unwrap_or(false))
+        .resolve_css_variables(kwargs.resolve_css_variables.unwrap_or(false))
+        .keep_classes(kwargs.keep_classes.unwrap_or(true))
+        .remove_unused_at_rules(kwargs.remove_unused_at_rules.unwrap_or(false))
+        .keep_ids(kwargs.keep_ids.unwrap_or(true))
+        .rewrite_urls_against(parse_base_url(kwargs.rewrite_urls_against)?);
+    if let Some(media_type) = kwargs.media_type {
+        options = options.media_type(media_type);
+    }
+    Ok(options)
 }
 
 #[derive(DataTypeFunctions, TypedData)]

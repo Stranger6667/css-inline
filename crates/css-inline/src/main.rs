@@ -7,7 +7,7 @@ fn main() {
 #[cfg(feature = "cli")]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     use core::fmt;
-    use css_inline::{CSSInliner, DefaultStylesheetResolver, InlineOptions, Url};
+    use css_inline::{CSSInliner, InlineOptions, Url};
     use std::{
         borrow::Cow,
         error::Error,
@@ -18,10 +18,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         num::NonZeroUsize,
         path::PathBuf,
         str::FromStr,
-        sync::{
-            atomic::{AtomicI32, AtomicUsize, Ordering},
-            Arc,
-        },
+        sync::atomic::{AtomicI32, AtomicUsize, Ordering},
         thread,
     };
 
@@ -360,33 +357,35 @@ OPTIONS:
             }
         };
         let new_inliner = |base_url: Option<Url>| {
-            CSSInliner::new(InlineOptions {
-                inline_style_tags: args.inline_style_tags,
-                keep_style_tags: args.keep_style_tags,
-                keep_link_tags: args.keep_link_tags,
-                keep_at_rules: args.keep_at_rules,
-                minify_css: args.minify_css,
-                base_url,
-                load_remote_stylesheets: args.load_remote_stylesheets,
-                #[cfg(feature = "stylesheet-cache")]
-                cache: args
-                    .cache_size
-                    .and_then(NonZeroUsize::new)
-                    .map(css_inline::StylesheetCache::new)
-                    .map(std::sync::Mutex::new),
-                extra_css: extra_css.as_deref().map(Cow::Borrowed),
-                preallocate_node_capacity: 32,
-                resolver: Arc::new(DefaultStylesheetResolver),
-                remove_inlined_selectors: args.remove_inlined_selectors,
-                remove_unused_at_rules: args.remove_unused_at_rules,
-                apply_width_attributes: args.apply_width_attributes,
-                apply_height_attributes: args.apply_height_attributes,
-                resolve_css_variables: args.resolve_css_variables,
-                media_type: args.media_type.clone(),
-                keep_classes: args.keep_classes,
-                keep_ids: args.keep_ids,
-                rewrite_urls_against: rewrite_urls_against.clone(),
-            })
+            let mut options = InlineOptions::default()
+                .inline_style_tags(args.inline_style_tags)
+                .keep_style_tags(args.keep_style_tags)
+                .keep_link_tags(args.keep_link_tags)
+                .keep_at_rules(args.keep_at_rules)
+                .minify_css(args.minify_css)
+                .base_url(base_url)
+                .load_remote_stylesheets(args.load_remote_stylesheets)
+                .extra_css(extra_css.as_deref().map(Cow::Borrowed))
+                .remove_inlined_selectors(args.remove_inlined_selectors)
+                .remove_unused_at_rules(args.remove_unused_at_rules)
+                .apply_width_attributes(args.apply_width_attributes)
+                .apply_height_attributes(args.apply_height_attributes)
+                .resolve_css_variables(args.resolve_css_variables)
+                .keep_classes(args.keep_classes)
+                .keep_ids(args.keep_ids)
+                .rewrite_urls_against(rewrite_urls_against.clone());
+            #[cfg(feature = "stylesheet-cache")]
+            {
+                options = options.cache(
+                    args.cache_size
+                        .and_then(NonZeroUsize::new)
+                        .map(css_inline::StylesheetCache::new),
+                );
+            }
+            if let Some(media_type) = &args.media_type {
+                options = options.media_type(media_type.clone());
+            }
+            CSSInliner::new(options)
         };
         let shared_inliner = new_inliner(base_url.clone());
         if args.files.is_empty() {

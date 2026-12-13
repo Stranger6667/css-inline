@@ -111,95 +111,91 @@ impl TryFrom<Options> for css_inline::InlineOptions<'_> {
     type Error = JsError;
 
     fn try_from(value: Options) -> std::result::Result<Self, Self::Error> {
-        Ok(css_inline::InlineOptions {
-            inline_style_tags: value.inline_style_tags.unwrap_or(true),
-            keep_style_tags: value.keep_style_tags.unwrap_or(false),
-            keep_link_tags: value.keep_link_tags.unwrap_or(false),
-            keep_at_rules: value.keep_at_rules.unwrap_or(false),
-            minify_css: value.minify_css.unwrap_or(false),
-            base_url: parse_url(value.base_url)?,
-            load_remote_stylesheets: value.load_remote_stylesheets.unwrap_or(true),
-            extra_css: value.extra_css.map(Cow::Owned),
-            #[cfg(not(target_arch = "wasm32"))]
-            cache: {
-                if let Some(cache) = value.cache {
-                    let size =
-                        std::num::NonZeroUsize::new(cache.size as usize).ok_or_else(|| {
-                            let reason =
-                                "Cache size must be an integer greater than zero".to_string();
-                            napi::Error::from_reason(reason)
-                        })?;
-                    Some(std::sync::Mutex::new(css_inline::StylesheetCache::new(
-                        size,
-                    )))
-                } else {
-                    None
-                }
-            },
-            preallocate_node_capacity: if let Some(capacity) = value.preallocate_node_capacity {
-                usize::try_from(capacity).map_err(|_| {
-                    let reason = "Invalid capacity".to_string();
-                    #[cfg(target_arch = "wasm32")]
-                    {
-                        JsValue::from_str(reason.as_str())
-                    }
-                    #[cfg(not(target_arch = "wasm32"))]
-                    {
-                        napi::Error::from_reason(reason)
-                    }
-                })?
-            } else {
-                32
-            },
-            resolver: {
+        let preallocate_node_capacity = if let Some(capacity) = value.preallocate_node_capacity {
+            usize::try_from(capacity).map_err(|_| {
+                let reason = "Invalid capacity".to_string();
                 #[cfg(target_arch = "wasm32")]
                 {
-                    #[derive(Debug, Default)]
-                    pub struct WasmResolver;
-
-                    #[css_inline::async_trait(?Send)]
-                    impl css_inline::StylesheetResolver for WasmResolver {
-                        fn retrieve(&self, location: &str) -> css_inline::Result<String> {
-                            let message = if location.starts_with("https")
-                                || location.starts_with("http")
-                            {
-                                format!(
-                                    "Loading remote stylesheets is not supported on WASM: {location}"
-                                )
-                            } else {
-                                format!("Loading local files is not supported on WASM: {location}")
-                            };
-                            Err(self.unsupported(&message))
-                        }
-                        async fn retrieve_async(
-                            &self,
-                            location: &str,
-                        ) -> css_inline::Result<String> {
-                            if location.starts_with("https") || location.starts_with("http") {
-                                css_inline::DefaultStylesheetResolver
-                                    .retrieve_async(location)
-                                    .await
-                            } else {
-                                self.retrieve(location)
-                            }
-                        }
-                    }
-                    Arc::new(WasmResolver)
+                    JsValue::from_str(reason.as_str())
                 }
                 #[cfg(not(target_arch = "wasm32"))]
                 {
-                    Arc::new(css_inline::DefaultStylesheetResolver)
+                    napi::Error::from_reason(reason)
                 }
-            },
-            remove_inlined_selectors: value.remove_inlined_selectors.unwrap_or(false),
-            apply_width_attributes: value.apply_width_attributes.unwrap_or(false),
-            apply_height_attributes: value.apply_height_attributes.unwrap_or(false),
-            resolve_css_variables: value.resolve_css_variables.unwrap_or(false),
-            media_type: value.media_type,
-            keep_classes: value.keep_classes.unwrap_or(true),
-            remove_unused_at_rules: value.remove_unused_at_rules.unwrap_or(false),
-            keep_ids: value.keep_ids.unwrap_or(true),
-            rewrite_urls_against: parse_base_url(value.rewrite_urls_against)?,
-        })
+            })?
+        } else {
+            32
+        };
+        let resolver: Arc<dyn css_inline::StylesheetResolver> = {
+            #[cfg(target_arch = "wasm32")]
+            {
+                #[derive(Debug, Default)]
+                pub struct WasmResolver;
+
+                #[css_inline::async_trait(?Send)]
+                impl css_inline::StylesheetResolver for WasmResolver {
+                    fn retrieve(&self, location: &str) -> css_inline::Result<String> {
+                        let message = if location.starts_with("https")
+                            || location.starts_with("http")
+                        {
+                            format!(
+                                "Loading remote stylesheets is not supported on WASM: {location}"
+                            )
+                        } else {
+                            format!("Loading local files is not supported on WASM: {location}")
+                        };
+                        Err(self.unsupported(&message))
+                    }
+                    async fn retrieve_async(&self, location: &str) -> css_inline::Result<String> {
+                        if location.starts_with("https") || location.starts_with("http") {
+                            css_inline::DefaultStylesheetResolver
+                                .retrieve_async(location)
+                                .await
+                        } else {
+                            self.retrieve(location)
+                        }
+                    }
+                }
+                Arc::new(WasmResolver)
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                Arc::new(css_inline::DefaultStylesheetResolver)
+            }
+        };
+        let mut options = css_inline::InlineOptions::default()
+            .inline_style_tags(value.inline_style_tags.unwrap_or(true))
+            .keep_style_tags(value.keep_style_tags.unwrap_or(false))
+            .keep_link_tags(value.keep_link_tags.unwrap_or(false))
+            .keep_at_rules(value.keep_at_rules.unwrap_or(false))
+            .minify_css(value.minify_css.unwrap_or(false))
+            .base_url(parse_url(value.base_url)?)
+            .load_remote_stylesheets(value.load_remote_stylesheets.unwrap_or(true))
+            .extra_css(value.extra_css.map(Cow::Owned))
+            .preallocate_node_capacity(preallocate_node_capacity)
+            .resolver(resolver)
+            .remove_inlined_selectors(value.remove_inlined_selectors.unwrap_or(false))
+            .apply_width_attributes(value.apply_width_attributes.unwrap_or(false))
+            .apply_height_attributes(value.apply_height_attributes.unwrap_or(false))
+            .resolve_css_variables(value.resolve_css_variables.unwrap_or(false))
+            .keep_classes(value.keep_classes.unwrap_or(true))
+            .remove_unused_at_rules(value.remove_unused_at_rules.unwrap_or(false))
+            .keep_ids(value.keep_ids.unwrap_or(true))
+            .rewrite_urls_against(parse_base_url(value.rewrite_urls_against)?);
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            if let Some(cache) = value.cache {
+                let size = std::num::NonZeroUsize::new(cache.size as usize).ok_or_else(|| {
+                    napi::Error::from_reason(
+                        "Cache size must be an integer greater than zero".to_string(),
+                    )
+                })?;
+                options = options.cache(css_inline::StylesheetCache::new(size));
+            }
+        }
+        if let Some(media_type) = value.media_type {
+            options = options.media_type(media_type);
+        }
+        Ok(options)
     }
 }

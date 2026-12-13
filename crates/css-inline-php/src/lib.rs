@@ -1,7 +1,7 @@
 #![cfg_attr(windows, feature(abi_vectorcall))]
 #![allow(non_snake_case)]
 
-use std::{fmt::Display, num::NonZeroUsize, sync::Mutex};
+use std::{fmt::Display, num::NonZeroUsize};
 
 use ext_php_rs::{exception::PhpException, prelude::*, zend::ce};
 use rayon::prelude::*;
@@ -113,32 +113,29 @@ impl CssInliner {
             None
         };
 
-        let stylesheet_cache =
-            cache.map(|cache| Mutex::new(css_inline::StylesheetCache::new(cache.size)));
-
         #[allow(clippy::cast_sign_loss)]
-        let options = css_inline::InlineOptions {
-            inline_style_tags: inlineStyleTags,
-            keep_style_tags: keepStyleTags,
-            keep_link_tags: keepLinkTags,
-            keep_at_rules: keepAtRules,
-            minify_css: minifyCss,
-            base_url,
-            load_remote_stylesheets: loadRemoteStylesheets,
-            extra_css: extraCss.map(Into::into),
-            preallocate_node_capacity: preallocateNodeCapacity as usize,
-            cache: stylesheet_cache,
-            remove_inlined_selectors: removeInlinedSelectors,
-            apply_width_attributes: applyWidthAttributes,
-            apply_height_attributes: applyHeightAttributes,
-            resolve_css_variables: resolveCssVariables,
-            media_type: mediaType,
-            keep_classes: keepClasses,
-            remove_unused_at_rules: removeUnusedAtRules,
-            keep_ids: keepIds,
-            rewrite_urls_against,
-            ..Default::default()
-        };
+        let mut options = css_inline::InlineOptions::default()
+            .inline_style_tags(inlineStyleTags)
+            .keep_style_tags(keepStyleTags)
+            .keep_link_tags(keepLinkTags)
+            .keep_at_rules(keepAtRules)
+            .minify_css(minifyCss)
+            .base_url(base_url)
+            .load_remote_stylesheets(loadRemoteStylesheets)
+            .extra_css(extraCss.map(Into::into))
+            .preallocate_node_capacity(preallocateNodeCapacity as usize)
+            .cache(cache.map(|cache| css_inline::StylesheetCache::new(cache.size)))
+            .remove_inlined_selectors(removeInlinedSelectors)
+            .apply_width_attributes(applyWidthAttributes)
+            .apply_height_attributes(applyHeightAttributes)
+            .resolve_css_variables(resolveCssVariables)
+            .keep_classes(keepClasses)
+            .remove_unused_at_rules(removeUnusedAtRules)
+            .keep_ids(keepIds)
+            .rewrite_urls_against(rewrite_urls_against);
+        if let Some(media_type) = mediaType {
+            options = options.media_type(media_type);
+        }
 
         Ok(CssInliner {
             inner: css_inline::CSSInliner::new(options),

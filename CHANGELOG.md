@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **BREAKING**: `InlineOptions` fields to private. Set options with its builder methods, such as `InlineOptions::default().keep_style_tags(true)`.
+
 ## [0.27.0] - 2026-12-07
 
 ### Added
