@@ -21,6 +21,10 @@
 
 - **BREAKING**: `CssInline.inline(String, String)`; use `setExtraCss` on the config instead.
 
+### Fixed
+
+- A new copy of the native library in the temporary directory on every JVM start, left behind when the JVM is killed.
+
 ### Performance
 
 - Up to 5x faster inlining with a large `extraCss` when one inliner instance is reused. [#432](https://github.com/Stranger6667/css-inline/issues/432)
