@@ -224,7 +224,7 @@ fn define_error(ruby: &Ruby, name: &str, superclass: ExceptionClass) -> Exceptio
 }
 
 static INLINE_ERROR: Lazy<ExceptionClass> =
-    Lazy::new(|ruby| define_error(ruby, "InlineError", ruby.exception_arg_error()));
+    Lazy::new(|ruby| define_error(ruby, "InlineError", ruby.exception_standard_error()));
 static MISSING_STYLESHEET_ERROR: Lazy<ExceptionClass> = Lazy::new(|ruby| {
     define_error(
         ruby,

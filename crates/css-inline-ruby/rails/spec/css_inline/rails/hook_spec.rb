@@ -108,7 +108,7 @@ RSpec.describe CSSInline::Rails::Hook do
     expect(message.decoded).to include('style="color: blue;"')
   end
 
-  # css_inline raises ArgumentError on an href it cannot resolve, so an
+  # css_inline raises an error on an href it cannot resolve, so an
   # unresolvable link must not reach it.
   it "raises FileNotFound when no strategy resolves a linked stylesheet" do
     CSSInline::Rails.config[:strategies] = []

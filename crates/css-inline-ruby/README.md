@@ -260,7 +260,7 @@ Caching is off by default.
 
 ## Errors
 
-Every error raised by inlining is a `CSSInline::InlineError`, an `ArgumentError` subclass. Rescue a subclass to handle one kind of failure:
+Every error raised by inlining is a `CSSInline::InlineError`, a `StandardError` subclass. Rescue a subclass to handle one kind of failure:
 
 - `CSSInline::MissingStylesheetError`: a stylesheet file does not exist
 - `CSSInline::IoError`: a stylesheet file cannot be read

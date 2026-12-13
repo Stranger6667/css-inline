@@ -198,9 +198,10 @@ h2 { color: red; }
   end
 
   %w[MissingStylesheetError IoError NetworkError UnsupportedFragmentOptionError InvalidUrlError].each do |name|
-    it "#{name} is an InlineError and an ArgumentError" do
+    it "#{name} is an InlineError and not an ArgumentError" do
       error = CSSInline.const_get(name)
-      expect(error.ancestors).to include(CSSInline::InlineError, ArgumentError)
+      expect(error.ancestors).to include(CSSInline::InlineError, StandardError)
+      expect(error.ancestors).not_to include(ArgumentError)
     end
   end
 
