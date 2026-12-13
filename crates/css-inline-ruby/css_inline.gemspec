@@ -17,7 +17,7 @@ Gem::Specification.new do |spec|
     "README.md",
   ].compact
   spec.extensions = ["ext/css_inline/extconf.rb"]
-  spec.rdoc_options = ["--main", "README.rdoc", "--charset", "utf-8", "--exclude", "ext/"]
+  spec.rdoc_options = ["--main", "README.md", "--charset", "utf-8", "--exclude", "ext/"]
   spec.authors = ["Dmitry Dygalo"]
   spec.email = ["dmitry@dygalo.dev"]
   spec.homepage = "https://github.com/Stranger6667/css-inline"
@@ -27,9 +27,10 @@ Gem::Specification.new do |spec|
     "changelog_uri"     => "https://github.com/Stranger6667/css-inline/tree/master/crates/css-inline-ruby/CHANGELOG.md",
     "source_code_uri"   => "https://github.com/Stranger6667/css-inline/tree/master/crates/css-inline-ruby",
     "funding_uri" => "https://github.com/sponsors/Stranger6667/",
+    "rubygems_mfa_required" => "true",
   }
 
-  spec.requirements = ["Rust >= 1.83"]
+  spec.requirements = ["Rust >= 1.88"]
   spec.required_ruby_version = ">= 3.2.0"
   spec.required_rubygems_version = ">= 3.3.26"
 
