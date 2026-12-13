@@ -242,7 +242,6 @@ All inlining functions return a `CssResult`. `CSS_RESULT_OK` is `0`; any other v
 | `CSS_RESULT_MISSING_STYLESHEET` | A local stylesheet file is missing |
 | `CSS_RESULT_REMOTE_STYLESHEET_NOT_AVAILABLE` | A remote stylesheet failed to load |
 | `CSS_RESULT_IO_ERROR` | I/O failure, or the output buffer is too small |
-| `CSS_RESULT_INTERNAL_SELECTOR_PARSE_ERROR` | CSS failed to parse |
 | `CSS_RESULT_NULL_OPTIONS` | `options`, the inliner, or the `out` argument of `css_inliner_new()` is `NULL` |
 | `CSS_RESULT_INVALID_URL` | `base_url` or `rewrite_urls_against` is not a valid URL or not UTF-8 |
 | `CSS_RESULT_INVALID_EXTRA_CSS` | `extra_css` is not UTF-8 |

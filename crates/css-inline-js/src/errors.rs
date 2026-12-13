@@ -38,7 +38,6 @@ impl From<InlineError> for napi::Error {
 impl From<InlineError> for JsValue {
     fn from(error: InlineError) -> Self {
         match &error.0 {
-            css_inline::InlineError::ParseError(e) => JsValue::from_str(e),
             css_inline::InlineError::IO(io_error)
                 if io_error.kind() == std::io::ErrorKind::Unsupported =>
             {

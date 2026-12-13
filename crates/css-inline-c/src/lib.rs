@@ -14,8 +14,6 @@ pub enum CssResult {
     /// Error in the IO layer. This error also happens when the output array is too small to fit
     /// the inlined CSS.
     IoError,
-    /// Error while parsing the CSS.
-    InternalSelectorParseError,
     /// Options pointer, `out` pointer or inliner handle is null.
     NullOptions,
     /// Invalid base_url or rewrite_urls_against parameter.
@@ -37,7 +35,6 @@ impl From<InlineError> for CssResult {
         match value {
             InlineError::IO(_) => CssResult::IoError,
             InlineError::Network { .. } => CssResult::RemoteStylesheetNotAvailable,
-            InlineError::ParseError(_) => CssResult::InternalSelectorParseError,
             InlineError::MissingStyleSheet { .. } => CssResult::MissingStylesheet,
             InlineError::UnsupportedFragmentOption => CssResult::UnsupportedFragmentOption,
         }

@@ -1,6 +1,5 @@
 //! Errors that may happen during inlining.
 use std::{
-    borrow::Cow,
     error::Error,
     fmt,
     fmt::{Display, Formatter},
@@ -25,8 +24,6 @@ pub enum InlineError {
         /// The stylesheet location caused the error.
         location: String,
     },
-    /// Syntax errors or unsupported selectors.
-    ParseError(Cow<'static, str>),
     /// Option that is not supported for fragment inlining.
     UnsupportedFragmentOption,
 }
@@ -42,9 +39,7 @@ impl Error for InlineError {
         match self {
             InlineError::IO(error) => Some(error),
             InlineError::Network { error, .. } => Some(error.as_ref()),
-            InlineError::MissingStyleSheet { .. }
-            | InlineError::ParseError(_)
-            | InlineError::UnsupportedFragmentOption => None,
+            InlineError::MissingStyleSheet { .. } | InlineError::UnsupportedFragmentOption => None,
         }
     }
 }
@@ -54,7 +49,6 @@ impl Display for InlineError {
         match self {
             Self::IO(error) => error.fmt(f),
             Self::Network { error, location } => f.write_fmt(format_args!("{error}: {location}")),
-            Self::ParseError(error) => f.write_str(error),
             Self::MissingStyleSheet { path } => {
                 f.write_fmt(format_args!("Missing stylesheet file: {path}"))
             }
