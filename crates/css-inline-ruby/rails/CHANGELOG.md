@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **BREAKING**: `CSSInline::Rails::CSSHelper::UnknownStrategy`, a `CSSInline::Rails::Error` subclass, instead of `ArgumentError` on an unknown strategy name.
+
 ### Performance
 
 - Up to 3x faster inlining of emails that share stylesheets and URL options.

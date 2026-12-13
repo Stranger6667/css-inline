@@ -16,6 +16,7 @@ module CSSInline
       LINK = /<link/i
 
       class FileNotFound < Error; end
+      class UnknownStrategy < Error; end
 
       attr_accessor :cache
       self.cache = Concurrent::Map.new
@@ -86,7 +87,7 @@ module CSSInline
         when :filesystem then CSSLoaders::FileSystemLoader
         when :sprockets then CSSLoaders::SprocketsLoader
         when :propshaft then CSSLoaders::PropshaftLoader
-        else raise ArgumentError, "Unknown css_inline-rails strategy: #{key.inspect}"
+        else raise UnknownStrategy, "Unknown css_inline-rails strategy: #{key.inspect}"
         end
       end
     end

@@ -120,7 +120,8 @@ cannot fetch that path, so the gem resolves it from the URL path and passes the 
 If no strategy resolves a link without a host, `deliver_now` raises
 `CSSInline::Rails::CSSHelper::FileNotFound` to the caller and sends nothing. With
 `deliver_later` the job fails and ActiveJob's retry rules apply. A mailer preview shows
-the error. All errors inherit from `CSSInline::Rails::Error`.
+the error. Errors raised by this gem inherit from `CSSInline::Rails::Error`; errors from
+`css_inline` while inlining inherit from `CSSInline::InlineError`.
 
 The gem skips a link with a host that no strategy resolves and never fetches it over the
 network, because a CDN outage would then fail your mail. That covers Google Fonts, and
