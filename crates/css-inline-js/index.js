@@ -256,8 +256,9 @@ if (!nativeBinding) {
   }
 }
 
-const { inline, inlineAsync, inlineFragment, inlineFragmentAsync, version } = nativeBinding
+const { CssInliner, inline, inlineAsync, inlineFragment, inlineFragmentAsync, version } = nativeBinding
 
+module.exports.CssInliner = CssInliner
 module.exports.inline = inline
 module.exports.inlineAsync = inlineAsync
 module.exports.inlineFragment = inlineFragment

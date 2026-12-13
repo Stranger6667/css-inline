@@ -572,6 +572,7 @@ if (!nativeBinding) {
 }
 
 module.exports = nativeBinding
+module.exports.CssInliner = nativeBinding.CssInliner
 module.exports.inline = nativeBinding.inline
 module.exports.inlineAsync = nativeBinding.inlineAsync
 module.exports.inlineFragment = nativeBinding.inlineFragment

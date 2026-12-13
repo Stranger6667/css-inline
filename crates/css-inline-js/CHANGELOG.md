@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- `CssInliner` class that keeps its options, parsed `extraCss` and stylesheet cache across calls.
+
 ## [0.27.0] - 2026-12-07
 
 ### Added

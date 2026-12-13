@@ -60,6 +60,7 @@ From a CDN, the script defines a global `cssInline`. Pin the version in both URL
 - `initWasm(moduleOrPath)`: load the `.wasm` module. Accepts a URL, `Response`, `BufferSource`, `WebAssembly.Module` or a promise of one.
 - `inline(html, options?)`
 - `inlineFragment(html, css, options?)`: `css` is a CSS string.
+- `new CssInliner(options?)`: reusable inliner with `inline`, `inlineFragment`, `inlineAsync` and `inlineFragmentAsync` methods. It parses `extraCss` once. Call `free()` when done.
 - `version()`
 
 Options match the [Node.js package](https://github.com/Stranger6667/css-inline/tree/master/crates/css-inline-js#configuration) except `cache`, which WASM lacks:

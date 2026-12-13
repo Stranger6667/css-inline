@@ -164,26 +164,21 @@ With `minifyCss: true`, `css-inline` removes trailing semicolons and spaces betw
 </body>
 ```
 
-Caching is off by default. Enable it to avoid fetching the same external stylesheet on every call:
+To inline many documents with the same options, create one `CssInliner` and reuse it. It parses `extraCss` once and keeps its stylesheet cache across calls:
 
 ```javascript
-import { inline } from "@css-inline/css-inline";
+import { CssInliner } from "@css-inline/css-inline";
 
-const inlined = inline(
-  `
-  <html>
-    <head>
-      <link href="http://127.0.0.1:1234/external.css" rel="stylesheet">
-      <style>h1 { color:red }</style>
-    </head>
-    <body>
-      <h1>Test</h1>
-    </body>
-  </html>
-  `,
-  { cache: { size: 5 } },
-);
+const inliner = new CssInliner({
+  extraCss: "h1 { color: blue; }",
+  // LRU cache for external stylesheets; holds up to 5 of them
+  cache: { size: 5 },
+});
+const inlined = inliner.inline(html);
+const fragment = inliner.inlineFragment("<h1>Hello</h1>", "h1 { margin: 0; }");
 ```
+
+`CssInliner` has `inline`, `inlineFragment`, `inlineAsync` and `inlineFragmentAsync` methods that take the same arguments as the functions, without options.
 
 `inline` and `inlineFragment` are synchronous. `css-inline` fetches remote stylesheets with a blocking HTTP request, so the call blocks the event loop until the fetch completes.
 `inlineAsync` and `inlineFragmentAsync` take the same arguments and return a `Promise`. They load all external stylesheets concurrently, off the event loop:

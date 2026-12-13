@@ -1,4 +1,5 @@
 import init, {
+  CssInliner,
   InitInput,
   InlineOptions,
   inline as __inline,
@@ -7,6 +8,8 @@ import init, {
   inlineFragmentAsync as __inlineFragmentAsync,
   version as __version,
 } from "./wasm/dist";
+
+export { CssInliner };
 
 let initialized = false;
 

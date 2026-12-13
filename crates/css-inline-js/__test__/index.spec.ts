@@ -4,6 +4,7 @@ import { AddressInfo } from "net";
 import test from "ava";
 
 import {
+  CssInliner,
   inline,
   inlineAsync,
   inlineFragment,
@@ -383,4 +384,55 @@ test("async does not block the event loop", async (t) => {
   } finally {
     server.close();
   }
+});
+
+test("inliner reuses options across calls", (t) => {
+  const inliner = new CssInliner({
+    extraCss: "h1 { color: blue; }",
+    keepStyleTags: true,
+  });
+  const html =
+    "<html><head><style>p { margin: 0; }</style></head><body><h1>Test</h1><p>Text</p></body></html>";
+  const expected =
+    '<html><head><style>p { margin: 0; }</style></head><body><h1 style="color: blue;">Test</h1><p style="margin: 0;">Text</p></body></html>';
+  t.is(inliner.inline(html), expected);
+  t.is(inliner.inline(html), expected);
+  t.is(
+    inliner.inlineFragment("<h1>Test</h1>", "h1 { margin: 0; }"),
+    '<h1 style="color: blue;margin: 0;">Test</h1>',
+  );
+});
+
+test("inliner with invalid options", (t) => {
+  const error = t.throws(() => new CssInliner({ cache: { size: 0 } }));
+  t.is(error.message, "Cache size must be an integer greater than zero");
+});
+
+test("inliner fetches a cached stylesheet once", async (t) => {
+  let requests = 0;
+  const server = createServer((_, response) => {
+    requests += 1;
+    response.end("h1 { color: blue; }");
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as AddressInfo;
+  const inliner = new CssInliner({ cache: { size: 5 } });
+  const html = `<html><head><link href="http://127.0.0.1:${port}/style.css" rel="stylesheet"></head><body><h1>Test</h1></body></html>`;
+  const expected =
+    '<html><head></head><body><h1 style="color: blue;">Test</h1></body></html>';
+  try {
+    t.is(await inliner.inlineAsync(html), expected);
+    t.is(await inliner.inlineAsync(html), expected);
+    t.is(requests, 1);
+  } finally {
+    server.close();
+  }
+});
+
+test("inliner async fragment", async (t) => {
+  const inliner = new CssInliner({ extraCss: "h1 { color: blue; }" });
+  t.is(
+    await inliner.inlineFragmentAsync("<h1>Test</h1>", "h1 { margin: 0; }"),
+    '<h1 style="color: blue;margin: 0;">Test</h1>',
+  );
 });
