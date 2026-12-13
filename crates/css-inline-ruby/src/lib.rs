@@ -36,7 +36,13 @@ use magnus::{
     value::{Lazy, Qfalse, Qtrue},
 };
 use rayon::prelude::*;
-use std::{borrow::Cow, num::NonZeroUsize};
+use std::{
+    borrow::Cow,
+    ffi::c_void,
+    num::NonZeroUsize,
+    panic::{AssertUnwindSafe, catch_unwind, resume_unwind},
+    ptr::null_mut,
+};
 
 type RubyResult<T> = Result<T, magnus::Error>;
 
@@ -337,6 +343,42 @@ fn parse_base_url(url: Option<String>) -> RubyResult<Option<rust_inline::Url>> {
     })
 }
 
+/// Run `func` with the GVL released, so other Ruby threads keep running while it inlines or loads stylesheets.
+/// `func` must not touch Ruby objects; convert its errors after it returns.
+#[allow(unsafe_code)]
+fn without_gvl<T, F: FnOnce() -> T>(func: F) -> T {
+    struct Call<T, F> {
+        func: Option<F>,
+        result: Option<std::thread::Result<T>>,
+    }
+
+    unsafe extern "C" fn call<T, F: FnOnce() -> T>(data: *mut c_void) -> *mut c_void {
+        // SAFETY: `data` is the `Call` below, alive until `rb_thread_call_without_gvl` returns
+        let call = unsafe { &mut *data.cast::<Call<T, F>>() };
+        let func = call.func.take().expect("Called once");
+        call.result = Some(catch_unwind(AssertUnwindSafe(func)));
+        null_mut()
+    }
+
+    let mut data = Call {
+        func: Some(func),
+        result: None,
+    };
+    // SAFETY: `call` touches no Ruby objects, so it may run without the GVL
+    unsafe {
+        rb_sys::rb_thread_call_without_gvl(
+            Some(call::<T, F>),
+            (&raw mut data).cast(),
+            None,
+            null_mut(),
+        );
+    }
+    match data.result.expect("Inlining runs to completion") {
+        Ok(result) => result,
+        Err(panic) => resume_unwind(panic),
+    }
+}
+
 impl CSSInliner {
     fn new(args: &[Value]) -> RubyResult<CSSInliner> {
         let args = scan_args::<(), _, _, _, _, _>(args)?;
@@ -348,15 +390,12 @@ impl CSSInliner {
 
     #[allow(clippy::needless_pass_by_value)]
     fn inline(&self, html: String) -> RubyResult<String> {
-        Ok(self.inner.inline(&html).map_err(InlineErrorWrapper)?)
+        Ok(without_gvl(|| self.inner.inline(&html)).map_err(InlineErrorWrapper)?)
     }
 
     #[allow(clippy::needless_pass_by_value)]
     fn inline_fragment(&self, html: String, css: String) -> RubyResult<String> {
-        Ok(self
-            .inner
-            .inline_fragment(&html, &css)
-            .map_err(InlineErrorWrapper)?)
+        Ok(without_gvl(|| self.inner.inline_fragment(&html, &css)).map_err(InlineErrorWrapper)?)
     }
 
     #[allow(clippy::needless_pass_by_value)]
@@ -374,9 +413,10 @@ fn inline(args: &[Value]) -> RubyResult<String> {
     let args = scan_args::<(String,), _, _, _, _, _>(args)?;
     let options = parse_module_options(&args)?;
     let html = args.required.0;
-    Ok(rust_inline::CssInliner::new(options)
-        .inline(&html)
-        .map_err(InlineErrorWrapper)?)
+    Ok(
+        without_gvl(|| rust_inline::CssInliner::new(options).inline(&html))
+            .map_err(InlineErrorWrapper)?,
+    )
 }
 
 fn inline_fragment(args: &[Value]) -> RubyResult<String> {
@@ -384,9 +424,10 @@ fn inline_fragment(args: &[Value]) -> RubyResult<String> {
     let options = parse_module_options(&args)?;
     let html = args.required.0;
     let css = args.required.1;
-    Ok(rust_inline::CssInliner::new(options)
-        .inline_fragment(&html, &css)
-        .map_err(InlineErrorWrapper)?)
+    Ok(
+        without_gvl(|| rust_inline::CssInliner::new(options).inline_fragment(&html, &css))
+            .map_err(InlineErrorWrapper)?,
+    )
 }
 
 fn inline_many(args: &[Value]) -> RubyResult<Vec<String>> {
@@ -400,7 +441,8 @@ fn inline_many_impl(
     htmls: &[String],
     inliner: &rust_inline::CssInliner<'static>,
 ) -> RubyResult<Vec<String>> {
-    let output: Result<Vec<_>, _> = htmls.par_iter().map(|html| inliner.inline(html)).collect();
+    let output: Result<Vec<_>, _> =
+        without_gvl(|| htmls.par_iter().map(|html| inliner.inline(html)).collect());
     Ok(output.map_err(InlineErrorWrapper)?)
 }
 
@@ -416,10 +458,12 @@ fn inline_many_fragments_impl(
     css: &str,
     inliner: &rust_inline::CssInliner<'static>,
 ) -> RubyResult<Vec<String>> {
-    let output: Result<Vec<_>, _> = htmls
-        .par_iter()
-        .map(|html| inliner.inline_fragment(html, css))
-        .collect();
+    let output: Result<Vec<_>, _> = without_gvl(|| {
+        htmls
+            .par_iter()
+            .map(|html| inliner.inline_fragment(html, css))
+            .collect()
+    });
     Ok(output.map_err(InlineErrorWrapper)?)
 }
 
