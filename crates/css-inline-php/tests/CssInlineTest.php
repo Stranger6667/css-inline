@@ -314,6 +314,13 @@ class CssInlineTest extends TestCase
         $this->assertTrue(is_subclass_of($class, \CssInline\InlineError::class));
     }
 
+    public function testClassesAreFinal(): void
+    {
+        $this->assertTrue((new \ReflectionClass(CssInliner::class))->isFinal());
+        $this->assertTrue((new \ReflectionClass(StylesheetCache::class))->isFinal());
+        $this->assertFalse((new \ReflectionClass(\CssInline\InlineError::class))->isFinal());
+    }
+
     public function testInvalidCacheSize(): void
     {
         $this->expectException(\ValueError::class);
