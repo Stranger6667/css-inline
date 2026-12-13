@@ -13,6 +13,7 @@
 - **BREAKING**: Error on unknown option names instead of ignoring them.
 - **BREAKING**: Error `code` for failed inlining and invalid URLs from `GenericFailure` and `InvalidArg` to the failure kind: `MissingStylesheet`, `Io`, `Network`, `UnsupportedFragmentOption` or `InvalidUrl`.
 - **BREAKING**: WASM errors as `Error` objects instead of strings. Read the text from `error.message`.
+- **BREAKING**: Native options type to `InlineOptions`, matching the WASM build.
 
 ### Fixed
 

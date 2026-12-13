@@ -85,7 +85,7 @@ pub struct StylesheetCache {
     derive(serde::Deserialize),
     serde(default, rename_all = "camelCase")
 )]
-#[cfg_attr(not(target_arch = "wasm32"), napi(object))]
+#[cfg_attr(not(target_arch = "wasm32"), napi(object, js_name = "InlineOptions"))]
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Debug, Default)]
 pub struct Options {
