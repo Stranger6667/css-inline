@@ -27,8 +27,9 @@
 )]
 use css_inline as rust_inline;
 use magnus::{
-    DataTypeFunctions, RHash, Ruby, TryConvert, TypedData, Value, function, method,
+    DataTypeFunctions, RHash, Ruby, Symbol, TryConvert, TypedData, Value, function, method,
     prelude::*,
+    r_hash::ForEach,
     scan_args::{Args, get_kwargs, scan_args},
     typed_data::Obj,
 };
@@ -84,10 +85,44 @@ struct Options {
     rewrite_urls_against: Option<String>,
 }
 
+/// Names of the `Options` fields.
+const OPTION_NAMES: &[&str] = &[
+    "inline_style_tags",
+    "keep_style_tags",
+    "keep_link_tags",
+    "keep_at_rules",
+    "minify_css",
+    "base_url",
+    "load_remote_stylesheets",
+    "cache",
+    "extra_css",
+    "preallocate_node_capacity",
+    "remove_inlined_selectors",
+    "apply_width_attributes",
+    "apply_height_attributes",
+    "resolve_css_variables",
+    "media_type",
+    "keep_classes",
+    "remove_unused_at_rules",
+    "keep_ids",
+    "rewrite_urls_against",
+];
+
 impl TryConvert for Options {
     fn try_convert(v: Value) -> Result<Self, magnus::Error> {
         let h = RHash::try_convert(v)?;
         let ruby = Ruby::get_with(v);
+        h.foreach(|name: Symbol, _: Value| {
+            let name = name.name()?;
+            if OPTION_NAMES.contains(&name.as_ref()) {
+                Ok(ForEach::Continue)
+            } else {
+                Err(magnus::Error::new(
+                    ruby.exception_arg_error(),
+                    format!("unknown option `{name}`"),
+                ))
+            }
+        })?;
         Ok(Self {
             inline_style_tags: h.aref::<_, Option<bool>>(ruby.to_symbol("inline_style_tags"))?,
             keep_style_tags: h.aref::<_, Option<bool>>(ruby.to_symbol("keep_style_tags"))?,

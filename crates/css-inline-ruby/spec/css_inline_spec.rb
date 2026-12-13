@@ -163,6 +163,10 @@ h2 { color: red; }
     end
   end
 
+  it 'Errors on unknown options' do
+    expect { CSSInline::CSSInliner.new(keep_style_tag: true) }.to raise_error(ArgumentError, 'unknown option `keep_style_tag`')
+  end
+
   it 'Shows the stylesheet location in base url errors' do
     expect { CSSInline::CSSInliner.new(base_url: 'foo') }.to raise_error('relative URL without a base: foo')
   end

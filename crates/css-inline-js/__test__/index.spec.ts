@@ -53,6 +53,25 @@ test("invalid baseURL", (t) => {
   t.is(error.message, "relative URL without a base: foo");
 });
 
+test("unknown option", (t) => {
+  const error = t.throws(() => {
+    inline("<html><head></head><body></body></html>", {
+      keepStyleTag: true,
+    } as any);
+  });
+  t.is(error.code, "InvalidArg");
+  t.is(error.message, "unknown option `keepStyleTag`");
+});
+
+test("unknown option in batch inlining", (t) => {
+  const error = t.throws(() => {
+    inlineManyFragments(["<h1>A</h1>"], "h1 { color: red; }", {
+      keepStyleTag: true,
+    } as any);
+  });
+  t.is(error.message, "unknown option `keepStyleTag`");
+});
+
 test("invalid rewriteUrlsAgainst", (t) => {
   const error = t.throws(() => {
     inline("<html><head></head><body></body></html>", {

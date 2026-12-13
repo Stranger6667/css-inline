@@ -1,12 +1,19 @@
+#[cfg(target_arch = "wasm32")]
+use js_sys::Object;
 #[cfg(not(target_arch = "wasm32"))]
 use napi_derive::napi;
 #[cfg(not(target_arch = "wasm32"))]
 use rayon::prelude::*;
 #[cfg(target_arch = "wasm32")]
-use wasm_bindgen::prelude::{JsValue, wasm_bindgen};
+use wasm_bindgen::{
+    JsCast,
+    prelude::{JsValue, wasm_bindgen},
+};
 
 mod errors;
 mod options;
+#[cfg(not(target_arch = "wasm32"))]
+use options::CheckedOptions;
 use options::Options;
 
 #[cfg(not(target_family = "wasm"))]
@@ -17,8 +24,11 @@ static ALLOC: mimalloc::MiMalloc = mimalloc::MiMalloc;
 #[cfg(not(target_arch = "wasm32"))]
 #[napi]
 /// Inline CSS styles from <style> tags to matching elements in the HTML tree and return a string.
-pub fn inline(html: String, options: Option<Options>) -> Result<String, errors::JsError> {
-    let options = options.unwrap_or_default();
+pub fn inline(
+    html: String,
+    #[napi(ts_arg_type = "Options | undefined | null")] options: Option<CheckedOptions>,
+) -> Result<String, errors::JsError> {
+    let options = options.unwrap_or_default().0;
     inline_inner(html, options)
 }
 
@@ -28,9 +38,9 @@ pub fn inline(html: String, options: Option<Options>) -> Result<String, errors::
 pub fn inline_fragment(
     html: String,
     css: String,
-    options: Option<Options>,
+    #[napi(ts_arg_type = "Options | undefined | null")] options: Option<CheckedOptions>,
 ) -> Result<String, errors::JsError> {
-    let options = options.unwrap_or_default();
+    let options = options.unwrap_or_default().0;
     inline_fragment_inner(html, css, options)
 }
 
@@ -39,9 +49,9 @@ pub fn inline_fragment(
 /// Inline CSS styles into the HTML, loading external stylesheets without blocking the event loop.
 pub async fn inline_async(
     html: String,
-    options: Option<Options>,
+    #[napi(ts_arg_type = "Options | undefined | null")] options: Option<CheckedOptions>,
 ) -> Result<String, errors::JsError> {
-    let inliner = css_inline::CssInliner::new(options.unwrap_or_default().try_into()?);
+    let inliner = css_inline::CssInliner::new(options.unwrap_or_default().0.try_into()?);
     Ok(inliner
         .inline_async(&html)
         .await
@@ -54,9 +64,9 @@ pub async fn inline_async(
 pub async fn inline_fragment_async(
     html: String,
     css: String,
-    options: Option<Options>,
+    #[napi(ts_arg_type = "Options | undefined | null")] options: Option<CheckedOptions>,
 ) -> Result<String, errors::JsError> {
-    let inliner = css_inline::CssInliner::new(options.unwrap_or_default().try_into()?);
+    let inliner = css_inline::CssInliner::new(options.unwrap_or_default().0.try_into()?);
     Ok(inliner
         .inline_fragment_async(&html, &css)
         .await
@@ -112,9 +122,9 @@ pub async fn inline_fragment_async(
 /// Inline CSS styles into many HTML documents in parallel.
 pub fn inline_many(
     htmls: Vec<String>,
-    options: Option<Options>,
+    #[napi(ts_arg_type = "Options | undefined | null")] options: Option<CheckedOptions>,
 ) -> Result<Vec<String>, errors::JsError> {
-    let inliner = css_inline::CssInliner::new(options.unwrap_or_default().try_into()?);
+    let inliner = css_inline::CssInliner::new(options.unwrap_or_default().0.try_into()?);
     inline_many_inner(&inliner, &htmls)
 }
 
@@ -124,9 +134,9 @@ pub fn inline_many(
 pub fn inline_many_fragments(
     htmls: Vec<String>,
     css: String,
-    options: Option<Options>,
+    #[napi(ts_arg_type = "Options | undefined | null")] options: Option<CheckedOptions>,
 ) -> Result<Vec<String>, errors::JsError> {
-    let inliner = css_inline::CssInliner::new(options.unwrap_or_default().try_into()?);
+    let inliner = css_inline::CssInliner::new(options.unwrap_or_default().0.try_into()?);
     inline_many_fragments_inner(&inliner, &htmls, &css)
 }
 
@@ -161,10 +171,12 @@ pub struct CssInliner {
 #[napi]
 impl CssInliner {
     #[napi(constructor)]
-    pub fn new(options: Option<Options>) -> Result<Self, errors::JsError> {
+    pub fn new(
+        #[napi(ts_arg_type = "Options | undefined | null")] options: Option<CheckedOptions>,
+    ) -> Result<Self, errors::JsError> {
         Ok(CssInliner {
             inner: std::sync::Arc::new(css_inline::CssInliner::new(
-                options.unwrap_or_default().try_into()?,
+                options.unwrap_or_default().0.try_into()?,
             )),
         })
     }
@@ -310,6 +322,15 @@ fn parse_options(options: JsValue) -> Result<Options, errors::JsError> {
     if options.is_undefined() {
         Ok(Options::default())
     } else {
+        // Struct deserialization reads only the declared fields, so unknown ones are checked here.
+        if options.is_object() {
+            options::check_option_names(
+                Object::keys(options.unchecked_ref::<Object>())
+                    .iter()
+                    .filter_map(|name| name.as_string()),
+            )
+            .map_err(|message| JsValue::from_str(&message))?;
+        }
         Ok(serde_wasm_bindgen::from_value(options)?)
     }
 }
