@@ -199,6 +199,20 @@ fn parse_options<Req>(
     Ok(options)
 }
 
+/// Options of the module functions, which build a fresh inliner per call, so a cache would never be reused.
+fn parse_module_options<Req>(
+    args: &Args<Req, (), (), (), RHash, ()>,
+) -> RubyResult<rust_inline::InlineOptions<'static>> {
+    let ruby = Ruby::get_with(args.keywords);
+    if args.keywords.get(ruby.to_symbol("cache")).is_some() {
+        return Err(magnus::Error::new(
+            ruby.exception_arg_error(),
+            "`cache` is only supported by `CSSInliner`",
+        ));
+    }
+    parse_options(args)
+}
+
 #[derive(DataTypeFunctions, TypedData)]
 #[magnus(class = "CSSInline::StylesheetCache")]
 struct StylesheetCache {
@@ -352,7 +366,7 @@ impl CSSInliner {
 
 fn inline(args: &[Value]) -> RubyResult<String> {
     let args = scan_args::<(String,), _, _, _, _, _>(args)?;
-    let options = parse_options(&args)?;
+    let options = parse_module_options(&args)?;
     let html = args.required.0;
     Ok(rust_inline::CssInliner::new(options)
         .inline(&html)
@@ -361,7 +375,7 @@ fn inline(args: &[Value]) -> RubyResult<String> {
 
 fn inline_fragment(args: &[Value]) -> RubyResult<String> {
     let args = scan_args::<(String, String), _, _, _, _, _>(args)?;
-    let options = parse_options(&args)?;
+    let options = parse_module_options(&args)?;
     let html = args.required.0;
     let css = args.required.1;
     Ok(rust_inline::CssInliner::new(options)
@@ -371,7 +385,7 @@ fn inline_fragment(args: &[Value]) -> RubyResult<String> {
 
 fn inline_many(args: &[Value]) -> RubyResult<Vec<String>> {
     let args = scan_args::<(Vec<String>,), _, _, _, _, _>(args)?;
-    let options = parse_options(&args)?;
+    let options = parse_module_options(&args)?;
     let inliner = rust_inline::CssInliner::new(options);
     inline_many_impl(&args.required.0, &inliner)
 }
@@ -386,7 +400,7 @@ fn inline_many_impl(
 
 fn inline_many_fragments(args: &[Value]) -> RubyResult<Vec<String>> {
     let args = scan_args::<(Vec<String>, String), _, _, _, _, _>(args)?;
-    let options = parse_options(&args)?;
+    let options = parse_module_options(&args)?;
     let inliner = rust_inline::CssInliner::new(options);
     inline_many_fragments_impl(&args.required.0, &args.required.1, &inliner)
 }

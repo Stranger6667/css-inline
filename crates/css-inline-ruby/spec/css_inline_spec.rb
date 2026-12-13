@@ -163,6 +163,19 @@ h2 { color: red; }
     end
   end
 
+  [
+    ["CSSInline::inline", ->(**kwargs){ CSSInline::inline(SAMPLE_HTML, **kwargs) }],
+    ["CSSInline::inline_fragment", ->(**kwargs){ CSSInline::inline_fragment(FRAGMENT, CSS, **kwargs) }],
+    ["CSSInline::inline_many", ->(**kwargs){ CSSInline::inline_many([SAMPLE_HTML], **kwargs) }],
+    ["CSSInline::inline_many_fragments", ->(**kwargs){ CSSInline::inline_many_fragments([FRAGMENT], CSS, **kwargs) }],
+  ].each do |(fname, func)|
+    [["a StylesheetCache", CSSInline::StylesheetCache.new], ["nil", nil]].each do |(label, cache)|
+      it "Errors on cache: #{label} in #{fname}" do
+        expect { func.call(cache: cache) }.to raise_error(ArgumentError, '`cache` is only supported by `CSSInliner`')
+      end
+    end
+  end
+
   it 'Errors on unknown options' do
     expect { CSSInline::CSSInliner.new(keep_style_tag: true) }.to raise_error(ArgumentError, 'unknown option `keep_style_tag`')
   end

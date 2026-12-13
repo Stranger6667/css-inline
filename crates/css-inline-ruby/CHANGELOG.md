@@ -13,6 +13,10 @@
 - **BREAKING**: `CSSInline::InlineError` to subclass `StandardError` instead of `ArgumentError`.
 - **BREAKING**: `TypeError` on boolean options set to anything other than `true`, `false` or `nil` instead of using their truthiness.
 
+### Removed
+
+- **BREAKING**: `cache` option of the module functions; pass it to `CSSInline::CSSInliner`.
+
 ### Performance
 
 - Up to 5x faster inlining with a large `extra_css` when one inliner instance is reused. [#432](https://github.com/Stranger6667/css-inline/issues/432)
