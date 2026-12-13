@@ -24,6 +24,7 @@
 - `TypeError` from `StylesheetCache()` called without `size`, which defaults to 8.
 - `OverflowError` instead of `ValueError` for a negative `preallocate_node_capacity`.
 - `__module__` of `CSSInliner`, `StylesheetCache` and the inlining functions reported as `builtins` or `None` instead of `css_inline`.
+- `RuntimeError: no running event loop` from `inline_async` and `inline_fragment_async` called outside a running event loop, as in `asyncio.run(inliner.inline_async(html))`.
 
 ### Performance
 
