@@ -3,7 +3,9 @@
 
 use std::{borrow::Cow, num::NonZeroUsize};
 
-use ext_php_rs::{exception::PhpException, flags::ClassFlags, prelude::*, zend::ce};
+use ext_php_rs::{
+    exception::PhpException, flags::ClassFlags, prelude::*, types::ArrayKey, zend::ce,
+};
 use rayon::prelude::*;
 
 #[php_const]
@@ -60,6 +62,19 @@ fn from_error(error: css_inline::InlineError) -> PhpException {
             PhpException::from_class::<UnsupportedFragmentOptionError>(message)
         }
     }
+}
+
+fn inline_each<'a>(
+    htmls: Vec<(ArrayKey<'a>, String)>,
+    inline: impl Fn(&str) -> Result<String, css_inline::InlineError> + Sync,
+) -> PhpResult<Vec<(ArrayKey<'a>, String)>> {
+    let (keys, htmls): (Vec<_>, Vec<_>) = htmls.into_iter().unzip();
+    let inlined = htmls
+        .par_iter()
+        .map(|html| inline(html))
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(from_error)?;
+    Ok(keys.into_iter().zip(inlined).collect())
 }
 
 fn value_error(message: &str) -> PhpException {
@@ -199,21 +214,20 @@ impl CssInliner {
     }
 
     #[php(name = "inlineMany")]
-    pub fn inline_many(&self, htmls: Vec<String>) -> PhpResult<Vec<String>> {
-        htmls
-            .par_iter()
-            .map(|html| self.inner.inline(html))
-            .collect::<Result<Vec<_>, _>>()
-            .map_err(from_error)
+    pub fn inline_many<'a>(
+        &self,
+        htmls: Vec<(ArrayKey<'a>, String)>,
+    ) -> PhpResult<Vec<(ArrayKey<'a>, String)>> {
+        inline_each(htmls, |html| self.inner.inline(html))
     }
 
     #[php(name = "inlineManyFragments")]
-    pub fn inline_many_fragments(&self, htmls: Vec<String>, css: &str) -> PhpResult<Vec<String>> {
-        htmls
-            .par_iter()
-            .map(|html| self.inner.inline_fragment(html, css))
-            .collect::<Result<Vec<_>, _>>()
-            .map_err(from_error)
+    pub fn inline_many_fragments<'a>(
+        &self,
+        htmls: Vec<(ArrayKey<'a>, String)>,
+        css: &str,
+    ) -> PhpResult<Vec<(ArrayKey<'a>, String)>> {
+        inline_each(htmls, |html| self.inner.inline_fragment(html, css))
     }
 }
 
@@ -231,24 +245,19 @@ pub fn inline_fragment(html: &str, css: &str) -> PhpResult<String> {
 
 #[php_function]
 #[php(name = "CssInline\\inlineMany")]
-pub fn inline_many(htmls: Vec<String>) -> PhpResult<Vec<String>> {
+pub fn inline_many(htmls: Vec<(ArrayKey<'_>, String)>) -> PhpResult<Vec<(ArrayKey<'_>, String)>> {
     let inliner = css_inline::CssInliner::default();
-    htmls
-        .par_iter()
-        .map(|html| inliner.inline(html))
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(from_error)
+    inline_each(htmls, |html| inliner.inline(html))
 }
 
 #[php_function]
 #[php(name = "CssInline\\inlineManyFragments")]
-pub fn inline_many_fragments(htmls: Vec<String>, css: &str) -> PhpResult<Vec<String>> {
+pub fn inline_many_fragments<'a>(
+    htmls: Vec<(ArrayKey<'a>, String)>,
+    css: &str,
+) -> PhpResult<Vec<(ArrayKey<'a>, String)>> {
     let inliner = css_inline::CssInliner::default();
-    htmls
-        .par_iter()
-        .map(|html| inliner.inline_fragment(html, css))
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(from_error)
+    inline_each(htmls, |html| inliner.inline_fragment(html, css))
 }
 
 #[php_module]

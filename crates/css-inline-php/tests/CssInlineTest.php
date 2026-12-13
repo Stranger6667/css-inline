@@ -140,6 +140,44 @@ class CssInlineTest extends TestCase
         $this->assertStringContainsString('style="color: orange;"', $results[1]);
     }
 
+    public static function inlineManyKeysProvider(): array
+    {
+        $css = 'h1 { color: red; }';
+        $calls = [
+            'inlineMany' => static fn(array $htmls) => CssInline\inlineMany(
+                array_map(static fn(string $html) => "<style>{$css}</style>{$html}", $htmls)
+            ),
+            'inlineManyFragments' => static fn(array $htmls) => CssInline\inlineManyFragments($htmls, $css),
+            'CssInliner::inlineMany' => static fn(array $htmls) => (new CssInliner())->inlineMany(
+                array_map(static fn(string $html) => "<style>{$css}</style>{$html}", $htmls)
+            ),
+            'CssInliner::inlineManyFragments' => static fn(array $htmls) => (new CssInliner())->inlineManyFragments($htmls, $css),
+        ];
+        $inputs = [
+            'string keys' => ['second' => '<h1>Two</h1>', 'first' => '<h1>One</h1>'],
+            'integer keys' => [5 => '<h1>One</h1>', 2 => '<h1>Two</h1>'],
+            'list' => ['<h1>One</h1>', '<h1>Two</h1>'],
+        ];
+        $cases = [];
+        foreach ($calls as $callName => $call) {
+            foreach ($inputs as $inputName => $input) {
+                $cases["{$callName} with {$inputName}"] = [$call, $input];
+            }
+        }
+        return $cases;
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('inlineManyKeysProvider')]
+    public function testInlineManyKeepsKeys(callable $call, array $htmls): void
+    {
+        $results = $call($htmls);
+
+        $this->assertSame(array_keys($htmls), array_keys($results));
+        foreach ($htmls as $key => $html) {
+            $this->assertStringContainsString(str_replace('<h1>', '<h1 style="color: red;">', $html), $results[$key]);
+        }
+    }
+
     public function testMultipleStylesInline(): void
     {
         $html = <<<HTML

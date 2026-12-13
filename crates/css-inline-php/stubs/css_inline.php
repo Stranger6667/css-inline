@@ -22,16 +22,18 @@ function inlineFragment(string $html, string $css): string {}
 /**
  * Inline CSS from style tags into matching elements for multiple HTML documents.
  *
- * @param string[] $htmls
- * @return string[]
+ * @template TKey of array-key
+ * @param array<TKey, string> $htmls
+ * @return array<TKey, string>
  */
 function inlineMany(array $htmls): array {}
 
 /**
  * Inline CSS into multiple HTML fragments.
  *
- * @param string[] $htmls
- * @return string[]
+ * @template TKey of array-key
+ * @param array<TKey, string> $htmls
+ * @return array<TKey, string>
  */
 function inlineManyFragments(array $htmls, string $css): array {}
 
@@ -137,16 +139,18 @@ final class CssInliner
     /**
      * Inline CSS from style tags into matching elements for multiple HTML documents.
      *
-     * @param string[] $htmls
-     * @return string[]
+     * @template TKey of array-key
+     * @param array<TKey, string> $htmls
+     * @return array<TKey, string>
      */
     public function inlineMany(array $htmls): array {}
 
     /**
      * Inline CSS into multiple HTML fragments.
      *
-     * @param string[] $htmls
-     * @return string[]
+     * @template TKey of array-key
+     * @param array<TKey, string> $htmls
+     * @return array<TKey, string>
      */
     public function inlineManyFragments(array $htmls, string $css): array {}
 }

@@ -163,7 +163,7 @@ $inlined = CssInline\inlineFragment($fragment, $css);
 // </main>
 ```
 
-`CssInline\inlineMany` and `CssInline\inlineManyFragments` process several documents in parallel and return an array of results in input order:
+`CssInline\inlineMany` and `CssInline\inlineManyFragments` process several documents in parallel and return the results with the keys of the input array, in the same order:
 
 ```php
 <?php
