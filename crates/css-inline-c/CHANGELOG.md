@@ -6,6 +6,10 @@
 
 - Reusable `CssInliner` handle (`css_inliner_new`, `css_inliner_inline_to`, `css_inliner_inline_fragment_to`, `css_inliner_free`) that validates options once and keeps its stylesheet cache across calls.
 
+### Removed
+
+- **BREAKING**: the `CSS_RESULT_INTERNAL_SELECTOR_PARSE_ERROR` result code, which was never returned. The values of the codes after it change; rebuild against the new header.
+
 ### Performance
 
 - Up to 5x faster inlining with a large `extra_css` when one inliner instance is reused. [#432](https://github.com/Stranger6667/css-inline/issues/432)

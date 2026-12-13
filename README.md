@@ -163,7 +163,6 @@ fn main() -> css_inline::Result<()> {
 - `MissingStyleSheet`: a local stylesheet file does not exist
 - `Network`: fetching a remote stylesheet failed (`http` feature)
 - `IO`: reading a stylesheet failed, or writing to the target of `inline_to` / `inline_fragment_to` (which write into any `std::io::Write`) failed
-- `ParseError`: a CSS syntax error that `css-inline` cannot skip
 
 A stylesheet that fails to load aborts inlining with an error. Inside a `style` tag or stylesheet, `css-inline` skips rules with invalid or unsupported selectors and inlines the rest.
 

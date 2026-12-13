@@ -17,6 +17,7 @@
 
 - **BREAKING**: the `css_inline::async_trait` re-export.
 - **BREAKING**: the conversion from `cssparser` parse errors into `InlineError`.
+- **BREAKING**: the `InlineError::ParseError` variant, which the library never returned.
 
 ### Performance
 
