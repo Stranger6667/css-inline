@@ -252,14 +252,14 @@ public final class CssInlineConfig {
 		 * when you have an estimate of the number of nodes in your HTML document.
 		 *
 		 * @param cap
-		 *            initial node capacity, must be positive
+		 *            initial node capacity, must be non-negative
 		 * @return this builder instance for method chaining
 		 * @throws IllegalArgumentException
-		 *             if cap is zero or negative
+		 *             if cap is negative
 		 */
 		public Builder setPreallocateNodeCapacity(int cap) {
-			if (cap <= 0) {
-				throw new IllegalArgumentException("Preallocate node capacity must be positive, got: " + cap);
+			if (cap < 0) {
+				throw new IllegalArgumentException("Preallocate node capacity must be non-negative, got: " + cap);
 			}
 			this.preallocateNodeCapacity = cap;
 			return this;
