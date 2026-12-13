@@ -45,19 +45,29 @@ impl InlineError {
             css_inline::InlineError::UnsupportedFragmentOption => "UnsupportedFragmentOption",
         }
     }
+
+    /// The error text, naming options as they are written in JavaScript.
+    fn message(&self) -> String {
+        match self.0 {
+            css_inline::InlineError::UnsupportedFragmentOption => {
+                "`keepAtRules` is not supported for fragment inlining".to_string()
+            }
+            _ => self.0.to_string(),
+        }
+    }
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 impl From<InlineError> for JsError {
     fn from(error: InlineError) -> Self {
-        napi::Error::new(error.code(), error.0.to_string())
+        napi::Error::new(error.code(), error.message())
     }
 }
 
 #[cfg(target_arch = "wasm32")]
 impl From<InlineError> for JsValue {
     fn from(error: InlineError) -> Self {
-        error_with_code(&error.0.to_string(), Some(error.code()))
+        error_with_code(&error.message(), Some(error.code()))
     }
 }
 

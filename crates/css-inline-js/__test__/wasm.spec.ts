@@ -234,7 +234,7 @@ test("inline fragment with keepAtRules", (t) => {
     });
   });
   t.is(error.code, "UnsupportedFragmentOption");
-  t.is(error.message, "`keep_at_rules` is not supported for fragment inlining");
+  t.is(error.message, "`keepAtRules` is not supported for fragment inlining");
 });
 
 test("async unsupported filesystem operation", async (t) => {
@@ -322,5 +322,5 @@ test("inline many fragments reports an error", (t) => {
     });
   });
   t.is(error.code, "UnsupportedFragmentOption");
-  t.is(error.message, "`keep_at_rules` is not supported for fragment inlining");
+  t.is(error.message, "`keepAtRules` is not supported for fragment inlining");
 });
