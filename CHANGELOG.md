@@ -2,9 +2,21 @@
 
 ## [Unreleased]
 
+### Added
+
+- Sharing one `StylesheetCache` between inliners: clones of a cache share its entries.
+
 ### Changed
 
 - **BREAKING**: `InlineOptions` fields to private. Set options with its builder methods, such as `InlineOptions::default().keep_style_tags(true)`.
+- **BREAKING**: the `error` field of `InlineError::Network` to `Box<dyn Error + Send + Sync>`, present without the `http` feature. Use `error.downcast_ref::<reqwest::Error>()` to reach the HTTP client error.
+- **BREAKING**: `StylesheetCache` to a type of its own instead of an alias for `lru::LruCache`. Create it with `StylesheetCache::new(size)`.
+- **BREAKING**: `StylesheetResolver::retrieve_async` to return a boxed `RetrieveFuture`. Implement it as `Box::pin(async move { ... })`, as in the README.
+
+### Removed
+
+- **BREAKING**: the `css_inline::async_trait` re-export.
+- **BREAKING**: the conversion from `cssparser` parse errors into `InlineError`.
 
 ### Performance
 

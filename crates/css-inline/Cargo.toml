@@ -25,12 +25,11 @@ name = "css-inline"
 default = ["cli", "http", "file", "stylesheet-cache"]
 cli = ["dep:lexopt"]
 http = ["dep:reqwest", "reqwest/blocking", "dep:rustls", "dep:webpki-roots"]
-async = ["dep:async-trait", "dep:futures-channel", "dep:futures-util"]
+async = ["dep:futures-channel", "dep:futures-util"]
 file = []
 stylesheet-cache = ["lru"]
 
 [dependencies]
-async-trait = { version = "0.1", optional = true }
 cssparser = "0.38.0"
 futures-channel = { version = "0.3", optional = true }
 futures-util = { version = "0.3", optional = true, default-features = false, features = ["alloc"] }

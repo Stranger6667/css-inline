@@ -1,5 +1,5 @@
 #![cfg(feature = "async")]
-use css_inline::{CSSInliner, InlineError, StylesheetResolver, Url};
+use css_inline::{CSSInliner, InlineError, RetrieveFuture, StylesheetResolver, Url};
 use std::sync::{
     atomic::{AtomicUsize, Ordering},
     Arc,
@@ -31,15 +31,16 @@ struct Counting {
     max_in_flight: AtomicUsize,
 }
 
-#[css_inline::async_trait]
 impl StylesheetResolver for Counting {
-    async fn retrieve_async(&self, location: &str) -> css_inline::Result<String> {
-        self.hits.fetch_add(1, Ordering::SeqCst);
-        let now = self.in_flight.fetch_add(1, Ordering::SeqCst) + 1;
-        self.max_in_flight.fetch_max(now, Ordering::SeqCst);
-        tokio::task::yield_now().await;
-        self.in_flight.fetch_sub(1, Ordering::SeqCst);
-        stylesheet(location)
+    fn retrieve_async<'a>(&'a self, location: &'a str) -> RetrieveFuture<'a> {
+        Box::pin(async move {
+            self.hits.fetch_add(1, Ordering::SeqCst);
+            let now = self.in_flight.fetch_add(1, Ordering::SeqCst) + 1;
+            self.max_in_flight.fetch_max(now, Ordering::SeqCst);
+            tokio::task::yield_now().await;
+            self.in_flight.fetch_sub(1, Ordering::SeqCst);
+            stylesheet(location)
+        })
     }
 }
 
@@ -195,6 +196,24 @@ async fn does_not_fetch_cached_stylesheets() {
         .build();
     for _ in 0..3 {
         inliner.inline_async(HTML).await.expect("Inlining failed");
+    }
+    assert_eq!(resolver.hits.load(Ordering::SeqCst), 2);
+}
+
+#[tokio::test]
+#[cfg(feature = "stylesheet-cache")]
+async fn inliners_share_a_cloned_cache() {
+    let resolver = Arc::new(Counting::default());
+    let cache =
+        css_inline::StylesheetCache::new(std::num::NonZeroUsize::new(3).expect("Invalid size"));
+    for _ in 0..2 {
+        CSSInliner::options()
+            .resolver(resolver.clone())
+            .cache(cache.clone())
+            .build()
+            .inline_async(HTML)
+            .await
+            .expect("Inlining failed");
     }
     assert_eq!(resolver.hits.load(Ordering::SeqCst), 2);
 }

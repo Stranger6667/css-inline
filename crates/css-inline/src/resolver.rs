@@ -1,5 +1,7 @@
 use crate::{InlineError, Result};
 use std::{borrow::Cow, io::ErrorKind, path::Path};
+#[cfg(feature = "async")]
+use std::{future::Future, pin::Pin};
 
 /// Turn a `file://` URL into a filesystem path.
 ///
@@ -17,15 +19,14 @@ fn to_file_path(location: &str) -> Cow<'_, Path> {
     Cow::Borrowed(Path::new(location.trim_start_matches("file://")))
 }
 
+/// The future returned by [`StylesheetResolver::retrieve_async`].
+#[cfg(all(feature = "async", not(target_family = "wasm")))]
+pub type RetrieveFuture<'a> = Pin<Box<dyn Future<Output = Result<String>> + Send + 'a>>;
+/// The future returned by [`StylesheetResolver::retrieve_async`].
+#[cfg(all(feature = "async", target_family = "wasm"))]
+pub type RetrieveFuture<'a> = Pin<Box<dyn Future<Output = Result<String>> + 'a>>;
+
 /// Way of resolving stylesheets from various sources.
-#[cfg_attr(
-    all(feature = "async", target_family = "wasm"),
-    async_trait::async_trait(?Send)
-)]
-#[cfg_attr(
-    all(feature = "async", not(target_family = "wasm")),
-    async_trait::async_trait
-)]
 pub trait StylesheetResolver: Send + Sync {
     /// Retrieve a stylesheet from a network or local filesystem location.
     ///
@@ -95,8 +96,8 @@ pub trait StylesheetResolver: Send + Sync {
     ///
     /// Any network or filesystem related error, or an error during response parsing.
     #[cfg(feature = "async")]
-    async fn retrieve_async(&self, location: &str) -> Result<String> {
-        self.retrieve(location)
+    fn retrieve_async<'a>(&'a self, location: &'a str) -> RetrieveFuture<'a> {
+        Box::pin(async move { self.retrieve(location) })
     }
     /// Return the "Unsupported" kind of error.
     fn unsupported(&self, reason: &str) -> InlineError {
@@ -142,19 +143,11 @@ fn async_client() -> reqwest::Result<reqwest::Client> {
 #[derive(Debug, Default)]
 pub struct DefaultStylesheetResolver;
 
-#[cfg_attr(
-    all(feature = "async", target_family = "wasm"),
-    async_trait::async_trait(?Send)
-)]
-#[cfg_attr(
-    all(feature = "async", not(target_family = "wasm")),
-    async_trait::async_trait
-)]
 impl StylesheetResolver for DefaultStylesheetResolver {
     #[cfg(all(feature = "http", not(target_family = "wasm")))]
     fn retrieve_from_url(&self, url: &str) -> Result<String> {
-        let into_error = |error| InlineError::Network {
-            error,
+        let into_error = |error: reqwest::Error| InlineError::Network {
+            error: Box::new(error),
             location: url.to_string(),
         };
         reqwest::blocking::Client::builder()
@@ -170,38 +163,42 @@ impl StylesheetResolver for DefaultStylesheetResolver {
     }
 
     #[cfg(feature = "async")]
-    async fn retrieve_async(&self, location: &str) -> Result<String> {
-        if !(location.starts_with("https") || location.starts_with("http")) {
-            #[cfg(target_family = "wasm")]
-            return self.retrieve(location);
-            #[cfg(not(target_family = "wasm"))]
-            {
-                let (tx, rx) = futures_channel::oneshot::channel();
-                let location = location.to_string();
-                std::thread::spawn(move || tx.send(DefaultStylesheetResolver.retrieve(&location)));
-                return rx.await.expect("Stylesheet reading thread panicked");
+    fn retrieve_async<'a>(&'a self, location: &'a str) -> RetrieveFuture<'a> {
+        Box::pin(async move {
+            if !(location.starts_with("https") || location.starts_with("http")) {
+                #[cfg(target_family = "wasm")]
+                return self.retrieve(location);
+                #[cfg(not(target_family = "wasm"))]
+                {
+                    let (tx, rx) = futures_channel::oneshot::channel();
+                    let location = location.to_string();
+                    std::thread::spawn(move || {
+                        tx.send(DefaultStylesheetResolver.retrieve(&location))
+                    });
+                    return rx.await.expect("Stylesheet reading thread panicked");
+                }
             }
-        }
-        #[cfg(feature = "http")]
-        {
-            let into_error = |error| InlineError::Network {
-                error,
-                location: location.to_string(),
-            };
-            async_client()
-                .map_err(into_error)?
-                .get(location)
-                .send()
-                .await
-                .and_then(reqwest::Response::error_for_status)
-                .map_err(into_error)?
-                .text()
-                .await
-                .map_err(into_error)
-        }
-        #[cfg(not(feature = "http"))]
-        {
-            Err(self.unsupported("Loading external URLs requires the `http` feature"))
-        }
+            #[cfg(feature = "http")]
+            {
+                let into_error = |error: reqwest::Error| InlineError::Network {
+                    error: Box::new(error),
+                    location: location.to_string(),
+                };
+                async_client()
+                    .map_err(into_error)?
+                    .get(location)
+                    .send()
+                    .await
+                    .and_then(reqwest::Response::error_for_status)
+                    .map_err(into_error)?
+                    .text()
+                    .await
+                    .map_err(into_error)
+            }
+            #[cfg(not(feature = "http"))]
+            {
+                Err(self.unsupported("Loading external URLs requires the `http` feature"))
+            }
+        })
     }
 }

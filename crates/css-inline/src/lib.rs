@@ -34,7 +34,7 @@ mod resolver;
 
 pub use error::InlineError;
 #[cfg(feature = "stylesheet-cache")]
-use lru::{DefaultHasher, LruCache};
+use lru::LruCache;
 use selectors::context::SelectorCaches;
 use smallvec::SmallVec;
 use std::{
@@ -46,17 +46,46 @@ use std::{
     sync::{Arc, OnceLock},
 };
 
-#[cfg(feature = "async")]
-pub use async_trait::async_trait;
 use html::{contains_var, CssVariables, Document, InliningMode, NodeData, NodeId, Precedence};
 use parser::{LayerId, Layers, ParsedStylesheet, Rule, Span};
+#[cfg(feature = "async")]
+pub use resolver::RetrieveFuture;
 pub use resolver::{DefaultStylesheetResolver, StylesheetResolver};
 use rustc_hash::FxHashMap;
 pub use url::{ParseError, Url};
 
-/// An LRU Cache for external stylesheets.
+/// A least-recently-used cache for external stylesheets, keyed by URL.
+///
+/// Clones share their entries, so inliners built with clones of one cache fetch each stylesheet once.
 #[cfg(feature = "stylesheet-cache")]
-pub type StylesheetCache<S = DefaultHasher> = LruCache<String, String, S>;
+#[derive(Clone)]
+pub struct StylesheetCache {
+    entries: Arc<std::sync::Mutex<LruCache<String, String>>>,
+}
+
+#[cfg(feature = "stylesheet-cache")]
+impl StylesheetCache {
+    /// A cache that holds up to `size` stylesheets.
+    #[must_use]
+    pub fn new(size: std::num::NonZeroUsize) -> Self {
+        StylesheetCache {
+            entries: Arc::new(std::sync::Mutex::new(LruCache::new(size))),
+        }
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, LruCache<String, String>> {
+        self.entries.lock().expect("Cache lock is poisoned")
+    }
+}
+
+#[cfg(feature = "stylesheet-cache")]
+impl std::fmt::Debug for StylesheetCache {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("StylesheetCache")
+            .field("size", &self.lock().cap())
+            .finish()
+    }
+}
 
 /// Configuration options for CSS inlining process.
 #[allow(clippy::struct_excessive_bools)]
@@ -82,7 +111,7 @@ pub struct InlineOptions<'a> {
     load_remote_stylesheets: bool,
     /// External stylesheet cache.
     #[cfg(feature = "stylesheet-cache")]
-    cache: Option<std::sync::Mutex<StylesheetCache>>,
+    cache: Option<StylesheetCache>,
     // The point of using `Cow` here is Python bindings, where it is problematic to pass a reference
     // without dealing with memory leaks & unsafe. With `Cow` we can use moved values as `String` in
     // Python wrapper for `CSSInliner` and `&str` in Rust & simple functions on the Python side
@@ -636,11 +665,7 @@ impl<'a> InlineOptions<'a> {
     #[must_use]
     #[cfg(feature = "stylesheet-cache")]
     pub fn cache(mut self, cache: impl Into<Option<StylesheetCache>>) -> Self {
-        if let Some(cache) = cache.into() {
-            self.cache = Some(std::sync::Mutex::new(cache));
-        } else {
-            self.cache = None;
-        }
+        self.cache = cache.into();
         self
     }
 
@@ -1073,8 +1098,8 @@ impl<'a> CSSInliner<'a> {
             for url in urls {
                 // Copied, so an eviction before `inline_to_impl` reads the cache does not lose it
                 #[cfg(feature = "stylesheet-cache")]
-                if let Some(lock) = self.options.cache.as_ref() {
-                    let mut cache = lock.lock().expect("Cache lock is poisoned");
+                if let Some(cache) = self.options.cache.as_ref() {
+                    let mut cache = cache.lock();
                     if let Some(css) = cache.get(&url) {
                         stylesheets.insert(url, css.clone());
                         continue;
@@ -1171,8 +1196,8 @@ impl<'a> CSSInliner<'a> {
             for href in &links {
                 let url = self.get_full_url(href);
                 #[cfg(feature = "stylesheet-cache")]
-                if let Some(lock) = self.options.cache.as_ref() {
-                    let mut cache = lock.lock().expect("Cache lock is poisoned");
+                if let Some(cache) = self.options.cache.as_ref() {
+                    let mut cache = cache.lock();
                     if let Some(cached) = cache.get(url.as_ref()) {
                         css_buffer.push(None, cached, true);
                         continue;
@@ -1183,8 +1208,8 @@ impl<'a> CSSInliner<'a> {
                 css_buffer.push(None, &css, true);
 
                 #[cfg(feature = "stylesheet-cache")]
-                if let Some(lock) = self.options.cache.as_ref() {
-                    let mut cache = lock.lock().expect("Cache lock is poisoned");
+                if let Some(cache) = self.options.cache.as_ref() {
+                    let mut cache = cache.lock();
                     cache.put(url.into_owned(), css);
                 }
             }
