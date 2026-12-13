@@ -13,6 +13,10 @@
 
 - **BREAKING**: `CssInlineConfig` fields to private, and `CssInlineConfig` and `CssInlineConfig.Builder` to final classes.
 
+### Removed
+
+- **BREAKING**: `CssInline.inline(String, String)`; use `setExtraCss` on the config instead.
+
 ### Performance
 
 - Up to 5x faster inlining with a large `extraCss` when one inliner instance is reused. [#432](https://github.com/Stranger6667/css-inline/issues/432)
