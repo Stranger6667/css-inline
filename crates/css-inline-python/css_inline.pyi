@@ -1,3 +1,5 @@
+from collections.abc import Iterable
+
 class StylesheetCache:
     def __init__(self, size: int = 8) -> None: ...
 
@@ -29,8 +31,8 @@ class CSSInliner:
     def inline_fragment(self, html: str, css: str) -> str: ...
     async def inline_async(self, html: str) -> str: ...
     async def inline_fragment_async(self, html: str, css: str) -> str: ...
-    def inline_many(self, htmls: list[str]) -> list[str]: ...
-    def inline_many_fragments(self, htmls: list[str], css: str) -> list[str]: ...
+    def inline_many(self, htmls: Iterable[str]) -> list[str]: ...
+    def inline_many_fragments(self, htmls: Iterable[str], css: str) -> list[str]: ...
 
 def inline(
     html: str,
@@ -78,7 +80,7 @@ def inline_fragment(
     rewrite_urls_against: str | None = None,
 ) -> str: ...
 def inline_many(
-    htmls: list[str],
+    htmls: Iterable[str],
     *,
     inline_style_tags: bool = True,
     keep_style_tags: bool = False,
@@ -100,7 +102,7 @@ def inline_many(
     rewrite_urls_against: str | None = None,
 ) -> list[str]: ...
 def inline_many_fragments(
-    htmls: list[str],
+    htmls: Iterable[str],
     css: str,
     *,
     inline_style_tags: bool = True,

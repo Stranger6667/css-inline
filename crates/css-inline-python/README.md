@@ -125,7 +125,7 @@ inlined = css_inline.inline_fragment(FRAGMENT, CSS)
 ```
 
 To inline many documents at once, use `inline_many` or `inline_many_fragments`.
-Both process inputs in parallel and return a list of strings in input order.
+Both take an iterable of strings, process them in parallel and return a list of strings in input order.
 `inline_many_fragments` applies one `css` string to every fragment.
 `CSSInliner` has the same two methods.
 

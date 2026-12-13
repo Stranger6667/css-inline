@@ -26,7 +26,7 @@
 use std::{borrow::Cow, num::NonZeroUsize, sync::Arc};
 
 use ::css_inline as rust_inline;
-use pyo3::{create_exception, exceptions, prelude::*, types::PyList, wrap_pyfunction};
+use pyo3::{create_exception, exceptions, prelude::*, types::PyString, wrap_pyfunction};
 use rayon::prelude::*;
 #[macro_use]
 extern crate pyo3_built;
@@ -300,14 +300,14 @@ impl CSSInliner {
     /// `inline_many(htmls)`
     ///
     /// Inline CSS in multiple HTML documents
-    fn inline_many(&self, htmls: &Bound<'_, PyList>) -> PyResult<Vec<String>> {
+    fn inline_many(&self, htmls: &Bound<'_, PyAny>) -> PyResult<Vec<String>> {
         inline_many_impl(&self.inner, htmls)
     }
 
     /// `inline_many_fragments(htmls, css)`
     ///
     /// Inline CSS in multiple HTML documents
-    fn inline_many_fragments(&self, htmls: &Bound<'_, PyList>, css: &str) -> PyResult<Vec<String>> {
+    fn inline_many_fragments(&self, htmls: &Bound<'_, PyAny>, css: &str) -> PyResult<Vec<String>> {
         inline_many_fragments_impl(&self.inner, htmls, css)
     }
 }
@@ -430,7 +430,7 @@ fn inline_fragment(
 )]
 #[allow(clippy::too_many_arguments)]
 fn inline_many(
-    htmls: &Bound<'_, PyList>,
+    htmls: &Bound<'_, PyAny>,
     inline_style_tags: Option<bool>,
     keep_style_tags: Option<bool>,
     keep_link_tags: Option<bool>,
@@ -474,13 +474,24 @@ fn inline_many(
     inline_many_impl(&inliner, htmls)
 }
 
+fn extract_htmls(htmls: &Bound<'_, PyAny>) -> PyResult<Vec<String>> {
+    // A `str` is iterable too, but its characters are not documents
+    if htmls.is_instance_of::<PyString>() {
+        return Err(exceptions::PyTypeError::new_err(
+            "`htmls` must be an iterable of strings, not a string",
+        ));
+    }
+    htmls
+        .try_iter()?
+        .map(|html| html?.extract::<String>())
+        .collect()
+}
+
 fn inline_many_impl(
     inliner: &rust_inline::CssInliner<'_>,
-    htmls: &Bound<'_, PyList>,
+    htmls: &Bound<'_, PyAny>,
 ) -> PyResult<Vec<String>> {
-    // Extract strings from the list. It will fail if there is any non-string value
-    let extracted: Result<Vec<_>, _> = htmls.iter().map(|h| h.extract::<String>()).collect();
-    let output: Result<Vec<_>, _> = extracted?
+    let output: Result<Vec<_>, _> = extract_htmls(htmls)?
         .par_iter()
         .map(|html| inliner.inline(html))
         .collect();
@@ -496,7 +507,7 @@ fn inline_many_impl(
 )]
 #[allow(clippy::too_many_arguments)]
 fn inline_many_fragments(
-    htmls: &Bound<'_, PyList>,
+    htmls: &Bound<'_, PyAny>,
     css: &str,
     inline_style_tags: Option<bool>,
     keep_style_tags: Option<bool>,
@@ -543,12 +554,10 @@ fn inline_many_fragments(
 
 fn inline_many_fragments_impl(
     inliner: &rust_inline::CssInliner<'_>,
-    htmls: &Bound<'_, PyList>,
+    htmls: &Bound<'_, PyAny>,
     css: &str,
 ) -> PyResult<Vec<String>> {
-    // Extract strings from the list. It will fail if there is any non-string value
-    let extracted: Result<Vec<_>, _> = htmls.iter().map(|h| h.extract::<String>()).collect();
-    let output: Result<Vec<_>, _> = extracted?
+    let output: Result<Vec<_>, _> = extract_htmls(htmls)?
         .par_iter()
         .map(|html| inliner.inline_fragment(html, css))
         .collect();
