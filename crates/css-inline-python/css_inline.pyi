@@ -4,6 +4,7 @@ class StylesheetCache:
 class CSSInliner:
     def __init__(
         self,
+        *,
         inline_style_tags: bool = True,
         keep_style_tags: bool = False,
         keep_link_tags: bool = False,
@@ -33,6 +34,7 @@ class CSSInliner:
 
 def inline(
     html: str,
+    *,
     inline_style_tags: bool = True,
     keep_style_tags: bool = False,
     keep_link_tags: bool = False,
@@ -55,6 +57,7 @@ def inline(
 def inline_fragment(
     html: str,
     css: str,
+    *,
     inline_style_tags: bool = True,
     keep_style_tags: bool = False,
     keep_link_tags: bool = False,
@@ -76,6 +79,7 @@ def inline_fragment(
 ) -> str: ...
 def inline_many(
     html: list[str],
+    *,
     inline_style_tags: bool = True,
     keep_style_tags: bool = False,
     keep_link_tags: bool = False,
@@ -98,6 +102,7 @@ def inline_many(
 def inline_many_fragments(
     html: list[str],
     css: str,
+    *,
     inline_style_tags: bool = True,
     keep_style_tags: bool = False,
     keep_link_tags: bool = False,
