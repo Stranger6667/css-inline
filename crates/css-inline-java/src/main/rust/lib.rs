@@ -47,7 +47,11 @@ impl<'a> JNIExt for Env<'a> {
 enum Error {
     Jni(jni::errors::Error),
     Inline(css_inline::InlineError),
-    InvalidUrl(url::ParseError),
+    InvalidUrl {
+        option: &'static str,
+        error: url::ParseError,
+        url: String,
+    },
 }
 
 impl From<jni::errors::Error> for Error {
@@ -59,12 +63,6 @@ impl From<jni::errors::Error> for Error {
 impl From<css_inline::InlineError> for Error {
     fn from(value: css_inline::InlineError) -> Self {
         Error::Inline(value)
-    }
-}
-
-impl From<url::ParseError> for Error {
-    fn from(value: url::ParseError) -> Self {
-        Error::InvalidUrl(value)
     }
 }
 
@@ -82,7 +80,7 @@ impl Error {
             Error::Inline(css_inline::InlineError::UnsupportedFragmentOption) => {
                 jni_str!("org/cssinline/UnsupportedFragmentOptionException")
             }
-            Error::InvalidUrl(_) => jni_str!("org/cssinline/InvalidUrlException"),
+            Error::InvalidUrl { .. } => jni_str!("org/cssinline/InvalidUrlException"),
         }
     }
 }
@@ -91,8 +89,11 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Error::Jni(error) => error.fmt(f),
+            Error::Inline(css_inline::InlineError::UnsupportedFragmentOption) => {
+                f.write_str("`setKeepAtRules(true)` is not supported for fragment inlining")
+            }
             Error::Inline(error) => error.fmt(f),
-            Error::InvalidUrl(error) => error.fmt(f),
+            Error::InvalidUrl { option, error, url } => write!(f, "{option}: {error}: {url}"),
         }
     }
 }
@@ -141,6 +142,10 @@ fn throw<T: Default>(env: &mut Env, class: &JNIStr, message: String) -> JNIResul
     Ok(T::default())
 }
 
+fn parse_url(option: &'static str, url: String) -> Result<css_inline::Url, Error> {
+    css_inline::Url::parse(&url).map_err(|error| Error::InvalidUrl { option, error, url })
+}
+
 fn build_inliner(env: &mut Env, cfg: &JObject) -> Result<CssInliner<'static>, Error> {
     let inline_style_tags = env.get_bool_field(cfg, jni_str!("inlineStyleTags"))?;
     let keep_style_tags = env.get_bool_field(cfg, jni_str!("keepStyleTags"))?;
@@ -181,19 +186,19 @@ fn build_inliner(env: &mut Env, cfg: &JObject) -> Result<CssInliner<'static>, Er
         .media_type(media_type.map(Cow::Owned));
 
     if let Some(url) = base_url {
-        builder = builder.base_url(css_inline::Url::parse(&url)?);
+        builder = builder.base_url(parse_url("baseUrl", url)?);
     }
 
     if let Some(url) = rewrite_urls_against {
-        match css_inline::Url::parse(&url) {
-            Ok(url) if url.cannot_be_a_base() => {
-                return Err(url::ParseError::RelativeUrlWithCannotBeABaseBase.into());
-            }
-            Ok(url) => {
-                builder = builder.rewrite_urls_against(url);
-            }
-            Err(error) => return Err(error.into()),
+        let parsed = parse_url("rewriteUrlsAgainst", url.clone())?;
+        if parsed.cannot_be_a_base() {
+            return Err(Error::InvalidUrl {
+                option: "rewriteUrlsAgainst",
+                error: url::ParseError::RelativeUrlWithCannotBeABaseBase,
+                url,
+            });
         }
+        builder = builder.rewrite_urls_against(parsed);
     }
 
     if cache_size > 0 {

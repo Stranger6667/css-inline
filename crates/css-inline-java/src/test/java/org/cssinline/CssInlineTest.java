@@ -49,8 +49,7 @@ class CssInlineTest {
 		CssInlineConfig cfg = new CssInlineConfig.Builder().setBaseUrl("not a url").build();
 
 		InvalidUrlException ex = assertThrows(InvalidUrlException.class, () -> CssInline.inline("<p>Hi</p>", cfg));
-		assertEquals(ex.getMessage(), "relative URL without a base",
-				"Expected URL parse error, got: " + ex.getMessage());
+		assertEquals("baseUrl: relative URL without a base: not a url", ex.getMessage());
 	}
 
 	@Test
@@ -176,7 +175,7 @@ class CssInlineTest {
 
       UnsupportedFragmentOptionException ex = assertThrows(UnsupportedFragmentOptionException.class,
           () -> CssInline.inlineFragment("<h1>Test</h1>", "h1 { color: blue; }", config));
-      assertEquals("`keep_at_rules` is not supported for fragment inlining", ex.getMessage());
+      assertEquals("`setKeepAtRules(true)` is not supported for fragment inlining", ex.getMessage());
   }
 
   @Test
@@ -235,7 +234,7 @@ class CssInlineTest {
       CssInlineConfig cfg = new CssInlineConfig.Builder().setRewriteUrlsAgainst("mail/").build();
 
       InvalidUrlException ex = assertThrows(InvalidUrlException.class, () -> CssInline.inline("<p>Hi</p>", cfg));
-      assertEquals("relative URL without a base", ex.getMessage());
+      assertEquals("rewriteUrlsAgainst: relative URL without a base: mail/", ex.getMessage());
   }
 
   @Test
@@ -329,14 +328,14 @@ class CssInlineTest {
 		CssInlineConfig cfg = new CssInlineConfig.Builder().setKeepAtRules(true).build();
 		UnsupportedFragmentOptionException ex = assertThrows(UnsupportedFragmentOptionException.class,
 				() -> CssInline.inlineManyFragments(List.of("<h1>A</h1>"), "h1 { color: red; }", cfg));
-		assertEquals("`keep_at_rules` is not supported for fragment inlining", ex.getMessage());
+		assertEquals("`setKeepAtRules(true)` is not supported for fragment inlining", ex.getMessage());
 	}
 
 	@Test
 	void inlinerWithInvalidConfigThrows() {
 		CssInlineConfig cfg = new CssInlineConfig.Builder().setBaseUrl("not a url").build();
 		InvalidUrlException ex = assertThrows(InvalidUrlException.class, () -> new CssInliner(cfg));
-		assertEquals("relative URL without a base", ex.getMessage());
+		assertEquals("baseUrl: relative URL without a base: not a url", ex.getMessage());
 	}
 
 	@Test
