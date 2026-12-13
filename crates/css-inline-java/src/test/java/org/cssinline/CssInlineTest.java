@@ -3,6 +3,8 @@ package org.cssinline;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sun.net.httpserver.HttpServer;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -106,6 +108,21 @@ class CssInlineTest {
 		IllegalArgumentException ex2 = assertThrows(IllegalArgumentException.class,
 				() -> new CssInlineConfig.Builder().setPreallocateNodeCapacity(-5));
 		assertEquals("Preallocate node capacity must be positive, got: -5", ex2.getMessage());
+	}
+
+	@Test
+	void configIsClosedAndPrintsItsOptions() {
+		CssInlineConfig cfg = new CssInlineConfig.Builder().setKeepStyleTags(true).setBaseUrl("https://example.com/")
+				.build();
+
+		String text = cfg.toString();
+		assertTrue(text.contains("keepStyleTags=true"), text);
+		assertTrue(text.contains("baseUrl=https://example.com/"), text);
+		assertTrue(Modifier.isFinal(CssInlineConfig.class.getModifiers()));
+		assertTrue(Modifier.isFinal(CssInlineConfig.Builder.class.getModifiers()));
+		for (Field field : CssInlineConfig.class.getDeclaredFields()) {
+			assertTrue(Modifier.isPrivate(field.getModifiers()), field.getName());
+		}
 	}
 
 	@Test
