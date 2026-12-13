@@ -9,6 +9,10 @@
 - `CssInliner` class that keeps its configuration, parsed `extraCss` and stylesheet cache across calls.
 - `CssInlineException` subclasses for each failure kind: `MissingStylesheetException`, `IoException`, `NetworkException`, `UnsupportedFragmentOptionException` and `InvalidUrlException`.
 
+### Changed
+
+- **BREAKING**: `CssInlineConfig` fields to private, and `CssInlineConfig` and `CssInlineConfig.Builder` to final classes.
+
 ### Performance
 
 - Up to 5x faster inlining with a large `extraCss` when one inliner instance is reused. [#432](https://github.com/Stranger6667/css-inline/issues/432)

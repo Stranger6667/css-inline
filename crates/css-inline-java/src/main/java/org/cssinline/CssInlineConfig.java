@@ -1,59 +1,59 @@
 package org.cssinline;
 
 /** Configuration options for CSS inlining. */
-public class CssInlineConfig {
+public final class CssInlineConfig {
 	/** Whether to inline CSS from "style" tags. */
-	public final boolean inlineStyleTags;
+	private final boolean inlineStyleTags;
 
 	/** Keep "style" tags after inlining. */
-	public final boolean keepStyleTags;
+	private final boolean keepStyleTags;
 
 	/** Keep "link" tags after inlining. */
-	public final boolean keepLinkTags;
+	private final boolean keepLinkTags;
 
 	/** Keep "at-rules" after inlining. */
-	public final boolean keepAtRules;
+	private final boolean keepAtRules;
 
 	/** Remove trailing semicolons and spaces between properties and values. */
-	public final boolean minifyCss;
+	private final boolean minifyCss;
 
 	/** Whether remote stylesheets should be loaded or not. */
-	public final boolean loadRemoteStylesheets;
+	private final boolean loadRemoteStylesheets;
 
 	/** Used for loading external stylesheets via relative URLs. */
-	public final String baseUrl;
+	private final String baseUrl;
 
 	/** Additional CSS to inline. */
-	public final String extraCss;
+	private final String extraCss;
 
 	/** External stylesheet cache size. */
-	public final int cacheSize;
+	private final int cacheSize;
 
 	/** Pre-allocate capacity for HTML nodes during parsing. */
-	public final int preallocateNodeCapacity;
+	private final int preallocateNodeCapacity;
 
 	/** Remove selectors that were successfully inlined from inline style blocks. */
-	public final boolean removeInlinedSelectors;
+	private final boolean removeInlinedSelectors;
 
 	/** Apply width HTML attributes from CSS width properties on supported elements. */
-	public final boolean applyWidthAttributes;
+	private final boolean applyWidthAttributes;
 
 	/** Apply height HTML attributes from CSS height properties on supported elements. */
-	public final boolean applyHeightAttributes;
+	private final boolean applyHeightAttributes;
 
 	/** Substitute var() references with the values of the custom properties they refer to and drop the --* declarations. */
-	public final boolean resolveCssVariables;
+	private final boolean resolveCssVariables;
 
 	/** Inline rules from @media blocks that apply to this media type. */
-	public final String mediaType;
+	private final String mediaType;
 	/** Keep class attributes in the output. */
-	public final boolean keepClasses;
+	private final boolean keepClasses;
 	/** Remove rules that match no element from the conditional at-rules (@media, @supports, ...) kept in the output. */
-	public final boolean removeUnusedAtRules;
+	private final boolean removeUnusedAtRules;
 	/** Keep id attributes in the output. */
-	public final boolean keepIds;
+	private final boolean keepIds;
 	/** Rewrite relative URLs to absolute ones against this base. */
-	public final String rewriteUrlsAgainst;
+	private final String rewriteUrlsAgainst;
 
 	private CssInlineConfig(boolean inlineStyleTags, boolean keepStyleTags, boolean keepLinkTags,
 			boolean keepAtRules, boolean minifyCss, boolean loadRemoteStylesheets, String baseUrl, String extraCss,
@@ -81,10 +81,33 @@ public class CssInlineConfig {
 		this.rewriteUrlsAgainst = rewriteUrlsAgainst;
 	}
 
+	@Override
+	public String toString() {
+		return "CssInlineConfig{inlineStyleTags=" + inlineStyleTags
+				+ ", keepStyleTags=" + keepStyleTags
+				+ ", keepLinkTags=" + keepLinkTags
+				+ ", keepAtRules=" + keepAtRules
+				+ ", minifyCss=" + minifyCss
+				+ ", loadRemoteStylesheets=" + loadRemoteStylesheets
+				+ ", baseUrl=" + baseUrl
+				+ ", extraCss=" + extraCss
+				+ ", cacheSize=" + cacheSize
+				+ ", preallocateNodeCapacity=" + preallocateNodeCapacity
+				+ ", removeInlinedSelectors=" + removeInlinedSelectors
+				+ ", applyWidthAttributes=" + applyWidthAttributes
+				+ ", applyHeightAttributes=" + applyHeightAttributes
+				+ ", resolveCssVariables=" + resolveCssVariables
+				+ ", mediaType=" + mediaType
+				+ ", keepClasses=" + keepClasses
+				+ ", removeUnusedAtRules=" + removeUnusedAtRules
+				+ ", keepIds=" + keepIds
+				+ ", rewriteUrlsAgainst=" + rewriteUrlsAgainst + "}";
+	}
+
 	/**
 	 * Builder for creating {@link CssInlineConfig} instances.
 	 */
-	public static class Builder {
+	public static final class Builder {
 		private boolean inlineStyleTags = true;
 		private boolean keepStyleTags = false;
 		private boolean keepLinkTags = false;
