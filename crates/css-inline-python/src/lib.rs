@@ -243,7 +243,6 @@ impl CSSInliner {
     /// inline(html)
     ///
     /// Inline CSS in the given HTML document
-    #[pyo3(text_signature = "(html)")]
     fn inline(&self, html: &str) -> PyResult<String> {
         Ok(self.inner.inline(html).map_err(InlineErrorWrapper)?)
     }
@@ -251,7 +250,6 @@ impl CSSInliner {
     /// `inline_fragment(html, css)`
     ///
     /// Inline CSS into the given HTML fragment
-    #[pyo3(text_signature = "(html, css)")]
     fn inline_fragment(&self, html: &str, css: &str) -> PyResult<String> {
         Ok(self
             .inner
@@ -264,7 +262,6 @@ impl CSSInliner {
     /// Inline CSS in the given HTML document without blocking the event loop.
     /// External stylesheets are fetched concurrently.
     #[cfg(not(target_arch = "wasm32"))]
-    #[pyo3(text_signature = "(html)")]
     fn inline_async<'py>(&self, py: Python<'py>, html: String) -> PyResult<Bound<'py, PyAny>> {
         let inner = Arc::clone(&self.inner);
         pyo3_async_runtimes::tokio::future_into_py(py, async move {
@@ -280,7 +277,6 @@ impl CSSInliner {
     /// Inline CSS into the given HTML fragment without blocking the event loop.
     /// External stylesheets are fetched concurrently.
     #[cfg(not(target_arch = "wasm32"))]
-    #[pyo3(text_signature = "(html, css)")]
     fn inline_fragment_async<'py>(
         &self,
         py: Python<'py>,
@@ -299,7 +295,6 @@ impl CSSInliner {
     /// `inline_many(htmls)`
     ///
     /// Inline CSS in multiple HTML documents
-    #[pyo3(text_signature = "(htmls)")]
     fn inline_many(&self, htmls: &Bound<'_, PyList>) -> PyResult<Vec<String>> {
         inline_many_impl(&self.inner, htmls)
     }
@@ -307,7 +302,6 @@ impl CSSInliner {
     /// `inline_many_fragments(htmls, css)`
     ///
     /// Inline CSS in multiple HTML documents
-    #[pyo3(text_signature = "(htmls, css)")]
     fn inline_many_fragments(&self, htmls: &Bound<'_, PyList>, css: &str) -> PyResult<Vec<String>> {
         inline_many_fragments_impl(&self.inner, htmls, css)
     }
