@@ -79,7 +79,7 @@ The library lands in `../../target/release/`.
 
 ## Usage
 
-The header declares two inlining functions:
+The header declares two inlining functions that take the options on every call (to reuse one configuration, see [Reusing an inliner](#reusing-an-inliner)):
 
 ```c
 enum CssResult css_inline_to(const struct CssInlinerOptions *options,
@@ -94,7 +94,7 @@ enum CssResult css_inline_fragment_to(const struct CssInlinerOptions *options,
                                       size_t output_size);
 ```
 
-All strings are NUL-terminated UTF-8. `output` is a buffer you own, `output_size` its size in bytes. The header typedefs `CssResult`, `CssInlinerOptions` and `StylesheetCache`, so the examples use the bare names.
+All strings are NUL-terminated UTF-8. `output` is a buffer you own, `output_size` its size in bytes. The header typedefs `CssResult`, `CssInlinerOptions`, `StylesheetCache` and `CssInliner`, so the examples use the bare names.
 
 ```c
 #include "css_inline.h"
@@ -200,9 +200,42 @@ int main(void) {
 }
 ```
 
+### Reusing an inliner
+
+`css_inline_to()` and `css_inline_fragment_to()` validate the options and build a new inliner on every call. To inline many documents with the same options, create an inliner once and reuse it. With `cache` set, it keeps cached stylesheets between calls:
+
+```c
+#include "css_inline.h"
+#include <stdio.h>
+
+#define OUTPUT_SIZE 1024
+
+int main(void) {
+  StylesheetCache cache = css_inliner_stylesheet_cache(8);
+  CssInlinerOptions options = css_inliner_default_options();
+  options.extra_css = "h1 { color: blue; }";
+  options.cache = &cache;
+  CssInliner *inliner = NULL;
+  if (css_inliner_new(&options, &inliner) != CSS_RESULT_OK) {
+    return 1;
+  }
+  const char *documents[] = {"<h1>First</h1>", "<h1>Second</h1>"};
+  char output[OUTPUT_SIZE];
+  for (int i = 0; i < 2; i++) {
+    if (css_inliner_inline_to(inliner, documents[i], output, sizeof(output)) == CSS_RESULT_OK) {
+      printf("Inlined CSS: %s\n", output);
+    }
+  }
+  css_inliner_free(inliner);
+  return 0;
+}
+```
+
+`css_inliner_new()` copies everything it needs from `options`, so the strings and `cache` may be released once it returns. It returns the same option errors as `css_inline_to()` and sets `inliner` to `NULL` on failure. `css_inliner_inline_fragment_to()` takes the inliner, the fragment and the CSS. Several threads may use one inliner at the same time. Release it with `css_inliner_free()`; passing `NULL` does nothing.
+
 ### Return values
 
-Both functions return a `CssResult`. `CSS_RESULT_OK` is `0`; any other value is an error:
+All inlining functions return a `CssResult`. `CSS_RESULT_OK` is `0`; any other value is an error:
 
 | Value | Meaning |
 |-------|---------|
@@ -210,17 +243,17 @@ Both functions return a `CssResult`. `CSS_RESULT_OK` is `0`; any other value is 
 | `CSS_RESULT_REMOTE_STYLESHEET_NOT_AVAILABLE` | A remote stylesheet failed to load |
 | `CSS_RESULT_IO_ERROR` | I/O failure, or the output buffer is too small |
 | `CSS_RESULT_INTERNAL_SELECTOR_PARSE_ERROR` | CSS failed to parse |
-| `CSS_RESULT_NULL_OPTIONS` | `options` is `NULL` |
+| `CSS_RESULT_NULL_OPTIONS` | `options`, the inliner, or the `out` argument of `css_inliner_new()` is `NULL` |
 | `CSS_RESULT_INVALID_URL` | `base_url` or `rewrite_urls_against` is not a valid URL or not UTF-8 |
 | `CSS_RESULT_INVALID_EXTRA_CSS` | `extra_css` is not UTF-8 |
 | `CSS_RESULT_INVALID_INPUT_STRING` | The HTML or CSS input is not UTF-8 |
 | `CSS_RESULT_INVALID_CACHE_SIZE` | The stylesheet cache size is `0` |
 | `CSS_RESULT_INVALID_MEDIA_TYPE` | `media_type` is not UTF-8 |
-| `CSS_RESULT_UNSUPPORTED_FRAGMENT_OPTION` | `keep_at_rules` is set in `css_inline_fragment_to()` |
+| `CSS_RESULT_UNSUPPORTED_FRAGMENT_OPTION` | `keep_at_rules` is set in fragment inlining |
 
 ### Configuration
 
-Set fields on `CssInlinerOptions` before passing it to `css_inline_to()` or `css_inline_fragment_to()`:
+Set fields on `CssInlinerOptions` before passing it to `css_inline_to()`, `css_inline_fragment_to()` or `css_inliner_new()`:
 
 ```c
 #include "css_inline.h"
@@ -262,7 +295,7 @@ Fields:
 
 With the defaults, the library loads every stylesheet that a `link` tag references, over the network or from local files. Set `load_remote_stylesheets` to `false` to block both network and file access for `link` tags.
 
-The library reads `base_url`, `rewrite_urls_against`, `extra_css`, `media_type` and `cache` during each call and keeps no reference afterwards. Keep them valid until the call returns.
+`css_inline_to()` and `css_inline_fragment_to()` read `base_url`, `rewrite_urls_against`, `extra_css`, `media_type` and `cache` during each call and keep no reference afterwards. Keep them valid until the call returns.
 
 To skip inlining for an HTML tag and keep its URLs as written by `rewrite_urls_against`, add the `data-css-inline="ignore"` attribute:
 
@@ -329,7 +362,7 @@ With `minify_css` set to `true`, `css-inline` removes trailing semicolons and sp
 </body>
 ```
 
-Each call builds a new LRU cache of up to `size` stylesheets, so nothing carries over between calls. The library already fetches each distinct `href` once per call, so the cache only saves a fetch when two different `href` values resolve to the same URL. `StylesheetCache` is a plain struct with no free function. A `size` of `0` makes the inlining call, not `css_inliner_stylesheet_cache()`, return `CSS_RESULT_INVALID_CACHE_SIZE`:
+Each `css_inline_to()` or `css_inline_fragment_to()` call builds a new LRU cache of up to `size` stylesheets, so nothing carries over between calls; within one call the library already fetches each distinct `href` once. To keep cached stylesheets across calls, [reuse an inliner](#reusing-an-inliner). `StylesheetCache` is a plain struct with no free function. A `size` of `0` makes the inlining call or `css_inliner_new()`, not `css_inliner_stylesheet_cache()`, return `CSS_RESULT_INVALID_CACHE_SIZE`:
 
 ```c
 #include "css_inline.h"

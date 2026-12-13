@@ -4,6 +4,15 @@
 #include <stdio.h>
 #include <string.h>
 
+#ifndef _WIN32
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <pthread.h>
+#include <stdatomic.h>
+#include <sys/socket.h>
+#include <unistd.h>
+#endif
+
 #define MAX_SIZE 2048
 #define SAMPLE_STYLE                                                           \
   "h1, h2 { color:red; } strong { text-decoration:none } p { font-size:2px } " \
@@ -240,6 +249,140 @@ static void test_remove_unused_at_rules(void) {
   assert(strcmp(output, "<html><head><style>@media print { h1 { color: blue; } } </style></head><body><h1>Test</h1></body></html>") == 0);
 }
 
+static void test_inliner_reuse_with_extra_css(void) {
+  char extra_css[] = "h1 { color: blue; }";
+  CssInlinerOptions options = css_inliner_default_options();
+  options.extra_css = extra_css;
+  CssInliner *inliner = NULL;
+  assert(css_inliner_new(&options, &inliner) == CSS_RESULT_OK);
+  assert(inliner != NULL);
+  // The handle owns its copy of `extra_css`
+  memset(extra_css, 0, sizeof(extra_css));
+  char output[MAX_SIZE];
+  for (int i = 0; i < 2; i++) {
+    assert(css_inliner_inline_to(inliner, "<h1>Test</h1>", output,
+                                 sizeof(output)) == CSS_RESULT_OK);
+    assert(strcmp(output, "<html><head></head><body><h1 style=\"color: "
+                          "blue;\">Test</h1></body></html>") == 0);
+  }
+  css_inliner_free(inliner);
+}
+
+static void test_inliner_fragment(void) {
+  CssInlinerOptions options = css_inliner_default_options();
+  CssInliner *inliner = NULL;
+  assert(css_inliner_new(&options, &inliner) == CSS_RESULT_OK);
+  char output[MAX_SIZE];
+  assert(css_inliner_inline_fragment_to(inliner, SAMPLE_FRAGMENT,
+                                        SAMPLE_FRAGMENT_STYLE, output,
+                                        sizeof(output)) == CSS_RESULT_OK);
+  assert(strcmp(output, SAMPLE_INLINED_FRAGMENT) == 0);
+  css_inliner_free(inliner);
+}
+
+static void test_inliner_invalid_options(void) {
+  CssInliner *inliner = (CssInliner *)&inliner;
+  assert(css_inliner_new(NULL, &inliner) == CSS_RESULT_NULL_OPTIONS);
+  assert(inliner == NULL);
+  CssInlinerOptions options = css_inliner_default_options();
+  assert(css_inliner_new(&options, NULL) == CSS_RESULT_NULL_OPTIONS);
+  options.base_url = "foo";
+  inliner = (CssInliner *)&inliner;
+  assert(css_inliner_new(&options, &inliner) == CSS_RESULT_INVALID_URL);
+  assert(inliner == NULL);
+  options = css_inliner_default_options();
+  StylesheetCache cache = css_inliner_stylesheet_cache(0);
+  options.cache = &cache;
+  inliner = (CssInliner *)&inliner;
+  assert(css_inliner_new(&options, &inliner) ==
+         CSS_RESULT_INVALID_CACHE_SIZE);
+  assert(inliner == NULL);
+}
+
+static void test_inliner_free_null(void) { css_inliner_free(NULL); }
+
+#ifndef _WIN32
+static atomic_int stylesheet_requests;
+
+static void *serve_stylesheet(void *arg) {
+  int listener = *(int *)arg;
+  const char response[] = "HTTP/1.1 200 OK\r\n"
+                          "Content-Type: text/css\r\n"
+                          "Content-Length: 19\r\n"
+                          "Connection: close\r\n\r\n"
+                          "h1 { color: blue; }";
+  for (;;) {
+    int connection = accept(listener, NULL, NULL);
+    if (connection < 0) {
+      return NULL;
+    }
+    char request[1024];
+    size_t received = 0;
+    ssize_t count;
+    while (received < sizeof(request) - 1 &&
+           (count = recv(connection, request + received,
+                         sizeof(request) - 1 - received, 0)) > 0) {
+      received += (size_t)count;
+      request[received] = '\0';
+      if (strstr(request, "\r\n\r\n") != NULL) {
+        break;
+      }
+    }
+    atomic_fetch_add(&stylesheet_requests, 1);
+    send(connection, response, sizeof(response) - 1, 0);
+    close(connection);
+  }
+}
+
+static void test_inliner_keeps_stylesheet_cache(void) {
+  static int listener;
+  listener = socket(AF_INET, SOCK_STREAM, 0);
+  assert(listener >= 0);
+  struct sockaddr_in address = {0};
+  address.sin_family = AF_INET;
+  address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+  address.sin_port = 0;
+  assert(bind(listener, (struct sockaddr *)&address, sizeof(address)) == 0);
+  socklen_t address_size = sizeof(address);
+  assert(getsockname(listener, (struct sockaddr *)&address, &address_size) ==
+         0);
+  assert(listen(listener, 8) == 0);
+  pthread_t server;
+  assert(pthread_create(&server, NULL, serve_stylesheet, &listener) == 0);
+  pthread_detach(server);
+
+  char html[MAX_SIZE];
+  snprintf(html, sizeof(html),
+           "<html><head><link href=\"http://127.0.0.1:%d/external.css\" "
+           "rel=\"stylesheet\"></head><body><h1>Test</h1></body></html>",
+           ntohs(address.sin_port));
+  const char expected[] = "<html><head></head><body><h1 style=\"color: "
+                          "blue;\">Test</h1></body></html>";
+  StylesheetCache cache = css_inliner_stylesheet_cache(8);
+  CssInlinerOptions options = css_inliner_default_options();
+  options.cache = &cache;
+  char output[MAX_SIZE];
+
+  // Each `css_inline_to` call starts with an empty cache
+  for (int i = 0; i < 2; i++) {
+    assert(css_inline_to(&options, html, output, sizeof(output)) ==
+           CSS_RESULT_OK);
+    assert(strcmp(output, expected) == 0);
+  }
+  assert(atomic_load(&stylesheet_requests) == 2);
+
+  CssInliner *inliner = NULL;
+  assert(css_inliner_new(&options, &inliner) == CSS_RESULT_OK);
+  for (int i = 0; i < 2; i++) {
+    assert(css_inliner_inline_to(inliner, html, output, sizeof(output)) ==
+           CSS_RESULT_OK);
+    assert(strcmp(output, expected) == 0);
+  }
+  assert(atomic_load(&stylesheet_requests) == 3);
+  css_inliner_free(inliner);
+}
+#endif
+
 int main(void) {
   test_default_options();
   test_output_size_too_small();
@@ -259,5 +402,12 @@ int main(void) {
   test_resolve_css_variables();
   test_media_type();
   test_remove_unused_at_rules();
+  test_inliner_reuse_with_extra_css();
+  test_inliner_fragment();
+  test_inliner_invalid_options();
+  test_inliner_free_null();
+#ifndef _WIN32
+  test_inliner_keeps_stylesheet_cache();
+#endif
   return 0;
 }

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Reusable `CssInliner` handle (`css_inliner_new`, `css_inliner_inline_to`, `css_inliner_inline_fragment_to`, `css_inliner_free`) that validates options once and keeps its stylesheet cache across calls.
+
 ## [0.27.0] - 2026-12-07
 
 ### Added
