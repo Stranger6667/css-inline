@@ -316,14 +316,16 @@ class CssInlineTest extends TestCase
 
     public function testInvalidCacheSize(): void
     {
-        $this->expectException(\Exception::class);
+        $this->expectException(\ValueError::class);
+        $this->expectExceptionMessage('Cache size must be an integer greater than zero');
 
         new StylesheetCache(size: 0);
     }
 
     public function testNegativePreallocateNodeCapacity(): void
     {
-        $this->expectException(\Exception::class);
+        $this->expectException(\ValueError::class);
+        $this->expectExceptionMessage('preallocateNodeCapacity must be a non-negative integer');
 
         new CssInliner(
             preallocateNodeCapacity: -1

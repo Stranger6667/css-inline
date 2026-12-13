@@ -6,6 +6,10 @@
 
 - `CssInline\InlineError` subclasses for each failure kind: `MissingStylesheetError`, `IoError`, `NetworkError`, `UnsupportedFragmentOptionError` and `InvalidUrlError`.
 
+### Changed
+
+- **BREAKING**: `\ValueError` instead of `\Exception` for invalid `StylesheetCache` size and `preallocateNodeCapacity`.
+
 ### Performance
 
 - Up to 5x faster inlining with a large `extraCss` when one inliner instance is reused. [#432](https://github.com/Stranger6667/css-inline/issues/432)
