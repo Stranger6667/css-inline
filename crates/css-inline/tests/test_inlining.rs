@@ -1140,7 +1140,7 @@ h2 { color: red; }
 <h2>Smaller Text</h2>
 </body>
 </html>"#;
-    let options = InlineOptions::default().base_url(Some(Url::parse("file://tests/").unwrap()));
+    let options = InlineOptions::default().base_url(Url::parse("file://tests/").unwrap());
     let inliner = CssInliner::new(options);
     let inlined = inliner.inline(html);
     assert_file(
@@ -2032,9 +2032,7 @@ fn rewrite_urls_against_inlined_styles(fragment: &str, css: &str, expected: &str
 fn rewrite_urls_against_document() {
     let inliner = CssInliner::options()
         .keep_style_tags(true)
-        .rewrite_urls_against(Some(
-            Url::parse("https://example.com/mail/").expect("Invalid URL"),
-        ))
+        .rewrite_urls_against(Url::parse("https://example.com/mail/").expect("Invalid URL"))
         .build();
     let html = r#"<html><head><style>h1 { background: url(bg.png) }</style></head><body><h1><a href="page.html"><img src="/logo.png"></a></h1></body></html>"#;
     let result = inliner.inline(html).expect("Inlining failed");
@@ -3544,6 +3542,31 @@ fn media_type_unset(keep_at_rules: bool, expected: &str) {
     );
     let options = InlineOptions::default().keep_at_rules(keep_at_rules);
     assert_eq!(CssInliner::new(options).inline(&html).unwrap(), expected);
+}
+
+#[test]
+fn extra_css_reset() {
+    let inliner = CssInliner::options()
+        .extra_css("p { color: red }")
+        .extra_css(None)
+        .build();
+    assert_eq!(
+        inliner.inline("<p>x</p>").unwrap(),
+        "<html><head></head><body><p>x</p></body></html>"
+    );
+}
+
+#[test]
+fn media_type_reset() {
+    let inliner = CssInliner::options()
+        .media_type("print")
+        .media_type(None)
+        .build();
+    let html = html!("@media print { p { color: red } }", "<p>x</p>");
+    assert_eq!(
+        inliner.inline(&html).unwrap(),
+        "<html><head></head><body><p>x</p></body></html>"
+    );
 }
 
 #[test]

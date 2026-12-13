@@ -386,7 +386,7 @@ impl TryFrom<&CssInlinerOptions> for InlineOptions<'_> {
         } else {
             return Err(InlineOptionsError::InvalidCacheSize);
         };
-        let mut options = InlineOptions::default()
+        let options = InlineOptions::default()
             .inline_style_tags(value.inline_style_tags)
             .keep_style_tags(value.keep_style_tags)
             .keep_link_tags(value.keep_link_tags)
@@ -405,10 +405,8 @@ impl TryFrom<&CssInlinerOptions> for InlineOptions<'_> {
             .keep_classes(value.keep_classes)
             .remove_unused_at_rules(value.remove_unused_at_rules)
             .keep_ids(value.keep_ids)
-            .rewrite_urls_against(rewrite_urls_against);
-        if let Some(media_type) = media_type {
-            options = options.media_type(media_type);
-        }
+            .rewrite_urls_against(rewrite_urls_against)
+            .media_type(media_type.map(Cow::Owned));
         Ok(options)
     }
 }

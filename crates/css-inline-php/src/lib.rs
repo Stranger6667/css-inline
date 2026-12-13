@@ -1,7 +1,7 @@
 #![cfg_attr(windows, feature(abi_vectorcall))]
 #![allow(non_snake_case)]
 
-use std::{fmt::Display, num::NonZeroUsize};
+use std::{borrow::Cow, fmt::Display, num::NonZeroUsize};
 
 use ext_php_rs::{exception::PhpException, prelude::*, zend::ce};
 use rayon::prelude::*;
@@ -114,7 +114,7 @@ impl CssInliner {
         };
 
         #[allow(clippy::cast_sign_loss)]
-        let mut options = css_inline::InlineOptions::default()
+        let options = css_inline::InlineOptions::default()
             .inline_style_tags(inlineStyleTags)
             .keep_style_tags(keepStyleTags)
             .keep_link_tags(keepLinkTags)
@@ -122,7 +122,7 @@ impl CssInliner {
             .minify_css(minifyCss)
             .base_url(base_url)
             .load_remote_stylesheets(loadRemoteStylesheets)
-            .extra_css(extraCss.map(Into::into))
+            .extra_css(extraCss.map(Cow::Owned))
             .preallocate_node_capacity(preallocateNodeCapacity as usize)
             .cache(cache.map(|cache| css_inline::StylesheetCache::new(cache.size)))
             .remove_inlined_selectors(removeInlinedSelectors)
@@ -132,10 +132,8 @@ impl CssInliner {
             .keep_classes(keepClasses)
             .remove_unused_at_rules(removeUnusedAtRules)
             .keep_ids(keepIds)
-            .rewrite_urls_against(rewrite_urls_against);
-        if let Some(media_type) = mediaType {
-            options = options.media_type(media_type);
-        }
+            .rewrite_urls_against(rewrite_urls_against)
+            .media_type(mediaType.map(Cow::Owned));
 
         Ok(CssInliner {
             inner: css_inline::CssInliner::new(options),

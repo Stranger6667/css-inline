@@ -13,6 +13,7 @@
 - **BREAKING**: `StylesheetCache` to a type of its own instead of an alias for `lru::LruCache`. Create it with `StylesheetCache::new(size)`.
 - **BREAKING**: `StylesheetResolver::retrieve_async` to return a boxed `RetrieveFuture`. Implement it as `Box::pin(async move { ... })`, as in the README.
 - **BREAKING**: `InlineError::IO` to `InlineError::Io`.
+- **BREAKING**: `InlineOptions` setters for optional values to accept both a value and `None`, and `extra_css` and `media_type` to accept a plain string. Write `.map(Cow::from)` instead of `.map(Into::into)` for their `Option` arguments.
 
 ### Deprecated
 
