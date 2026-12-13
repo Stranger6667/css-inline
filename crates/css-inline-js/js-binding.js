@@ -577,4 +577,6 @@ module.exports.inline = nativeBinding.inline
 module.exports.inlineAsync = nativeBinding.inlineAsync
 module.exports.inlineFragment = nativeBinding.inlineFragment
 module.exports.inlineFragmentAsync = nativeBinding.inlineFragmentAsync
+module.exports.inlineMany = nativeBinding.inlineMany
+module.exports.inlineManyFragments = nativeBinding.inlineManyFragments
 module.exports.version = nativeBinding.version

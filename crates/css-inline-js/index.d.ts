@@ -11,6 +11,10 @@ export declare class CssInliner {
   inlineAsync(html: string): Promise<string>
   /** Inline CSS styles into an HTML fragment, loading external stylesheets without blocking the event loop. */
   inlineFragmentAsync(html: string, css: string): Promise<string>
+  /** Inline CSS styles into many HTML documents in parallel. */
+  inlineMany(htmls: Array<string>): Array<string>
+  /** Inline one stylesheet into many HTML fragments in parallel. */
+  inlineManyFragments(htmls: Array<string>, css: string): Array<string>
 }
 
 /** Inline CSS styles from <style> tags to matching elements in the HTML tree and return a string. */
@@ -24,6 +28,12 @@ export declare function inlineAsync(html: string, options?: Options | undefined 
 
 /** Inline CSS styles into an HTML fragment, loading external stylesheets without blocking the event loop. */
 export declare function inlineFragmentAsync(html: string, css: string, options?: Options | undefined | null): Promise<string>
+
+/** Inline CSS styles into many HTML documents in parallel. */
+export declare function inlineMany(htmls: Array<string>, options?: Options | undefined | null): Array<string>
+
+/** Inline one stylesheet into many HTML fragments in parallel. */
+export declare function inlineManyFragments(htmls: Array<string>, css: string, options?: Options | undefined | null): Array<string>
 
 export interface Options {
   /**

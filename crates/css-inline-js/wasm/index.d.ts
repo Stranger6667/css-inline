@@ -29,6 +29,8 @@ export class CssInliner {
 	inlineFragment(html: string, css: string): string;
 	inlineAsync(html: string): Promise<string>;
 	inlineFragmentAsync(html: string, css: string): Promise<string>;
+	inlineMany(htmls: string[]): string[];
+	inlineManyFragments(htmls: string[], css: string): string[];
 }
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 /**
@@ -41,6 +43,8 @@ export declare function inline(html: string, options?: InlineOptions): string;
 export declare function inlineFragment(html: string, css: string, options?: InlineOptions): string;
 export declare function inlineAsync(html: string, options?: InlineOptions): Promise<string>;
 export declare function inlineFragmentAsync(html: string, css: string, options?: InlineOptions): Promise<string>;
+export declare function inlineMany(htmls: string[], options?: InlineOptions): string[];
+export declare function inlineManyFragments(htmls: string[], css: string, options?: InlineOptions): string[];
 export declare function version(): string;
 
 export {};

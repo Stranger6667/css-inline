@@ -6,6 +6,8 @@ import init, {
   inlineAsync as __inlineAsync,
   inlineFragment as __inlineFragment,
   inlineFragmentAsync as __inlineFragmentAsync,
+  inlineMany as __inlineMany,
+  inlineManyFragments as __inlineManyFragments,
   version as __version,
 } from "./wasm/dist";
 
@@ -55,6 +57,18 @@ export function inlineFragmentAsync(
   options?: InlineOptions,
 ): Promise<string> {
   return __inlineFragmentAsync(html, css, options);
+}
+
+export function inlineMany(htmls: string[], options?: InlineOptions): string[] {
+  return __inlineMany(htmls, options);
+}
+
+export function inlineManyFragments(
+  htmls: string[],
+  css: string,
+  options?: InlineOptions,
+): string[] {
+  return __inlineManyFragments(htmls, css, options);
 }
 
 export function version(): string {

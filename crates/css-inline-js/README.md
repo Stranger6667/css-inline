@@ -178,7 +178,18 @@ const inlined = inliner.inline(html);
 const fragment = inliner.inlineFragment("<h1>Hello</h1>", "h1 { margin: 0; }");
 ```
 
-`CssInliner` has `inline`, `inlineFragment`, `inlineAsync` and `inlineFragmentAsync` methods that take the same arguments as the functions, without options.
+`CssInliner` has `inline`, `inlineFragment`, `inlineMany`, `inlineManyFragments`, `inlineAsync` and `inlineFragmentAsync` methods that take the same arguments as the functions, without options.
+
+`inlineMany(htmls, options?)` and `inlineManyFragments(htmls, css, options?)` inline several documents in parallel and return the results in input order. `inlineManyFragments` applies one `css` string to every fragment:
+
+```javascript
+import { inlineManyFragments } from "@css-inline/css-inline";
+
+const inlined = inlineManyFragments(
+  ["<h1>Hello</h1>", "<p>World</p>"],
+  "h1 { color: blue; } p { margin: 0; }",
+);
+```
 
 `inline` and `inlineFragment` are synchronous. `css-inline` fetches remote stylesheets with a blocking HTTP request, so the call blocks the event loop until the fetch completes.
 `inlineAsync` and `inlineFragmentAsync` take the same arguments and return a `Promise`. They load all external stylesheets concurrently, off the event loop:

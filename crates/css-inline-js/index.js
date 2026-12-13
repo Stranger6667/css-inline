@@ -256,11 +256,13 @@ if (!nativeBinding) {
   }
 }
 
-const { CssInliner, inline, inlineAsync, inlineFragment, inlineFragmentAsync, version } = nativeBinding
+const { CssInliner, inline, inlineAsync, inlineFragment, inlineFragmentAsync, inlineMany, inlineManyFragments, version } = nativeBinding
 
 module.exports.CssInliner = CssInliner
 module.exports.inline = inline
 module.exports.inlineAsync = inlineAsync
 module.exports.inlineFragment = inlineFragment
 module.exports.inlineFragmentAsync = inlineFragmentAsync
+module.exports.inlineMany = inlineMany
+module.exports.inlineManyFragments = inlineManyFragments
 module.exports.version = version
