@@ -19,13 +19,12 @@
   ],
   "files": [
     "index.d.ts",
-    "index.js",
-    "js-binding.js",
-    "js-binding.d.ts"
+    "index.js"
   ],
   "types": "index.d.ts",
   "napi": {
     "binaryName": "css-inline",
+    "dtsHeaderFile": "header.d.ts",
     "targets": [
       "x86_64-apple-darwin",
       "x86_64-pc-windows-msvc",
@@ -89,8 +88,8 @@
     "bundle": "run-p 'bundle:*'",
     "bundle:js": "node bundle.js",
     "bundle:dts": "dts-bundle-generator --external-types -o wasm/index.d.ts wasm-binding.ts",
-    "build": "napi build --platform --profile release-js --js js-binding.js --dts js-binding.d.ts",
-    "build:debug": "napi build --platform --js js-binding.js --dts js-binding.d.ts",
+    "build": "napi build --platform --profile release-js --js index.js --dts index.d.ts",
+    "build:debug": "napi build --platform --js index.js --dts index.d.ts",
     "build:wasm": "run-s build:wasm-web copy-wasm bundle",
     "build:wasm-web": "wasm-pack build --target web --out-name index --out-dir wasm/dist --profile release-js",
     "copy-wasm": "node -e \"fs.copyFileSync('wasm/dist/index_bg.wasm', 'wasm/index_bg.wasm')\"",
