@@ -5,6 +5,7 @@
 ### Changed
 
 - **BREAKING**: `inline_many_fragments` to take one CSS string for all fragments instead of a list. Pass the shared stylesheet as a string.
+- **BREAKING**: Error on unknown option names instead of ignoring them.
 
 ### Performance
 

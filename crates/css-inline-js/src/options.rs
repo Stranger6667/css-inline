@@ -1,5 +1,10 @@
 use crate::errors::{JsError, UrlError};
 #[cfg(not(target_arch = "wasm32"))]
+use napi::{
+    Status, ValueType,
+    bindgen_prelude::{FromNapiValue, Object, TypeName, sys},
+};
+#[cfg(not(target_arch = "wasm32"))]
 use napi_derive::napi;
 use std::{borrow::Cow, sync::Arc};
 #[cfg(target_arch = "wasm32")]
@@ -33,6 +38,41 @@ fn parse_base_url(url: Option<String>) -> std::result::Result<Option<css_inline:
     })
 }
 
+/// Names of the `Options` fields as written in JavaScript.
+const OPTION_NAMES: &[&str] = &[
+    "inlineStyleTags",
+    "keepStyleTags",
+    "keepLinkTags",
+    "keepAtRules",
+    "minifyCss",
+    "baseUrl",
+    "loadRemoteStylesheets",
+    #[cfg(not(target_arch = "wasm32"))]
+    "cache",
+    "extraCss",
+    "preallocateNodeCapacity",
+    "removeInlinedSelectors",
+    "applyWidthAttributes",
+    "applyHeightAttributes",
+    "resolveCssVariables",
+    "mediaType",
+    "keepClasses",
+    "removeUnusedAtRules",
+    "keepIds",
+    "rewriteUrlsAgainst",
+];
+
+pub(crate) fn check_option_names(
+    names: impl IntoIterator<Item = String>,
+) -> std::result::Result<(), String> {
+    for name in names {
+        if !OPTION_NAMES.contains(&name.as_str()) {
+            return Err(format!("unknown option `{name}`"));
+        }
+    }
+    Ok(())
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 #[cfg_attr(not(target_arch = "wasm32"), napi(object))]
 #[allow(clippy::struct_excessive_bools)]
@@ -45,7 +85,7 @@ pub struct StylesheetCache {
 #[cfg_attr(
     target_arch = "wasm32",
     derive(serde::Deserialize),
-    serde(default, rename_all = "camelCase", deny_unknown_fields)
+    serde(default, rename_all = "camelCase")
 )]
 #[cfg_attr(not(target_arch = "wasm32"), napi(object))]
 #[allow(clippy::struct_excessive_bools)]
@@ -105,6 +145,32 @@ pub struct Options {
     pub keep_ids: Option<bool>,
     /// Rewrite relative URLs to absolute ones against this base.
     pub rewrite_urls_against: Option<String>,
+}
+
+/// `Options` that reject property names `Options` does not define.
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Debug, Default)]
+pub struct CheckedOptions(pub Options);
+
+#[cfg(not(target_arch = "wasm32"))]
+impl TypeName for CheckedOptions {
+    fn type_name() -> &'static str {
+        Options::type_name()
+    }
+
+    fn value_type() -> ValueType {
+        ValueType::Object
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl FromNapiValue for CheckedOptions {
+    unsafe fn from_napi_value(env: sys::napi_env, napi_val: sys::napi_value) -> napi::Result<Self> {
+        let object = unsafe { Object::from_napi_value(env, napi_val)? };
+        check_option_names(Object::keys(&object)?)
+            .map_err(|message| napi::Error::new(Status::InvalidArg, message))?;
+        Ok(Self(unsafe { Options::from_napi_value(env, napi_val)? }))
+    }
 }
 
 impl TryFrom<Options> for css_inline::InlineOptions<'_> {

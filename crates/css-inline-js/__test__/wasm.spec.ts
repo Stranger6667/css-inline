@@ -60,6 +60,18 @@ test("invalid baseURL", (t) => {
   t.is(error, "relative URL without a base: foo");
 });
 
+test("unknown option", (t) => {
+  const error = t.throws(
+    () => {
+      inline("<html><head></head><body></body></html>", {
+        keepStyleTag: true,
+      } as any);
+    },
+    { any: true },
+  );
+  t.is(error, "unknown option `keepStyleTag`");
+});
+
 test("invalid href", (t) => {
   const error = t.throws(
     () => {

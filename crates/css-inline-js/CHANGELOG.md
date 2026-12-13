@@ -10,6 +10,7 @@
 ### Changed
 
 - **BREAKING**: Minimum Node.js version in `engines` to 22.
+- **BREAKING**: Error on unknown option names instead of ignoring them.
 
 ### Performance
 
