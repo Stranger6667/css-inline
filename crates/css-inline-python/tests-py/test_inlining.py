@@ -233,6 +233,20 @@ def test_cache():
     )
 
 
+@pytest.mark.parametrize(
+    "func",
+    (
+        lambda cache: css_inline.inline("<p></p>", cache=cache),
+        lambda cache: css_inline.inline_fragment("<p></p>", "", cache=cache),
+        lambda cache: css_inline.inline_many(["<p></p>"], cache=cache),
+        lambda cache: css_inline.inline_many_fragments(["<p></p>"], "", cache=cache),
+    ),
+)
+def test_functions_reject_cache(func):
+    with pytest.raises(TypeError, match="cache"):
+        func(css_inline.StylesheetCache(size=3))
+
+
 FRAGMENT = """<main>
 <h1>Hello</h1>
 <section>

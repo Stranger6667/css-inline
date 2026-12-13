@@ -313,12 +313,12 @@ impl CSSInliner {
     }
 }
 
-/// `inline(html, inline_style_tags=True, keep_style_tags=False, keep_link_tags=False, keep_at_rules=False, minify_css=False, base_url=None, load_remote_stylesheets=True, cache=None, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=False, apply_width_attributes=False, apply_height_attributes=False, resolve_css_variables=False, media_type=None, keep_classes=True, remove_unused_at_rules=False, keep_ids=True, rewrite_urls_against=None)`
+/// `inline(html, inline_style_tags=True, keep_style_tags=False, keep_link_tags=False, keep_at_rules=False, minify_css=False, base_url=None, load_remote_stylesheets=True, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=False, apply_width_attributes=False, apply_height_attributes=False, resolve_css_variables=False, media_type=None, keep_classes=True, remove_unused_at_rules=False, keep_ids=True, rewrite_urls_against=None)`
 ///
 /// Inline CSS in the given HTML document
 #[pyfunction]
 #[pyo3(
-    signature = (html, inline_style_tags=true, keep_style_tags=false, keep_link_tags=false, keep_at_rules=false, minify_css=false, base_url=None, load_remote_stylesheets=true, cache=None, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=false, apply_width_attributes=false, apply_height_attributes=false, resolve_css_variables=false, media_type=None, keep_classes=true, remove_unused_at_rules=false, keep_ids=true, rewrite_urls_against=None)
+    signature = (html, inline_style_tags=true, keep_style_tags=false, keep_link_tags=false, keep_at_rules=false, minify_css=false, base_url=None, load_remote_stylesheets=true, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=false, apply_width_attributes=false, apply_height_attributes=false, resolve_css_variables=false, media_type=None, keep_classes=true, remove_unused_at_rules=false, keep_ids=true, rewrite_urls_against=None)
 )]
 #[allow(clippy::too_many_arguments)]
 fn inline(
@@ -330,7 +330,6 @@ fn inline(
     minify_css: Option<bool>,
     base_url: Option<String>,
     load_remote_stylesheets: Option<bool>,
-    cache: Option<StylesheetCache>,
     extra_css: Option<&str>,
     preallocate_node_capacity: Option<usize>,
     remove_inlined_selectors: Option<bool>,
@@ -351,7 +350,7 @@ fn inline(
         minify_css,
         base_url,
         load_remote_stylesheets,
-        cache,
+        None::<StylesheetCache>,
         extra_css,
         preallocate_node_capacity,
         remove_inlined_selectors,
@@ -367,12 +366,12 @@ fn inline(
     Ok(inliner.inline(html).map_err(InlineErrorWrapper)?)
 }
 
-/// `inline_fragment(html, css, inline_style_tags=True, keep_style_tags=False, keep_link_tags=False, keep_at_rules=False, minify_css=False, base_url=None, load_remote_stylesheets=True, cache=None, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=False, apply_width_attributes=False, apply_height_attributes=False, resolve_css_variables=False, media_type=None, keep_classes=True, remove_unused_at_rules=False, keep_ids=True, rewrite_urls_against=None)`
+/// `inline_fragment(html, css, inline_style_tags=True, keep_style_tags=False, keep_link_tags=False, keep_at_rules=False, minify_css=False, base_url=None, load_remote_stylesheets=True, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=False, apply_width_attributes=False, apply_height_attributes=False, resolve_css_variables=False, media_type=None, keep_classes=True, remove_unused_at_rules=False, keep_ids=True, rewrite_urls_against=None)`
 ///
 /// Inline CSS in the given HTML fragment
 #[pyfunction]
 #[pyo3(
-    signature = (html, css, inline_style_tags=true, keep_style_tags=false, keep_link_tags=false, keep_at_rules=false, minify_css=false, base_url=None, load_remote_stylesheets=true, cache=None, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=false, apply_width_attributes=false, apply_height_attributes=false, resolve_css_variables=false, media_type=None, keep_classes=true, remove_unused_at_rules=false, keep_ids=true, rewrite_urls_against=None)
+    signature = (html, css, inline_style_tags=true, keep_style_tags=false, keep_link_tags=false, keep_at_rules=false, minify_css=false, base_url=None, load_remote_stylesheets=true, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=false, apply_width_attributes=false, apply_height_attributes=false, resolve_css_variables=false, media_type=None, keep_classes=true, remove_unused_at_rules=false, keep_ids=true, rewrite_urls_against=None)
 )]
 #[allow(clippy::too_many_arguments)]
 fn inline_fragment(
@@ -385,7 +384,6 @@ fn inline_fragment(
     minify_css: Option<bool>,
     base_url: Option<String>,
     load_remote_stylesheets: Option<bool>,
-    cache: Option<StylesheetCache>,
     extra_css: Option<&str>,
     preallocate_node_capacity: Option<usize>,
     remove_inlined_selectors: Option<bool>,
@@ -406,7 +404,7 @@ fn inline_fragment(
         minify_css,
         base_url,
         load_remote_stylesheets,
-        cache,
+        None::<StylesheetCache>,
         extra_css,
         preallocate_node_capacity,
         remove_inlined_selectors,
@@ -424,12 +422,12 @@ fn inline_fragment(
         .map_err(InlineErrorWrapper)?)
 }
 
-/// `inline_many(htmls, inline_style_tags=True, keep_style_tags=False, keep_link_tags=False, keep_at_rules=False, minify_css=False, base_url=None, load_remote_stylesheets=True, cache=None, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=False, apply_width_attributes=False, apply_height_attributes=False, resolve_css_variables=False, media_type=None, keep_classes=True, remove_unused_at_rules=False, keep_ids=True, rewrite_urls_against=None)`
+/// `inline_many(htmls, inline_style_tags=True, keep_style_tags=False, keep_link_tags=False, keep_at_rules=False, minify_css=False, base_url=None, load_remote_stylesheets=True, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=False, apply_width_attributes=False, apply_height_attributes=False, resolve_css_variables=False, media_type=None, keep_classes=True, remove_unused_at_rules=False, keep_ids=True, rewrite_urls_against=None)`
 ///
 /// Inline CSS in multiple HTML documents
 #[pyfunction]
 #[pyo3(
-    signature = (htmls, inline_style_tags=true, keep_style_tags=false, keep_link_tags=false, keep_at_rules=false, minify_css=false, base_url=None, load_remote_stylesheets=true, cache=None, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=false, apply_width_attributes=false, apply_height_attributes=false, resolve_css_variables=false, media_type=None, keep_classes=true, remove_unused_at_rules=false, keep_ids=true, rewrite_urls_against=None)
+    signature = (htmls, inline_style_tags=true, keep_style_tags=false, keep_link_tags=false, keep_at_rules=false, minify_css=false, base_url=None, load_remote_stylesheets=true, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=false, apply_width_attributes=false, apply_height_attributes=false, resolve_css_variables=false, media_type=None, keep_classes=true, remove_unused_at_rules=false, keep_ids=true, rewrite_urls_against=None)
 )]
 #[allow(clippy::too_many_arguments)]
 fn inline_many(
@@ -441,7 +439,6 @@ fn inline_many(
     minify_css: Option<bool>,
     base_url: Option<String>,
     load_remote_stylesheets: Option<bool>,
-    cache: Option<StylesheetCache>,
     extra_css: Option<&str>,
     preallocate_node_capacity: Option<usize>,
     remove_inlined_selectors: Option<bool>,
@@ -462,7 +459,7 @@ fn inline_many(
         minify_css,
         base_url,
         load_remote_stylesheets,
-        cache,
+        None::<StylesheetCache>,
         extra_css,
         preallocate_node_capacity,
         remove_inlined_selectors,
@@ -491,12 +488,12 @@ fn inline_many_impl(
     Ok(output.map_err(InlineErrorWrapper)?)
 }
 
-/// `inline_many_fragments(htmls, css, inline_style_tags=True, keep_style_tags=False, keep_link_tags=False, keep_at_rules=False, minify_css=False, base_url=None, load_remote_stylesheets=True, cache=None, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=False, apply_width_attributes=False, apply_height_attributes=False, resolve_css_variables=False, media_type=None, keep_classes=True, remove_unused_at_rules=False, keep_ids=True, rewrite_urls_against=None)`
+/// `inline_many_fragments(htmls, css, inline_style_tags=True, keep_style_tags=False, keep_link_tags=False, keep_at_rules=False, minify_css=False, base_url=None, load_remote_stylesheets=True, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=False, apply_width_attributes=False, apply_height_attributes=False, resolve_css_variables=False, media_type=None, keep_classes=True, remove_unused_at_rules=False, keep_ids=True, rewrite_urls_against=None)`
 ///
 /// Inline CSS in multiple HTML fragments
 #[pyfunction]
 #[pyo3(
-    signature = (htmls, css, inline_style_tags=true, keep_style_tags=false, keep_link_tags=false, keep_at_rules=false, minify_css=false, base_url=None, load_remote_stylesheets=true, cache=None, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=false, apply_width_attributes=false, apply_height_attributes=false, resolve_css_variables=false, media_type=None, keep_classes=true, remove_unused_at_rules=false, keep_ids=true, rewrite_urls_against=None)
+    signature = (htmls, css, inline_style_tags=true, keep_style_tags=false, keep_link_tags=false, keep_at_rules=false, minify_css=false, base_url=None, load_remote_stylesheets=true, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=false, apply_width_attributes=false, apply_height_attributes=false, resolve_css_variables=false, media_type=None, keep_classes=true, remove_unused_at_rules=false, keep_ids=true, rewrite_urls_against=None)
 )]
 #[allow(clippy::too_many_arguments)]
 fn inline_many_fragments(
@@ -509,7 +506,6 @@ fn inline_many_fragments(
     minify_css: Option<bool>,
     base_url: Option<String>,
     load_remote_stylesheets: Option<bool>,
-    cache: Option<StylesheetCache>,
     extra_css: Option<&str>,
     preallocate_node_capacity: Option<usize>,
     remove_inlined_selectors: Option<bool>,
@@ -530,7 +526,7 @@ fn inline_many_fragments(
         minify_css,
         base_url,
         load_remote_stylesheets,
-        cache,
+        None::<StylesheetCache>,
         extra_css,
         preallocate_node_capacity,
         remove_inlined_selectors,
