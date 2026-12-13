@@ -426,6 +426,9 @@ fn inline_many_fragments_impl(
 #[magnus::init(name = "css_inline")]
 fn init(ruby: &Ruby) -> RubyResult<()> {
     let module = ruby.define_module("CSSInline")?;
+    let version = ruby.str_new(env!("CARGO_PKG_VERSION"));
+    version.freeze();
+    module.const_set("VERSION", version)?;
 
     module.define_module_function("inline", function!(inline, -1))?;
     module.define_module_function("inline_fragment", function!(inline_fragment, -1))?;

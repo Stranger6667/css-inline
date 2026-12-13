@@ -176,6 +176,12 @@ h2 { color: red; }
     end
   end
 
+  it 'Exposes the gem version' do
+    gemspec = Gem::Specification.load(File.expand_path("../css_inline.gemspec", __dir__))
+    expect(CSSInline::VERSION).to eq(gemspec.version.to_s)
+    expect(CSSInline::VERSION).to be_frozen
+  end
+
   it 'Errors on unknown StylesheetCache options' do
     expect { CSSInline::StylesheetCache.new(sz: 5) }.to raise_error(ArgumentError, 'unknown option `sz`')
   end
