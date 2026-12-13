@@ -202,7 +202,7 @@ int main(void) {
 
 ### Reusing an inliner
 
-`css_inline_to()` and `css_inline_fragment_to()` validate the options and build a new inliner on every call. To inline many documents with the same options, create an inliner once and reuse it. With `cache` set, it keeps cached stylesheets between calls:
+`css_inline_to()` and `css_inline_fragment_to()` validate the options and build a new inliner on every call. To inline many documents with the same options, create an inliner once and reuse it. It parses `extra_css` once, and with `cache` set, it keeps cached stylesheets between calls:
 
 ```c
 #include "css_inline.h"

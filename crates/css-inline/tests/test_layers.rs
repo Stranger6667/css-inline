@@ -184,6 +184,19 @@ fn layer_order_spans_style_tags_and_extra_css() {
     assert_eq!(body(&inlined), r#"<p style="color: green;"></p>"#);
 }
 
+#[test_case("@layer a.b, a.c;", "@layer a { @layer c { p { color: blue } } @layer b { p { color: green } } }", "blue"; "nested_layers_join_style_tag_layers")]
+#[test_case("p { color: red }", "@layer { p { color: green } }", "red"; "anonymous_layer_loses_to_unlayered_rules")]
+fn extra_css_layers(style: &str, extra_css: &str, expected: &str) {
+    let inliner = CSSInliner::options()
+        .extra_css(Some(extra_css.into()))
+        .build();
+    let inlined = inliner.inline(&html!(style, "<p></p>")).unwrap();
+    assert_eq!(
+        body(&inlined),
+        format!(r#"<p style="color: {expected};"></p>"#)
+    );
+}
+
 #[test]
 fn fragment_mode() {
     let inlined = inline_fragment(
@@ -520,5 +533,38 @@ fn conditional_rules_declaring_layers_are_kept_verbatim() {
     assert_eq!(
         inliner.inline(html).unwrap(),
         "<html><head><style>@media all { @layer b { } }\n@layer a {\nh1:hover { color: blue; }\n}</style></head><body><h1 style=\"color: red;\"></h1></body></html>"
+    );
+}
+
+#[test_case(
+    "@layer a { p { color: red } }",
+    "@layer b { @media (min-width: 1px) { p { color: blue } } }",
+    "@layer b { @media (min-width: 1px) { p { color: blue } } }",
+    "red";
+    "extra_css_layer_after_style_tag_layer"
+)]
+#[test_case(
+    "@layer a { @media (min-width: 1px) { p { color: red } } }",
+    "@layer a { p { color: blue } }",
+    "@layer a { @media (min-width: 1px) { p { color: red } } }",
+    "blue";
+    "extra_css_block_of_style_tag_layer"
+)]
+fn keep_at_rules_with_extra_css_layers(
+    style: &str,
+    extra_css: &str,
+    expected_at_rules: &str,
+    expected_color: &str,
+) {
+    let inliner = CSSInliner::options()
+        .keep_at_rules(true)
+        .extra_css(Some(extra_css.into()))
+        .build();
+    let html = html!(style, "<p>t</p>");
+    assert_eq!(
+        inliner.inline(&html).unwrap(),
+        format!(
+            r#"<html><head><style>{expected_at_rules} </style></head><body><p style="color: {expected_color};">t</p></body></html>"#
+        )
     );
 }

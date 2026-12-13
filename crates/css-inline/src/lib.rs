@@ -37,12 +37,19 @@ pub use error::InlineError;
 use lru::{DefaultHasher, LruCache};
 use selectors::context::SelectorCaches;
 use smallvec::SmallVec;
-use std::{borrow::Cow, fmt::Formatter, io::Write, iter::Peekable, ops::Range, sync::Arc};
+use std::{
+    borrow::Cow,
+    fmt::Formatter,
+    io::Write,
+    iter::Peekable,
+    ops::Range,
+    sync::{Arc, OnceLock},
+};
 
 #[cfg(feature = "async")]
 pub use async_trait::async_trait;
 use html::{contains_var, CssVariables, Document, InliningMode, NodeData, NodeId, Precedence};
-use parser::{LayerId, Layers, Rule, Span};
+use parser::{LayerId, Layers, ParsedStylesheet, Rule, Span};
 pub use resolver::{DefaultStylesheetResolver, StylesheetResolver};
 use rustc_hash::FxHashMap;
 pub use url::{ParseError, Url};
@@ -783,9 +790,18 @@ impl Default for InlineOptions<'_> {
 pub type Result<T> = std::result::Result<T, InlineError>;
 
 /// Customizable CSS inliner.
-#[derive(Debug)]
 pub struct CSSInliner<'a> {
     options: InlineOptions<'a>,
+    /// `extra_css`, parsed on first use.
+    extra_css: OnceLock<ParsedStylesheet>,
+}
+
+impl std::fmt::Debug for CSSInliner<'_> {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CSSInliner")
+            .field("options", &self.options)
+            .finish()
+    }
 }
 
 const GROWTH_COEFFICIENT: f64 = 1.5;
@@ -817,7 +833,10 @@ impl<'a> CSSInliner<'a> {
     #[must_use]
     #[inline]
     pub const fn new(options: InlineOptions<'a>) -> Self {
-        CSSInliner { options }
+        CSSInliner {
+            options,
+            extra_css: OnceLock::new(),
+        }
     }
 
     /// Return a default `InlineOptions` that can fully configure the CSS inliner.
@@ -1094,6 +1113,24 @@ impl<'a> CSSInliner<'a> {
             self.options.keep_at_rules || track_selector_cleanup,
             self.options.keep_at_rules,
         );
+        // The styles are collected only for their `@`-rules, which stay as they are.
+        let at_rules_only = self.options.keep_at_rules && !self.options.inline_style_tags;
+        let media_type = self
+            .options
+            .media_type
+            .as_deref()
+            .filter(|_| !at_rules_only);
+        // `extra_css` is parsed once. It goes last, so only when no fragment CSS follows it.
+        let parsed_extra_css = match &self.options.extra_css {
+            Some(extra_css) if css.is_none() && !track_selector_cleanup => {
+                Some(self.extra_css.get_or_init(|| {
+                    ParsedStylesheet::parse(extra_css, media_type, self.options.keep_at_rules)
+                }))
+            }
+            _ => None,
+        };
+        // Kept `@`-rules are rendered from the combined CSS, so `extra_css` is still copied there.
+        let copy_extra_css = parsed_extra_css.is_none() || self.options.keep_at_rules;
         // CSS rules may overlap, and the final set of rules applied to an element depend on
         // selectors' specificity - selectors with higher specificity have more priority.
         // Inlining happens in two major steps:
@@ -1112,7 +1149,7 @@ impl<'a> CSSInliner<'a> {
         } else {
             0
         };
-        if let Some(extra_css) = &self.options.extra_css {
+        if let Some(extra_css) = self.options.extra_css.as_ref().filter(|_| copy_extra_css) {
             size_estimate = size_estimate.saturating_add(extra_css.len());
         }
         if let Some(css) = css {
@@ -1152,7 +1189,8 @@ impl<'a> CSSInliner<'a> {
                 }
             }
         }
-        if let Some(extra_css) = &self.options.extra_css {
+        let extra_css_start = css_buffer.raw.len();
+        if let Some(extra_css) = self.options.extra_css.as_ref().filter(|_| copy_extra_css) {
             css_buffer.push(None, extra_css, false);
         }
         if let Some(css) = css {
@@ -1183,24 +1221,40 @@ impl<'a> CSSInliner<'a> {
         // `@`-rules are not inlined. `keep_at_rules` moves them to a new `<style>` and selector
         // cleanup keeps them in the rewritten ones, so both need their spans.
         let mut spans = (self.options.keep_at_rules || track_selector_cleanup).then(Vec::new);
-        // The styles are collected only for their `@`-rules, which stay as they are.
-        let at_rules_only = self.options.keep_at_rules && !self.options.inline_style_tags;
         let mut rule_parser = parser::RuleParser::new(
             &raw_styles,
             &mut declarations,
             &mut rule_list,
             spans.as_mut(),
-            self.options
-                .media_type
-                .as_deref()
-                .filter(|_| !at_rules_only),
+            media_type,
         );
-        if !raw_styles.is_empty() {
-            let mut parser = cssparser::Parser::new(&raw_styles);
+        // The parsed `extra_css` takes the place of its copy.
+        let unparsed = if parsed_extra_css.is_some() {
+            &raw_styles[..extra_css_start]
+        } else {
+            &raw_styles
+        };
+        if !unparsed.is_empty() {
+            let mut parser = cssparser::Parser::new(unparsed);
             let mut items = cssparser::StyleSheetParser::new(&mut parser, &mut rule_parser);
             parser::collect_rules(&mut items);
         }
-        let layers = rule_parser.into_layers();
+        let mut layers = rule_parser.into_layers();
+        if let (Some(parsed), Some(extra_css)) = (parsed_extra_css, &self.options.extra_css) {
+            // Rules point into the combined CSS when it holds the copy, as offsets are taken there.
+            let source = if copy_extra_css {
+                &raw_styles[extra_css_start..]
+            } else {
+                extra_css.as_ref()
+            };
+            parsed.extend_into(
+                source,
+                &mut declarations,
+                &mut rule_list,
+                &mut layers,
+                spans.as_mut().map(|spans| (spans, extra_css_start)),
+            );
+        }
         let spans = spans.unwrap_or_default();
         if at_rules_only {
             // The `<style>` tags were collected only for their `@`-rules.
@@ -1398,7 +1452,9 @@ impl<'a> CSSInliner<'a> {
             // Inlined values are slices of `raw_styles`; attributes are checked once decoded.
             if !self.options.resolve_css_variables {
                 CssVariables::Keep
-            } else if contains_var(raw_styles.as_bytes()) || document.has_var_in_style_attributes()
+            } else if contains_var(raw_styles.as_bytes())
+                || parsed_extra_css.is_some_and(|parsed| parsed.has_variables)
+                || document.has_var_in_style_attributes()
             {
                 CssVariables::Resolve
             } else {

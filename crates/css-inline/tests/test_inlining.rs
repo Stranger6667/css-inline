@@ -912,6 +912,17 @@ fn extra_css() {
 }
 
 #[test]
+fn extra_css_with_escaped_property_name() {
+    let inliner = CSSInliner::options()
+        .extra_css(Some(r"h1 { c\olor: green }".into()))
+        .build();
+    assert_eq!(
+        inliner.inline(&html!("<h1>Hello</h1>")).unwrap(),
+        html!(r#"<h1 style="color: green;">Hello</h1>"#)
+    );
+}
+
+#[test]
 fn remote_file_stylesheet() {
     let html = r#"
 <html>
@@ -1259,6 +1270,27 @@ p { margin: 10px; }
     let inlined = inliner.inline(html).unwrap();
     let expected = "<html><head><style>@media (max-width: 600px) { h1 { font-size: 18px; } } </style>\n\n</head>\n<body>\n<h1 style=\"color: blue;\">Hello</h1><p style=\"margin: 10px;\">World</p>\n\n</body></html>";
     assert_eq!(inlined, expected);
+}
+
+#[test]
+fn keep_at_rules_from_extra_css_with_reused_inliner() {
+    let inliner = CSSInliner::options()
+        .keep_at_rules(true)
+        .extra_css(Some("@media (max-width: 600px) { p { margin: 0 } }".into()))
+        .build();
+    // Documents with `<style>` tags of different lengths
+    assert_eq!(
+        inliner
+            .inline(&html!("p { color: red }", "<p>x</p>"))
+            .unwrap(),
+        r#"<html><head><style>@media (max-width: 600px) { p { margin: 0 } } </style></head><body><p style="color: red;">x</p></body></html>"#
+    );
+    assert_eq!(
+        inliner
+            .inline(&html!("h1 { color: blue } p { color: red }", "<p>x</p>"))
+            .unwrap(),
+        r#"<html><head><style>@media (max-width: 600px) { p { margin: 0 } } </style></head><body><p style="color: red;">x</p></body></html>"#
+    );
 }
 
 #[test]
@@ -3502,18 +3534,19 @@ fn media_type_unset(keep_at_rules: bool, expected: &str) {
 }
 
 #[test]
-fn media_type_keeps_at_rules_of_ignored_style_tags() {
+fn media_type_keeps_at_rules_of_ignored_style_tags_and_extra_css() {
     let options = InlineOptions::default()
         .inline_style_tags(false)
         .keep_at_rules(true)
-        .media_type("print");
+        .media_type("print")
+        .extra_css(Some("@media print { p { color: blue } }".into()));
     let html = html!(
         "@media print { p { color: red } } @media screen { p { margin: 0 } }",
         "<p>x</p>"
     );
     assert_eq!(
         CSSInliner::new(options).inline(&html).unwrap(),
-        "<html><head><style>@media print { p { color: red } } @media screen { p { margin: 0 } } </style></head><body><p>x</p></body></html>"
+        "<html><head><style>@media print { p { color: red } } @media screen { p { margin: 0 } } @media print { p { color: blue } } </style></head><body><p>x</p></body></html>"
     );
 }
 

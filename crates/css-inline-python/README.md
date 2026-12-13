@@ -152,6 +152,8 @@ inliner = css_inline.CSSInliner(keep_style_tags=True)
 inliner.inline("...")
 ```
 
+Reuse one instance across calls: it parses `extra_css` once and shares its stylesheet cache.
+
 - `inline_style_tags`. Inline CSS from `style` tags. Default: `True`
 - `keep_style_tags`. Keep `style` tags after inlining. Default: `False`
 - `keep_link_tags`. Keep `link` tags after inlining. Default: `False`

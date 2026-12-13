@@ -29,6 +29,17 @@ fn option_off_keeps_variables() {
 }
 
 #[test]
+fn variables_from_extra_css() {
+    let inlined = CSSInliner::options()
+        .resolve_css_variables(true)
+        .extra_css(Some(":root{--c:red} p{color:var(--c)}".into()))
+        .build()
+        .inline(&html!("<p>x</p>"))
+        .expect("Inlining failed");
+    assert_eq!(inlined, html!(r#"<p style="color: red;">x</p>"#));
+}
+
+#[test]
 fn root_variable() {
     assert_resolved!(
         style = ":root{--c:rgb(255,0,0)} p{color:var(--c)}",
