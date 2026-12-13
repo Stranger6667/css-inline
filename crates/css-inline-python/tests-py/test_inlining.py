@@ -475,3 +475,19 @@ def test_random_input(
             extra_css=extra_css,
         )
         inliner.inline(document)
+
+
+@pytest.mark.parametrize(
+    "name",
+    (
+        "CSSInliner",
+        "StylesheetCache",
+        "InlineError",
+        "inline",
+        "inline_fragment",
+        "inline_many",
+        "inline_many_fragments",
+    ),
+)
+def test_module_name(name):
+    assert getattr(css_inline, name).__module__ == "css_inline"

@@ -21,6 +21,7 @@
 - `html` instead of `htmls` as the first parameter of `inline_many` and `inline_many_fragments` in the type stubs.
 - `TypeError` from `StylesheetCache()` called without `size`, which defaults to 8.
 - `OverflowError` instead of `ValueError` for a negative `preallocate_node_capacity`.
+- `__module__` of `CSSInliner`, `StylesheetCache` and the inlining functions reported as `builtins` or `None` instead of `css_inline`.
 
 ### Performance
 

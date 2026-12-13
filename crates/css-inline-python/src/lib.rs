@@ -136,7 +136,7 @@ fn node_capacity(capacity: Option<i64>) -> PyResult<usize> {
 /// StylesheetCache(size=8)
 ///
 /// An LRU Cache for external stylesheets.
-#[pyclass(from_py_object)]
+#[pyclass(module = "css_inline", from_py_object)]
 #[derive(Clone)]
 struct StylesheetCache {
     size: NonZeroUsize,
@@ -160,7 +160,7 @@ impl StylesheetCache {
 /// `CSSInliner(*, inline_style_tags=True, keep_style_tags=False, keep_link_tags=False, keep_at_rules=False, minify_css=False, base_url=None, load_remote_stylesheets=True, cache=None, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=False, apply_width_attributes=False, apply_height_attributes=False, resolve_css_variables=False, media_type=None, keep_classes=True, remove_unused_at_rules=False, keep_ids=True, rewrite_urls_against=None)`
 ///
 /// Customizable CSS inliner.
-#[pyclass]
+#[pyclass(module = "css_inline")]
 struct CSSInliner {
     inner: Arc<rust_inline::CssInliner<'static>>,
 }
@@ -565,10 +565,16 @@ mod build {
 fn css_inline(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<CSSInliner>()?;
     module.add_class::<StylesheetCache>()?;
-    module.add_wrapped(wrap_pyfunction!(inline))?;
-    module.add_wrapped(wrap_pyfunction!(inline_fragment))?;
-    module.add_wrapped(wrap_pyfunction!(inline_many))?;
-    module.add_wrapped(wrap_pyfunction!(inline_many_fragments))?;
+    for function in [
+        wrap_pyfunction!(inline, module)?,
+        wrap_pyfunction!(inline_fragment, module)?,
+        wrap_pyfunction!(inline_many, module)?,
+        wrap_pyfunction!(inline_many_fragments, module)?,
+    ] {
+        // The extension is installed as `css_inline.css_inline` and re-exported by the package
+        function.setattr("__module__", "css_inline")?;
+        module.add_function(function)?;
+    }
     module.add("InlineError", py.get_type::<InlineError>())?;
     module.add(
         "MissingStylesheetError",
