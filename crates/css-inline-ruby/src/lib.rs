@@ -468,7 +468,10 @@ fn inline_many_fragments_impl(
 }
 
 #[magnus::init(name = "css_inline")]
+#[allow(unsafe_code)]
 fn init(ruby: &Ruby) -> RubyResult<()> {
+    // SAFETY: called before defining methods; the only global state is the exception classes, created below on load
+    unsafe { rb_sys::rb_ext_ractor_safe(true) };
     let module = ruby.define_module("CSSInline")?;
     let version = ruby.str_new(env!("CARGO_PKG_VERSION"));
     version.freeze();

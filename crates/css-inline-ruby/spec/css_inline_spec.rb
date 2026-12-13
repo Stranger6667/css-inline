@@ -176,6 +176,12 @@ h2 { color: red; }
     end
   end
 
+  it 'Inlines inside a Ractor' do
+    ractor = Ractor.new(SAMPLE_HTML) { |html| CSSInline::inline(html) }
+    result = ractor.respond_to?(:value) ? ractor.value : ractor.take
+    expect(result).to eq("<html><head></head><body>#{SAMPLE_INLINED}</body></html>")
+  end
+
   it 'Exposes the gem version' do
     gemspec = Gem::Specification.load(File.expand_path("../css_inline.gemspec", __dir__))
     expect(CSSInline::VERSION).to eq(gemspec.version.to_s)

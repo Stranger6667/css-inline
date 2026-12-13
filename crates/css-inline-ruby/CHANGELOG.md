@@ -6,6 +6,7 @@
 
 - `CSSInline::InlineError`, a `StandardError` subclass, with a subclass for each failure kind: `MissingStylesheetError`, `IoError`, `NetworkError`, `UnsupportedFragmentOptionError` and `InvalidUrlError`.
 - `CSSInline::VERSION` constant with the gem version.
+- Ractor support.
 
 ### Changed
 
