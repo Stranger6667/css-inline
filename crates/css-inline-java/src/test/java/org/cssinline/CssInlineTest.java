@@ -2,6 +2,10 @@ package org.cssinline;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.sun.net.httpserver.HttpServer;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
 class CssInlineTest {
@@ -245,4 +249,57 @@ class CssInlineTest {
       assertFalse(out.contains("var("));
       assertFalse(out.contains("--c"));
   }
+
+	@Test
+	void inlinerReusesConfigAcrossCalls() {
+		CssInlineConfig cfg = new CssInlineConfig.Builder().setExtraCss("h1 { color: blue; }").build();
+		try (CssInliner inliner = new CssInliner(cfg)) {
+			String html = "<html><head></head><body><h1>Hello</h1></body></html>";
+			String expected = "<html><head></head><body><h1 style=\"color: blue;\">Hello</h1></body></html>";
+			assertEquals(expected, inliner.inline(html));
+			assertEquals(expected, inliner.inline(html));
+			assertEquals("<h1 style=\"color: blue;margin: 0;\">Hello</h1>",
+					inliner.inlineFragment("<h1>Hello</h1>", "h1 { margin: 0; }"));
+		}
+	}
+
+	@Test
+	void inlinerWithInvalidConfigThrows() {
+		CssInlineConfig cfg = new CssInlineConfig.Builder().setBaseUrl("not a url").build();
+		CssInlineException ex = assertThrows(CssInlineException.class, () -> new CssInliner(cfg));
+		assertEquals("relative URL without a base", ex.getMessage());
+	}
+
+	@Test
+	void closedInlinerThrows() {
+		CssInliner inliner = new CssInliner();
+		inliner.close();
+		inliner.close();
+		assertThrows(IllegalStateException.class, () -> inliner.inline("<h1>Hello</h1>"));
+	}
+
+	@Test
+	void inlinerFetchesCachedStylesheetOnce() throws Exception {
+		AtomicInteger requests = new AtomicInteger();
+		HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+		server.createContext("/style.css", exchange -> {
+			requests.incrementAndGet();
+			byte[] body = "h1 { color: blue; }".getBytes(StandardCharsets.UTF_8);
+			exchange.sendResponseHeaders(200, body.length);
+			exchange.getResponseBody().write(body);
+			exchange.close();
+		});
+		server.start();
+		CssInlineConfig cfg = new CssInlineConfig.Builder().setCacheSize(5).build();
+		try (CssInliner inliner = new CssInliner(cfg)) {
+			String html = "<html><head><link href=\"http://127.0.0.1:" + server.getAddress().getPort()
+					+ "/style.css\" rel=\"stylesheet\"></head><body><h1>Hello</h1></body></html>";
+			String expected = "<html><head></head><body><h1 style=\"color: blue;\">Hello</h1></body></html>";
+			assertEquals(expected, inliner.inline(html));
+			assertEquals(expected, inliner.inline(html));
+			assertEquals(1, requests.get());
+		} finally {
+			server.stop(0);
+		}
+	}
 }

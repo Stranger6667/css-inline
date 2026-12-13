@@ -6,6 +6,7 @@ use jni::{
     jni_sig, jni_str,
     objects::{JClass, JObject, JString},
     strings::{JNIStr, JNIString},
+    sys::jlong,
 };
 use std::{any::Any, borrow::Cow, num::NonZeroUsize};
 
@@ -212,4 +213,72 @@ pub extern "system" fn Java_org_cssinline_CssInline_nativeInlineFragment<'caller
         Ok(JString::from_str(env, out)?.into())
     })
     .resolve::<ThrowCssInlineException>()
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_cssinline_CssInliner_nativeNew<'caller>(
+    mut env: EnvUnowned<'caller>,
+    _class: JClass<'caller>,
+    cfg: JObject<'caller>,
+) -> jlong {
+    env.with_env(|env| -> Result<jlong, Error> {
+        let inliner = build_inliner(env, &cfg)?;
+        Ok(Box::into_raw(Box::new(inliner)) as jlong)
+    })
+    .resolve::<ThrowCssInlineException>()
+}
+
+/// # Safety
+///
+/// `handle` comes from `nativeNew` and is not freed yet; the Java side guarantees both.
+unsafe fn inliner_from<'a>(handle: jlong) -> &'a CSSInliner<'static> {
+    unsafe { &*(handle as *const CSSInliner<'static>) }
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_cssinline_CssInliner_nativeInline<'caller>(
+    mut env: EnvUnowned<'caller>,
+    _class: JClass<'caller>,
+    handle: jlong,
+    input: JString<'caller>,
+) -> JObject<'caller> {
+    env.with_env(|env| -> Result<JObject, Error> {
+        let html = env.get_rust_string(&input)?;
+        let inliner = unsafe { inliner_from(handle) };
+        let out = inliner
+            .inline(&html)
+            .map_err(|error| Error::Other(error.to_string()))?;
+        Ok(JString::from_str(env, out)?.into())
+    })
+    .resolve::<ThrowCssInlineException>()
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_cssinline_CssInliner_nativeInlineFragment<'caller>(
+    mut env: EnvUnowned<'caller>,
+    _class: JClass<'caller>,
+    handle: jlong,
+    input: JString<'caller>,
+    css: JString<'caller>,
+) -> JObject<'caller> {
+    env.with_env(|env| -> Result<JObject, Error> {
+        let html = env.get_rust_string(&input)?;
+        let css = env.get_rust_string(&css)?;
+        let inliner = unsafe { inliner_from(handle) };
+        let out = inliner
+            .inline_fragment(&html, &css)
+            .map_err(|error| Error::Other(error.to_string()))?;
+        Ok(JString::from_str(env, out)?.into())
+    })
+    .resolve::<ThrowCssInlineException>()
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_cssinline_CssInliner_nativeFree<'caller>(
+    _env: EnvUnowned<'caller>,
+    _class: JClass<'caller>,
+    handle: jlong,
+) {
+    // SAFETY: `handle` comes from `nativeNew` and the Java side frees it once
+    drop(unsafe { Box::from_raw(handle as *mut CSSInliner<'static>) });
 }
