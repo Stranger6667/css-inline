@@ -56,8 +56,8 @@ mavenPublishing {
         }
 
         scm {
-            connection = 'scm:git:git://github.com/Stranger6667/css-inline.git'
-            developerConnection = 'scm:git:ssh://github.com:Stranger6667/css-inline.git'
+            connection = 'scm:git:https://github.com/Stranger6667/css-inline.git'
+            developerConnection = 'scm:git:ssh://git@github.com/Stranger6667/css-inline.git'
             url = 'https://github.com/Stranger6667/css-inline/tree/master'
         }
     }
