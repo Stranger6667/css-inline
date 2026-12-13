@@ -19,6 +19,7 @@
 ### Fixed
 
 - Loading the uninitialized WASM package instead of failing when no native binding is available for the platform.
+- Deprecation warning printed by `initWasm`.
 
 ### Performance
 

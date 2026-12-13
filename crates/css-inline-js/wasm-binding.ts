@@ -28,7 +28,7 @@ export const initWasm = async (
       "Already initialized. The `initWasm()` function can be used only once.",
     );
   }
-  await init(await module_or_path);
+  await init({ module_or_path: await module_or_path });
   initialized = true;
 };
 
