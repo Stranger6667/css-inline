@@ -27,7 +27,7 @@
     rust_2021_compatibility
 )]
 #![allow(clippy::module_name_repetitions)]
-pub mod error;
+mod error;
 mod html;
 mod parser;
 mod resolver;
