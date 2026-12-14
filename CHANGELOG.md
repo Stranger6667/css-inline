@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- `Clone` for `InlineOptions`.
+
 ### Changed
 
 - **BREAKING**: `InlineError` and its `MissingStylesheet` and `Network` variants to `#[non_exhaustive]`.

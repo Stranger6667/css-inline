@@ -89,6 +89,7 @@ impl std::fmt::Debug for StylesheetCache {
 
 /// Configuration options for CSS inlining process.
 #[allow(clippy::struct_excessive_bools)]
+#[derive(Clone)]
 pub struct InlineOptions<'a> {
     /// Whether to inline CSS from "style" tags.
     ///
