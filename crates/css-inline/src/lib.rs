@@ -1701,12 +1701,17 @@ pub async fn inline_fragment_to_async<W: Write>(
 
 #[cfg(test)]
 mod tests {
-    use crate::{CssInliner, InlineOptions};
+    #[cfg(feature = "stylesheet-cache")]
+    use crate::StylesheetCache;
+    use crate::{CssInliner, InlineError, InlineOptions};
 
     #[test]
     fn test_inliner_sync_send() {
         fn assert_send<T: Send + Sync>() {}
         assert_send::<CssInliner<'_>>();
         assert_send::<InlineOptions<'_>>();
+        assert_send::<InlineError>();
+        #[cfg(feature = "stylesheet-cache")]
+        assert_send::<StylesheetCache>();
     }
 }
