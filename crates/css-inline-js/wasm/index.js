@@ -20,16 +20,193 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 // wasm-binding.ts
 var wasm_binding_exports = {};
 __export(wasm_binding_exports, {
+  CssInliner: () => CssInliner,
   initWasm: () => initWasm,
   inline: () => inline2,
   inlineAsync: () => inlineAsync2,
   inlineFragment: () => inlineFragment2,
   inlineFragmentAsync: () => inlineFragmentAsync2,
+  inlineMany: () => inlineMany2,
+  inlineManyFragments: () => inlineManyFragments2,
   version: () => version2
 });
 module.exports = __toCommonJS(wasm_binding_exports);
 
 // wasm/dist/index.js
+var CssInliner = class {
+  __destroy_into_raw() {
+    const ptr = this.__wbg_ptr;
+    this.__wbg_ptr = 0;
+    CssInlinerFinalization.unregister(this);
+    return ptr;
+  }
+  free() {
+    const ptr = this.__destroy_into_raw();
+    wasm.__wbg_cssinliner_free(ptr, 0);
+  }
+  /**
+   * Inline CSS styles into the HTML, fetching remote stylesheets without blocking.
+   * @param {string} html
+   * @returns {Promise<any>}
+   */
+  inlineAsync(html) {
+    const ptr0 = passStringToWasm0(html, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.cssinliner_inlineAsync(this.__wbg_ptr, ptr0, len0);
+    return ret;
+  }
+  /**
+   * Inline CSS styles into an HTML fragment, fetching remote stylesheets without blocking.
+   * @param {string} html
+   * @param {string} css
+   * @returns {Promise<any>}
+   */
+  inlineFragmentAsync(html, css) {
+    let ptr0, len0, ptr1, len1;
+    try {
+      ptr0 = passStringToWasm0(html, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      len0 = WASM_VECTOR_LEN;
+      ptr1 = passStringToWasm0(css, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+      if (ptr1) {
+        wasm.__wbindgen_free(ptr1, len1 * 1, 1);
+      }
+      if (ptr0) {
+        wasm.__wbindgen_free(ptr0, len0 * 1, 1);
+      }
+      throw e;
+    }
+    const ret = wasm.cssinliner_inlineFragmentAsync(this.__wbg_ptr, ptr0, len0, ptr1, len1);
+    return ret;
+  }
+  /**
+   * Inline CSS styles into an HTML fragment.
+   * @param {string} html
+   * @param {string} css
+   * @returns {string}
+   */
+  inlineFragment(html, css) {
+    let deferred4_0;
+    let deferred4_1;
+    try {
+      let ptr0, len0, ptr1, len1;
+      try {
+        ptr0 = passStringToWasm0(html, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passStringToWasm0(css, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len1 = WASM_VECTOR_LEN;
+      } catch (e) {
+        if (ptr1) {
+          wasm.__wbindgen_free(ptr1, len1 * 1, 1);
+        }
+        if (ptr0) {
+          wasm.__wbindgen_free(ptr0, len0 * 1, 1);
+        }
+        throw e;
+      }
+      const ret = wasm.cssinliner_inlineFragment(this.__wbg_ptr, ptr0, len0, ptr1, len1);
+      var ptr3 = ret[0];
+      var len3 = ret[1];
+      if (ret[3]) {
+        ptr3 = 0;
+        len3 = 0;
+        throw takeFromExternrefTable0(ret[2]);
+      }
+      deferred4_0 = ptr3;
+      deferred4_1 = len3;
+      return getStringFromWasm0(ptr3, len3);
+    } finally {
+      wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
+    }
+  }
+  /**
+   * Inline one stylesheet into many HTML fragments.
+   * @param {string[]} htmls
+   * @param {string} css
+   * @returns {string[]}
+   */
+  inlineManyFragments(htmls, css) {
+    let ptr0, len0, ptr1, len1;
+    try {
+      ptr0 = passArrayJsValueToWasm0(htmls, wasm.__wbindgen_malloc);
+      len0 = WASM_VECTOR_LEN;
+      ptr1 = passStringToWasm0(css, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+      if (ptr1) {
+        wasm.__wbindgen_free(ptr1, len1 * 1, 1);
+      }
+      if (ptr0) {
+        wasm.__externref_drop_slice(ptr0, len0);
+        wasm.__wbindgen_free(ptr0, len0 * 4, 4);
+      }
+      throw e;
+    }
+    const ret = wasm.cssinliner_inlineManyFragments(this.__wbg_ptr, ptr0, len0, ptr1, len1);
+    if (ret[3]) {
+      throw takeFromExternrefTable0(ret[2]);
+    }
+    var v3 = getArrayJsValueFromWasm0(ret[0], ret[1]);
+    wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+    return v3;
+  }
+  /**
+   * Inline CSS styles into many HTML documents.
+   * @param {string[]} htmls
+   * @returns {string[]}
+   */
+  inlineMany(htmls) {
+    const ptr0 = passArrayJsValueToWasm0(htmls, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.cssinliner_inlineMany(this.__wbg_ptr, ptr0, len0);
+    if (ret[3]) {
+      throw takeFromExternrefTable0(ret[2]);
+    }
+    var v2 = getArrayJsValueFromWasm0(ret[0], ret[1]);
+    wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+    return v2;
+  }
+  /**
+   * Inline CSS styles from <style> tags to matching elements in the HTML tree and return a string.
+   * @param {string} html
+   * @returns {string}
+   */
+  inline(html) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+      const ptr0 = passStringToWasm0(html, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+      const len0 = WASM_VECTOR_LEN;
+      const ret = wasm.cssinliner_inline(this.__wbg_ptr, ptr0, len0);
+      var ptr2 = ret[0];
+      var len2 = ret[1];
+      if (ret[3]) {
+        ptr2 = 0;
+        len2 = 0;
+        throw takeFromExternrefTable0(ret[2]);
+      }
+      deferred3_0 = ptr2;
+      deferred3_1 = len2;
+      return getStringFromWasm0(ptr2, len2);
+    } finally {
+      wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+  }
+  /**
+   * @param {any} options
+   */
+  constructor(options) {
+    const ret = wasm.cssinliner_new(options);
+    if (ret[2]) {
+      throw takeFromExternrefTable0(ret[1]);
+    }
+    this.__wbg_ptr = ret[0];
+    CssInlinerFinalization.register(this, this.__wbg_ptr, this);
+    return this;
+  }
+};
+if (Symbol.dispose) CssInliner.prototype[Symbol.dispose] = CssInliner.prototype.free;
 function inline(html, options) {
   let deferred3_0;
   let deferred3_1;
@@ -110,6 +287,42 @@ function inlineFragmentAsync(html, css, options) {
   const ret = wasm.inlineFragmentAsync(ptr0, len0, ptr1, len1, options);
   return ret;
 }
+function inlineMany(htmls, options) {
+  const ptr0 = passArrayJsValueToWasm0(htmls, wasm.__wbindgen_malloc);
+  const len0 = WASM_VECTOR_LEN;
+  const ret = wasm.inlineMany(ptr0, len0, options);
+  if (ret[3]) {
+    throw takeFromExternrefTable0(ret[2]);
+  }
+  var v2 = getArrayJsValueFromWasm0(ret[0], ret[1]);
+  wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+  return v2;
+}
+function inlineManyFragments(htmls, css, options) {
+  let ptr0, len0, ptr1, len1;
+  try {
+    ptr0 = passArrayJsValueToWasm0(htmls, wasm.__wbindgen_malloc);
+    len0 = WASM_VECTOR_LEN;
+    ptr1 = passStringToWasm0(css, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    len1 = WASM_VECTOR_LEN;
+  } catch (e) {
+    if (ptr1) {
+      wasm.__wbindgen_free(ptr1, len1 * 1, 1);
+    }
+    if (ptr0) {
+      wasm.__externref_drop_slice(ptr0, len0);
+      wasm.__wbindgen_free(ptr0, len0 * 4, 4);
+    }
+    throw e;
+  }
+  const ret = wasm.inlineManyFragments(ptr0, len0, ptr1, len1, options);
+  if (ret[3]) {
+    throw takeFromExternrefTable0(ret[2]);
+  }
+  var v3 = getArrayJsValueFromWasm0(ret[0], ret[1]);
+  wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+  return v3;
+}
 function version() {
   let deferred1_0;
   let deferred1_1;
@@ -147,10 +360,6 @@ function __wbg_get_imports() {
     },
     __wbg___wbindgen_in_3f58a9d3b3a7eed2: function(arg0, arg1) {
       const ret = arg0 in arg1;
-      return ret;
-    },
-    __wbg___wbindgen_is_function_741ff2bb612836f5: function(arg0) {
-      const ret = typeof arg0 === "function";
       return ret;
     },
     __wbg___wbindgen_is_object_8b968c3ab8e96595: function(arg0) {
@@ -227,6 +436,10 @@ function __wbg_get_imports() {
       const ret = arg0[arg1 >>> 0];
       return ret;
     },
+    __wbg_get_unchecked_e6325ad374eff861: function(arg0, arg1) {
+      const ret = arg0[arg1 >>> 0];
+      return ret;
+    },
     __wbg_get_with_ref_key_fc601247060b7204: function(arg0, arg1) {
       const ret = arg0[arg1];
       return ret;
@@ -279,7 +492,15 @@ function __wbg_get_imports() {
       const ret = Number.isSafeInteger(arg0);
       return ret;
     },
+    __wbg_keys_105f5c0857898f84: function(arg0) {
+      const ret = Object.keys(arg0);
+      return ret;
+    },
     __wbg_length_186163212ffe79c3: function(arg0) {
+      const ret = arg0.length;
+      return ret;
+    },
+    __wbg_length_b03a0fabb109b1e9: function(arg0) {
       const ret = arg0.length;
       return ret;
     },
@@ -299,22 +520,18 @@ function __wbg_get_imports() {
         return ret;
       }, arguments);
     },
-    __wbg_new_cd4348290afae586: function() {
-      const ret = new Object();
+    __wbg_new_787b9fb330d55d78: function(arg0, arg1) {
+      const ret = new Error(getStringFromWasm0(arg0, arg1));
       return ret;
     },
-    __wbg_new_from_slice_b8daf545a41c6aa0: function(arg0, arg1) {
-      const ret = new Uint8Array(getArrayU8FromWasm0(arg0, arg1));
-      return ret;
-    },
-    __wbg_new_typed_e09da9dae6ee5935: function(arg0, arg1) {
+    __wbg_new_ba40181b3f24ac80: function(arg0, arg1) {
       try {
         var state0 = { a: arg0, b: arg1 };
         var cb0 = (arg02, arg12) => {
           const a = state0.a;
           state0.a = 0;
           try {
-            return wasm_bindgen_ea8fbf7b51a71c2d___convert__closures_____invoke___js_sys_f17ffcca97c3644e___Function_fn_wasm_bindgen_ea8fbf7b51a71c2d___JsValue_____wasm_bindgen_ea8fbf7b51a71c2d___sys__Undefined___js_sys_f17ffcca97c3644e___Function_fn_wasm_bindgen_ea8fbf7b51a71c2d___JsValue_____wasm_bindgen_ea8fbf7b51a71c2d___sys__Undefined_______true_(a, state0.b, arg02, arg12);
+            return wasm_bindgen_3e15f9f6a3488a35___convert__closures_____invoke___js_sys_541c2c56e2f5b027___Function_fn_wasm_bindgen_3e15f9f6a3488a35___JsValue_____wasm_bindgen_3e15f9f6a3488a35___sys__Undefined___js_sys_541c2c56e2f5b027___Function_fn_wasm_bindgen_3e15f9f6a3488a35___JsValue_____wasm_bindgen_3e15f9f6a3488a35___sys__Undefined_______true_(a, state0.b, arg02, arg12);
           } finally {
             state0.a = a;
           }
@@ -324,6 +541,14 @@ function __wbg_get_imports() {
       } finally {
         state0.a = 0;
       }
+    },
+    __wbg_new_cd4348290afae586: function() {
+      const ret = new Object();
+      return ret;
+    },
+    __wbg_new_from_slice_b8daf545a41c6aa0: function(arg0, arg1) {
+      const ret = new Uint8Array(getArrayU8FromWasm0(arg0, arg1));
+      return ret;
     },
     __wbg_new_with_str_and_init_d9f6b5611184e16b: function() {
       return handleError(function(arg0, arg1, arg2) {
@@ -340,13 +565,6 @@ function __wbg_get_imports() {
     __wbg_prototypesetcall_13162965d1fe7aa3: function(arg0, arg1, arg2) {
       Uint8Array.prototype.set.call(getArrayU8FromWasm0(arg0, arg1), arg2);
     },
-    __wbg_queueMicrotask_1e8503a8a690f0a3: function(arg0) {
-      const ret = arg0.queueMicrotask;
-      return ret;
-    },
-    __wbg_queueMicrotask_4a1a4d8dd332373b: function(arg0) {
-      queueMicrotask(arg0);
-    },
     __wbg_resolve_dbf78ab4942478b0: function(arg0) {
       const ret = Promise.resolve(arg0);
       return ret;
@@ -354,6 +572,12 @@ function __wbg_get_imports() {
     __wbg_setTimeout_b4a9096784635514: function(arg0, arg1) {
       const ret = setTimeout(arg0, arg1);
       return ret;
+    },
+    __wbg_set_2793479888329cb6: function() {
+      return handleError(function(arg0, arg1, arg2) {
+        const ret = Reflect.set(arg0, arg1, arg2);
+        return ret;
+      }, arguments);
     },
     __wbg_set_body_877d5251e78ca815: function(arg0, arg1) {
       arg0.body = arg1;
@@ -412,12 +636,12 @@ function __wbg_get_imports() {
         return ret;
       }, arguments);
     },
-    __wbg_then_656f253a5dd7d8ea: function(arg0, arg1, arg2) {
-      const ret = arg0.then(arg1, arg2);
+    __wbg_then_3a4f899454bcf8c9: function(arg0, arg1) {
+      const ret = arg0.then(arg1);
       return ret;
     },
-    __wbg_then_e3f7f2d365708be8: function(arg0, arg1) {
-      const ret = arg0.then(arg1);
+    __wbg_then_7ede85da03ac5cd0: function(arg0, arg1, arg2) {
+      const ret = arg0.then(arg1, arg2);
       return ret;
     },
     __wbg_url_9fadea28ec624f1d: function(arg0, arg1) {
@@ -432,11 +656,11 @@ function __wbg_get_imports() {
       return ret;
     },
     __wbindgen_generic_0000000000000001: function(arg0, arg1) {
-      const ret = makeMutClosure(arg0, arg1, wasm_bindgen_ea8fbf7b51a71c2d___convert__closures_____invoke___wasm_bindgen_ea8fbf7b51a71c2d___JsValue__core_6a51abefd5362b2___result__Result_____wasm_bindgen_ea8fbf7b51a71c2d___JsError___true_);
+      const ret = makeMutClosure(arg0, arg1, wasm_bindgen_3e15f9f6a3488a35___convert__closures_____invoke___wasm_bindgen_3e15f9f6a3488a35___JsValue______true_);
       return ret;
     },
     __wbindgen_generic_0000000000000002: function(arg0, arg1) {
-      const ret = makeMutClosure(arg0, arg1, wasm_bindgen_ea8fbf7b51a71c2d___convert__closures_____invoke_______true_);
+      const ret = makeMutClosure(arg0, arg1, wasm_bindgen_3e15f9f6a3488a35___convert__closures_____invoke_______true_);
       return ret;
     },
     __wbindgen_generic_0000000000000003: function(arg0, arg1) {
@@ -457,22 +681,22 @@ function __wbg_get_imports() {
     "./index_bg.js": import0
   };
 }
-function wasm_bindgen_ea8fbf7b51a71c2d___convert__closures_____invoke_______true_(arg0, arg1) {
-  wasm.wasm_bindgen_ea8fbf7b51a71c2d___convert__closures_____invoke_______true_(arg0, arg1);
+function wasm_bindgen_3e15f9f6a3488a35___convert__closures_____invoke_______true_(arg0, arg1) {
+  wasm.wasm_bindgen_3e15f9f6a3488a35___convert__closures_____invoke_______true_(arg0, arg1);
 }
-function wasm_bindgen_ea8fbf7b51a71c2d___convert__closures_____invoke___wasm_bindgen_ea8fbf7b51a71c2d___JsValue__core_6a51abefd5362b2___result__Result_____wasm_bindgen_ea8fbf7b51a71c2d___JsError___true_(arg0, arg1, arg2) {
-  const ret = wasm.wasm_bindgen_ea8fbf7b51a71c2d___convert__closures_____invoke___wasm_bindgen_ea8fbf7b51a71c2d___JsValue__core_6a51abefd5362b2___result__Result_____wasm_bindgen_ea8fbf7b51a71c2d___JsError___true_(arg0, arg1, arg2);
-  if (ret[1]) {
-    throw takeFromExternrefTable0(ret[0]);
-  }
+function wasm_bindgen_3e15f9f6a3488a35___convert__closures_____invoke___wasm_bindgen_3e15f9f6a3488a35___JsValue______true_(arg0, arg1, arg2) {
+  wasm.wasm_bindgen_3e15f9f6a3488a35___convert__closures_____invoke___wasm_bindgen_3e15f9f6a3488a35___JsValue______true_(arg0, arg1, arg2);
 }
-function wasm_bindgen_ea8fbf7b51a71c2d___convert__closures_____invoke___js_sys_f17ffcca97c3644e___Function_fn_wasm_bindgen_ea8fbf7b51a71c2d___JsValue_____wasm_bindgen_ea8fbf7b51a71c2d___sys__Undefined___js_sys_f17ffcca97c3644e___Function_fn_wasm_bindgen_ea8fbf7b51a71c2d___JsValue_____wasm_bindgen_ea8fbf7b51a71c2d___sys__Undefined_______true_(arg0, arg1, arg2, arg3) {
-  wasm.wasm_bindgen_ea8fbf7b51a71c2d___convert__closures_____invoke___js_sys_f17ffcca97c3644e___Function_fn_wasm_bindgen_ea8fbf7b51a71c2d___JsValue_____wasm_bindgen_ea8fbf7b51a71c2d___sys__Undefined___js_sys_f17ffcca97c3644e___Function_fn_wasm_bindgen_ea8fbf7b51a71c2d___JsValue_____wasm_bindgen_ea8fbf7b51a71c2d___sys__Undefined_______true_(arg0, arg1, arg2, arg3);
+function wasm_bindgen_3e15f9f6a3488a35___convert__closures_____invoke___js_sys_541c2c56e2f5b027___Function_fn_wasm_bindgen_3e15f9f6a3488a35___JsValue_____wasm_bindgen_3e15f9f6a3488a35___sys__Undefined___js_sys_541c2c56e2f5b027___Function_fn_wasm_bindgen_3e15f9f6a3488a35___JsValue_____wasm_bindgen_3e15f9f6a3488a35___sys__Undefined_______true_(arg0, arg1, arg2, arg3) {
+  wasm.wasm_bindgen_3e15f9f6a3488a35___convert__closures_____invoke___js_sys_541c2c56e2f5b027___Function_fn_wasm_bindgen_3e15f9f6a3488a35___JsValue_____wasm_bindgen_3e15f9f6a3488a35___sys__Undefined___js_sys_541c2c56e2f5b027___Function_fn_wasm_bindgen_3e15f9f6a3488a35___JsValue_____wasm_bindgen_3e15f9f6a3488a35___sys__Undefined_______true_(arg0, arg1, arg2, arg3);
 }
 var __wbindgen_enum_ReferrerPolicy = ["", "no-referrer", "no-referrer-when-downgrade", "origin", "origin-when-cross-origin", "unsafe-url", "same-origin", "strict-origin", "strict-origin-when-cross-origin"];
 var __wbindgen_enum_RequestCache = ["default", "no-store", "reload", "no-cache", "force-cache", "only-if-cached"];
 var __wbindgen_enum_RequestCredentials = ["omit", "same-origin", "include"];
 var __wbindgen_enum_RequestMode = ["same-origin", "no-cors", "cors", "navigate"];
+var CssInlinerFinalization = typeof FinalizationRegistry === "undefined" ? { register: () => {
+}, unregister: () => {
+} } : new FinalizationRegistry((ptr) => wasm.__wbg_cssinliner_free(ptr, 1));
 function addToExternrefTable0(obj) {
   const idx = wasm.__externref_table_alloc();
   wasm.__wbindgen_externrefs.set(idx, obj);
@@ -522,6 +746,16 @@ ${val.stack}`;
       return className;
     }
   }
+}
+function getArrayJsValueFromWasm0(ptr, len) {
+  ptr = ptr >>> 0;
+  const mem = getDataViewMemory0();
+  const result = [];
+  for (let i = ptr; i < ptr + 4 * len; i += 4) {
+    result.push(wasm.__wbindgen_externrefs.get(mem.getUint32(i, true)));
+  }
+  wasm.__externref_drop_slice(ptr, len);
+  return result;
 }
 function getArrayU8FromWasm0(ptr, len) {
   ptr = ptr >>> 0;
@@ -578,6 +812,15 @@ function makeMutClosure(arg0, arg1, f) {
   };
   CLOSURE_DTORS.register(real, state, state);
   return real;
+}
+function passArrayJsValueToWasm0(array, malloc) {
+  const ptr = malloc(array.length * 4, 4) >>> 0;
+  for (let i = 0; i < array.length; i++) {
+    const add = addToExternrefTable0(array[i]);
+    getDataViewMemory0().setUint32(ptr + 4 * i, add, true);
+  }
+  WASM_VECTOR_LEN = array.length;
+  return ptr;
 }
 function passStringToWasm0(arg, malloc, realloc) {
   if (realloc === void 0) {
@@ -726,7 +969,7 @@ var initWasm = async (module_or_path) => {
       "Already initialized. The `initWasm()` function can be used only once."
     );
   }
-  await __wbg_init(await module_or_path);
+  await __wbg_init({ module_or_path: await module_or_path });
   initialized = true;
 };
 function inline2(html, options) {
@@ -740,6 +983,12 @@ function inlineAsync2(html, options) {
 }
 function inlineFragmentAsync2(html, css, options) {
   return inlineFragmentAsync(html, css, options);
+}
+function inlineMany2(htmls, options) {
+  return inlineMany(htmls, options);
+}
+function inlineManyFragments2(htmls, css, options) {
+  return inlineManyFragments(htmls, css, options);
 }
 function version2() {
   return version();
