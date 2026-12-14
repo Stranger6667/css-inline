@@ -303,11 +303,11 @@ async fn default_resolver_reports_invalid_url() {
         .await
         .expect_err("Should fail");
     #[cfg(feature = "http")]
-    let expected = "builder error: http:";
+    let expected = ("builder error: http:", Some("empty host".to_string()));
     #[cfg(not(feature = "http"))]
-    let expected = "Loading external URLs requires the `http` feature";
-    assert_eq!(error.to_string(), expected);
-    assert!(std::error::Error::source(&error).is_some());
+    let expected = ("Loading external URLs requires the `http` feature", None);
+    let source = std::error::Error::source(&error).map(ToString::to_string);
+    assert_eq!((error.to_string().as_str(), source), expected);
 }
 
 #[test]

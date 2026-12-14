@@ -38,10 +38,11 @@ impl From<io::Error> for InlineError {
 }
 
 impl Error for InlineError {
+    // `Display` already prints the wrapped error, so the chain continues from its source
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
-            InlineError::Io(error) => Some(error),
-            InlineError::Network { error, .. } => Some(error.as_ref()),
+            InlineError::Io(error) => error.source(),
+            InlineError::Network { error, .. } => error.source(),
             InlineError::MissingStylesheet { .. } | InlineError::UnsupportedFragmentOption => None,
         }
     }
