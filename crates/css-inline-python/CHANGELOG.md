@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-14
+
 ### Added
 
 - `InlineError` subclasses for each failure kind: `MissingStylesheetError`, `IoError`, `NetworkError`, `UnsupportedFragmentOptionError` and `InvalidUrlError`.
@@ -753,7 +755,8 @@
 
 - Initial public release
 
-[Unreleased]: https://github.com/Stranger6667/css-inline/compare/python-v0.27.0...HEAD
+[Unreleased]: https://github.com/Stranger6667/css-inline/compare/python-v0.28.0...HEAD
+[0.28.0]: https://github.com/Stranger6667/css-inline/compare/python-v0.27.0...python-v0.28.0
 [0.27.0]: https://github.com/Stranger6667/css-inline/compare/python-v0.26.0...python-v0.27.0
 [0.26.0]: https://github.com/Stranger6667/css-inline/compare/python-v0.25.0...python-v0.26.0
 [0.25.0]: https://github.com/Stranger6667/css-inline/compare/python-v0.24.0...python-v0.25.0
