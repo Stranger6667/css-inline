@@ -822,7 +822,7 @@ impl<'a> InlineOptions<'a> {
 
     /// Create a new `CssInliner` instance from this options.
     #[must_use]
-    pub const fn build(self) -> CssInliner<'a> {
+    pub fn build(self) -> CssInliner<'a> {
         CssInliner::new(self)
     }
 }
@@ -906,7 +906,7 @@ impl<'a> CssInliner<'a> {
     /// Create a new `CssInliner` instance with given options.
     #[must_use]
     #[inline]
-    pub const fn new(options: InlineOptions<'a>) -> Self {
+    pub fn new(options: InlineOptions<'a>) -> Self {
         CssInliner {
             options,
             extra_css: OnceLock::new(),
