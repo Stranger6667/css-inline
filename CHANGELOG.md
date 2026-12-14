@@ -5,6 +5,7 @@
 ### Added
 
 - `Clone` for `InlineOptions`.
+- `InlineError::missing_stylesheet` and `InlineError::network` constructors for custom stylesheet resolvers.
 
 ### Changed
 

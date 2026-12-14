@@ -1484,6 +1484,33 @@ fn test_disable_cache() {
     assert_eq!(debug, "CssInliner { options: InlineOptions { inline_style_tags: true, keep_style_tags: false, keep_link_tags: false, base_url: None, load_remote_stylesheets: true, cache: None, extra_css: None, preallocate_node_capacity: 32, remove_inlined_selectors: false, remove_unused_at_rules: false, apply_width_attributes: false, apply_height_attributes: false, resolve_css_variables: false, media_type: None, keep_classes: true, keep_ids: true, rewrite_urls_against: None, .. } }");
 }
 
+#[derive(Debug)]
+struct FailingStylesheetResolver {
+    network: bool,
+}
+
+impl css_inline::StylesheetResolver for FailingStylesheetResolver {
+    fn retrieve(&self, location: &str) -> css_inline::Result<String> {
+        if self.network {
+            Err(InlineError::network("connection refused", location))
+        } else {
+            Err(InlineError::missing_stylesheet(location))
+        }
+    }
+}
+
+#[test_case(false, "Missing stylesheet file: style.css" ; "missing stylesheet")]
+#[test_case(true, "connection refused: style.css" ; "network")]
+fn custom_resolver_errors(network: bool, expected: &str) {
+    let inliner = CssInliner::options()
+        .resolver(Arc::new(FailingStylesheetResolver { network }))
+        .build();
+    let error = inliner
+        .inline(r#"<html><head><link href="style.css" rel="stylesheet"></head></html>"#)
+        .expect_err("Should fail");
+    assert_eq!(error_chain(&error), [expected]);
+}
+
 #[test]
 fn test_resolver_without_implementation() {
     let html = r#"
