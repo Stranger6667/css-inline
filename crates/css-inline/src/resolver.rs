@@ -141,7 +141,18 @@ fn async_client() -> reqwest::Result<reqwest::Client> {
 
 /// Default stylesheet resolver.
 #[derive(Debug, Default)]
-pub struct DefaultStylesheetResolver;
+pub struct DefaultStylesheetResolver {
+    _private: (),
+}
+
+impl DefaultStylesheetResolver {
+    /// Create a resolver that loads remote stylesheets with the `http` feature and local files
+    /// with the `file` feature.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+}
 
 impl StylesheetResolver for DefaultStylesheetResolver {
     #[cfg(all(feature = "http", not(target_family = "wasm")))]
@@ -173,7 +184,7 @@ impl StylesheetResolver for DefaultStylesheetResolver {
                     let (tx, rx) = futures_channel::oneshot::channel();
                     let location = location.to_string();
                     std::thread::spawn(move || {
-                        tx.send(DefaultStylesheetResolver.retrieve(&location))
+                        tx.send(DefaultStylesheetResolver::new().retrieve(&location))
                     });
                     return rx.await.expect("Stylesheet reading thread panicked");
                 }

@@ -244,7 +244,7 @@ impl TryFrom<Options> for css_inline::InlineOptions<'_> {
                     ) -> css_inline::RetrieveFuture<'a> {
                         Box::pin(async move {
                             if location.starts_with("https") || location.starts_with("http") {
-                                css_inline::DefaultStylesheetResolver
+                                css_inline::DefaultStylesheetResolver::new()
                                     .retrieve_async(location)
                                     .await
                             } else {
@@ -257,7 +257,7 @@ impl TryFrom<Options> for css_inline::InlineOptions<'_> {
             }
             #[cfg(not(target_arch = "wasm32"))]
             {
-                Arc::new(css_inline::DefaultStylesheetResolver)
+                Arc::new(css_inline::DefaultStylesheetResolver::new())
             }
         };
         let mut options = css_inline::InlineOptions::default()

@@ -842,7 +842,7 @@ impl Default for InlineOptions<'_> {
             cache: None,
             extra_css: None,
             preallocate_node_capacity: 32,
-            resolver: Arc::new(DefaultStylesheetResolver),
+            resolver: Arc::new(DefaultStylesheetResolver::new()),
             remove_inlined_selectors: false,
             remove_unused_at_rules: false,
             apply_width_attributes: false,
