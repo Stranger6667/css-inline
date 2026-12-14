@@ -315,7 +315,7 @@ impl From<InlineErrorWrapper> for magnus::Error {
     fn from(error: InlineErrorWrapper) -> Self {
         let ruby = Ruby::get().expect("Always called from a Ruby thread");
         let class = match error.0 {
-            rust_inline::InlineError::MissingStyleSheet { .. } => &MISSING_STYLESHEET_ERROR,
+            rust_inline::InlineError::MissingStylesheet { .. } => &MISSING_STYLESHEET_ERROR,
             rust_inline::InlineError::Io(_) => &IO_ERROR,
             rust_inline::InlineError::Network { .. } => &NETWORK_ERROR,
             rust_inline::InlineError::UnsupportedFragmentOption => {

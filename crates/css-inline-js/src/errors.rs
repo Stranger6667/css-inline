@@ -39,7 +39,7 @@ pub(crate) struct InlineError(pub(crate) css_inline::InlineError);
 impl InlineError {
     fn code(&self) -> &'static str {
         match self.0 {
-            css_inline::InlineError::MissingStyleSheet { .. } => "MissingStylesheet",
+            css_inline::InlineError::MissingStylesheet { .. } => "MissingStylesheet",
             css_inline::InlineError::Io(_) => "Io",
             css_inline::InlineError::Network { .. } => "Network",
             css_inline::InlineError::UnsupportedFragmentOption => "UnsupportedFragmentOption",

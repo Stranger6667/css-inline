@@ -79,7 +79,7 @@ pub trait StylesheetResolver: Send + Sync {
     fn retrieve_from_path(&self, path: &str) -> Result<String> {
         let path = to_file_path(path);
         std::fs::read_to_string(&path).map_err(|error| match error.kind() {
-            ErrorKind::NotFound => InlineError::MissingStyleSheet {
+            ErrorKind::NotFound => InlineError::MissingStylesheet {
                 path: path.display().to_string(),
             },
             #[cfg(target_family = "wasm")]

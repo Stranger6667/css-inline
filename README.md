@@ -160,7 +160,7 @@ fn main() -> css_inline::Result<()> {
 
 `inline` and `inline_fragment` return `css_inline::Result<String>`, with `css_inline::InlineError` as the error type:
 
-- `MissingStyleSheet`: a local stylesheet file does not exist
+- `MissingStylesheet`: a local stylesheet file does not exist
 - `Network`: fetching a remote stylesheet failed (`http` feature)
 - `Io`: reading a stylesheet failed, or writing to the target of `inline_to` / `inline_fragment_to` (which write into any `std::io::Write`) failed
 

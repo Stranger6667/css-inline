@@ -75,7 +75,7 @@ struct InlineErrorWrapper(rust_inline::InlineError);
 impl InlineErrorWrapper {
     fn with_message(&self, message: String) -> PyErr {
         match self.0 {
-            rust_inline::InlineError::MissingStyleSheet { .. } => {
+            rust_inline::InlineError::MissingStylesheet { .. } => {
                 MissingStylesheetError::new_err(message)
             }
             rust_inline::InlineError::Io(_) => IoError::new_err(message),

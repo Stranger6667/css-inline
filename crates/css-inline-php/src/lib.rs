@@ -51,7 +51,7 @@ pub struct InvalidUrlError;
 fn from_error(error: css_inline::InlineError) -> PhpException {
     let message = error.to_string();
     match error {
-        css_inline::InlineError::MissingStyleSheet { .. } => {
+        css_inline::InlineError::MissingStylesheet { .. } => {
             PhpException::from_class::<MissingStylesheetError>(message)
         }
         css_inline::InlineError::Io(_) => PhpException::from_class::<IoError>(message),

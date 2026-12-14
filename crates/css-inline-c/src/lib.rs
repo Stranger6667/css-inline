@@ -37,7 +37,7 @@ impl From<InlineError> for CssResult {
         match value {
             InlineError::Io(_) => CssResult::IoError,
             InlineError::Network { .. } => CssResult::RemoteStylesheetNotAvailable,
-            InlineError::MissingStyleSheet { .. } => CssResult::MissingStylesheet,
+            InlineError::MissingStylesheet { .. } => CssResult::MissingStylesheet,
             InlineError::UnsupportedFragmentOption => CssResult::UnsupportedFragmentOption,
             _ => unreachable!("every `InlineError` variant has a result code"),
         }

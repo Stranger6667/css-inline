@@ -12,7 +12,7 @@ use std::{
 pub enum InlineError {
     /// Missing stylesheet file.
     #[non_exhaustive]
-    MissingStyleSheet {
+    MissingStylesheet {
         /// Path to the missing file.
         path: String,
     },
@@ -42,7 +42,7 @@ impl Error for InlineError {
         match self {
             InlineError::Io(error) => Some(error),
             InlineError::Network { error, .. } => Some(error.as_ref()),
-            InlineError::MissingStyleSheet { .. } | InlineError::UnsupportedFragmentOption => None,
+            InlineError::MissingStylesheet { .. } | InlineError::UnsupportedFragmentOption => None,
         }
     }
 }
@@ -52,7 +52,7 @@ impl Display for InlineError {
         match self {
             Self::Io(error) => error.fmt(f),
             Self::Network { error, location } => f.write_fmt(format_args!("{error}: {location}")),
-            Self::MissingStyleSheet { path } => {
+            Self::MissingStylesheet { path } => {
                 f.write_fmt(format_args!("Missing stylesheet file: {path}"))
             }
             Self::UnsupportedFragmentOption => {
