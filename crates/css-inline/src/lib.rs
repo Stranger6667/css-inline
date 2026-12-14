@@ -944,7 +944,7 @@ impl<'a> CssInliner<'a> {
         InlineOptions::default()
     }
 
-    /// Inline CSS styles from <style> tags to matching elements in the HTML tree and return a
+    /// Inline CSS styles from `<style>` tags to matching elements in the HTML tree and return a
     /// string.
     ///
     /// # Errors
