@@ -615,6 +615,17 @@ mod sealed {
 }
 
 /// A string option value: a string, or `None` to unset the option.
+///
+/// Pass an `Option<String>` as `Option<Cow<str>>`:
+///
+/// ```rust
+/// use std::borrow::Cow;
+///
+/// let extra_css: Option<String> = Some("h1 { color: blue; }".to_string());
+/// let inliner = css_inline::CssInliner::options()
+///     .extra_css(extra_css.map(Cow::Owned))
+///     .build();
+/// ```
 pub trait OptionalString<'a>: sealed::Sealed {
     /// Convert into the option value.
     fn into_option(self) -> Option<Cow<'a, str>>;
