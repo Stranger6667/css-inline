@@ -80,6 +80,7 @@ impl Error {
             Error::Inline(css_inline::InlineError::UnsupportedFragmentOption) => {
                 jni_str!("org/cssinline/UnsupportedFragmentOptionException")
             }
+            Error::Inline(_) => unreachable!("every `InlineError` variant has an exception class"),
             Error::InvalidUrl { .. } => jni_str!("org/cssinline/InvalidUrlException"),
         }
     }
