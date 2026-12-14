@@ -8,8 +8,10 @@ use std::{
 
 /// Inlining error
 #[derive(Debug)]
+#[non_exhaustive]
 pub enum InlineError {
     /// Missing stylesheet file.
+    #[non_exhaustive]
     MissingStyleSheet {
         /// Path to the missing file.
         path: String,
@@ -18,6 +20,7 @@ pub enum InlineError {
     /// from the filesystem.
     Io(io::Error),
     /// Network-related problem. E.g. resource is not available.
+    #[non_exhaustive]
     Network {
         /// Original network error.
         error: Box<dyn Error + Send + Sync>,

@@ -39,6 +39,7 @@ impl From<InlineError> for CssResult {
             InlineError::Network { .. } => CssResult::RemoteStylesheetNotAvailable,
             InlineError::MissingStyleSheet { .. } => CssResult::MissingStylesheet,
             InlineError::UnsupportedFragmentOption => CssResult::UnsupportedFragmentOption,
+            _ => unreachable!("every `InlineError` variant has a result code"),
         }
     }
 }

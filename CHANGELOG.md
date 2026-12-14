@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **BREAKING**: `InlineError` and its `MissingStyleSheet` and `Network` variants to `#[non_exhaustive]`.
+
 ## [0.28.0] - 2026-12-14
 
 ### Added

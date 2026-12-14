@@ -61,6 +61,7 @@ fn from_error(error: css_inline::InlineError) -> PhpException {
         css_inline::InlineError::UnsupportedFragmentOption => {
             PhpException::from_class::<UnsupportedFragmentOptionError>(message)
         }
+        _ => unreachable!("every `InlineError` variant has an exception class"),
     }
 }
 

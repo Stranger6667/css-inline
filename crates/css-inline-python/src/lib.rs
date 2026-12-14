@@ -83,6 +83,7 @@ impl InlineErrorWrapper {
             rust_inline::InlineError::UnsupportedFragmentOption => {
                 UnsupportedFragmentOptionError::new_err(message)
             }
+            _ => unreachable!("every `InlineError` variant has an exception class"),
         }
     }
 }

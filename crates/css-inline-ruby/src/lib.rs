@@ -321,6 +321,7 @@ impl From<InlineErrorWrapper> for magnus::Error {
             rust_inline::InlineError::UnsupportedFragmentOption => {
                 &UNSUPPORTED_FRAGMENT_OPTION_ERROR
             }
+            _ => unreachable!("every `InlineError` variant has an exception class"),
         };
         magnus::Error::new(ruby.get_inner(class), error.0.to_string())
     }
