@@ -28,6 +28,8 @@ pub enum CssResult {
     InvalidMediaType,
     /// Option that is not supported for fragment inlining.
     UnsupportedFragmentOption,
+    /// Stylesheet cache passed to a one-shot function; it is only supported by css_inliner_new.
+    CacheRequiresInliner,
 }
 
 impl From<InlineError> for CssResult {
@@ -212,7 +214,7 @@ pub unsafe extern "C" fn css_inliner_options_set_load_remote_stylesheets(
     set_option!(options, load_remote_stylesheets, value)
 }
 
-/// @brief Cache up to @p size external stylesheets.
+/// @brief Cache up to @p size external stylesheets. Only supported by css_inliner_new.
 /// @return CSS_RESULT_INVALID_CACHE_SIZE if @p size is 0, CSS_RESULT_NULL_OPTIONS if @p options is NULL.
 #[allow(clippy::missing_safety_doc)]
 #[must_use]
@@ -392,9 +394,12 @@ pub unsafe extern "C" fn css_inliner_options_set_rewrite_urls_against(
     set_option!(options, rewrite_urls_against, rewrite_urls_against)
 }
 
-macro_rules! inliner {
+macro_rules! one_shot_inliner {
     ($options:expr) => {
         match unsafe { $options.as_ref() } {
+            Some(options) if options.cache_size.is_some() => {
+                return CssResult::CacheRequiresInliner;
+            }
             Some(options) => css_inline::CssInliner::new(options.inline_options()),
             None => return CssResult::NullOptions,
         }
@@ -415,7 +420,8 @@ macro_rules! to_str {
 /// @param input html to inline.
 /// @param output buffer to save the inlined CSS.
 /// @param output_size size of @p output in bytes.
-/// @return a CSS_RESULT enum variant regarding if the operation was a success or an error occurred
+/// @return a CSS_RESULT enum variant regarding if the operation was a success or an error occurred.
+/// CSS_RESULT_CACHE_REQUIRES_INLINER if @p options has a stylesheet cache.
 #[allow(clippy::missing_safety_doc)]
 #[must_use]
 #[unsafe(no_mangle)]
@@ -425,7 +431,7 @@ pub unsafe extern "C" fn css_inline_to(
     output: *mut c_char,
     output_size: size_t,
 ) -> CssResult {
-    let inliner = inliner!(options);
+    let inliner = one_shot_inliner!(options);
     let html = to_str!(input);
     let mut buffer = CBuffer::new(output, output_size);
     if let Err(e) = inliner.inline_to(html, &mut buffer) {
@@ -440,7 +446,8 @@ pub unsafe extern "C" fn css_inline_to(
 /// @param css css to inline.
 /// @param output buffer to save the inlined CSS.
 /// @param output_size size of @p output in bytes.
-/// @return a CSS_RESULT enum variant regarding if the operation was a success or an error occurred
+/// @return a CSS_RESULT enum variant regarding if the operation was a success or an error occurred.
+/// CSS_RESULT_CACHE_REQUIRES_INLINER if @p options has a stylesheet cache.
 #[allow(clippy::missing_safety_doc)]
 #[must_use]
 #[unsafe(no_mangle)]
@@ -451,7 +458,7 @@ pub unsafe extern "C" fn css_inline_fragment_to(
     output: *mut c_char,
     output_size: size_t,
 ) -> CssResult {
-    let inliner = inliner!(options);
+    let inliner = one_shot_inliner!(options);
     let html = to_str!(input);
     let css = to_str!(css);
     let mut buffer = CBuffer::new(output, output_size);

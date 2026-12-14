@@ -204,7 +204,7 @@ int main(void) {
 
 ### Reusing an inliner
 
-`css_inline_to()` and `css_inline_fragment_to()` build a new inliner on every call. To inline many documents with the same options, create an inliner once and reuse it. It parses `extra_css` once, and with `cache` set, it keeps cached stylesheets between calls:
+`css_inline_to()` and `css_inline_fragment_to()` build a new inliner on every call. To inline many documents with the same options, create an inliner once and reuse it. It parses `extra_css` once, and with `cache` set, it keeps cached stylesheets between calls. The stylesheet cache is only supported by `css_inliner_new()`:
 
 ```c
 #include "css_inline.h"
@@ -255,6 +255,7 @@ All inlining functions and option setters return a `CssResult`. `CSS_RESULT_OK` 
 | `CSS_RESULT_INVALID_CACHE_SIZE` | The stylesheet cache size is `0` |
 | `CSS_RESULT_INVALID_MEDIA_TYPE` | `media_type` is not UTF-8 |
 | `CSS_RESULT_UNSUPPORTED_FRAGMENT_OPTION` | `keep_at_rules` is set in fragment inlining |
+| `CSS_RESULT_CACHE_REQUIRES_INLINER` | `cache` is set in `css_inline_to()` or `css_inline_fragment_to()`; use `css_inliner_new()` |
 
 ### Configuration
 
@@ -290,7 +291,7 @@ Options:
 - `base_url` (`const char *`). Base URL for relative stylesheet `link` hrefs. Use the `file://` scheme to load stylesheets from your filesystem. Default: `NULL`
 - `rewrite_urls_against` (`const char *`). Rewrite relative URLs in `href`, `src`, `srcset`, `poster` and `background` attributes and in CSS `url()` values to absolute URLs against this base, e.g. `https://example.com/`. `url()` values from `link` stylesheets resolve against it too, not the stylesheet's own URL. Default: `NULL`
 - `load_remote_stylesheets`. Load stylesheets from `link` tags, over the network or from local files. A `link` tag can point to any URL the process can reach or any file it can read, so disable this for untrusted HTML. Default: `true`
-- `cache` (`size_t`). Cache up to this many external stylesheets. `0` returns `CSS_RESULT_INVALID_CACHE_SIZE`. Default: no caching
+- `cache` (`size_t`). Cache up to this many external stylesheets. `0` returns `CSS_RESULT_INVALID_CACHE_SIZE`. Only supported by [a reusable inliner](#reusing-an-inliner). Default: no caching
 - `extra_css` (`const char *`). Extra CSS to inline. Default: `NULL`
 - `preallocate_node_capacity` (`size_t`). **Advanced**. Number of HTML nodes to preallocate during parsing. Set it to your expected node count to avoid reallocations. Default: `32`
 - `remove_inlined_selectors`. Remove selectors from `<style>` blocks once inlined. Default: `false`
@@ -368,8 +369,6 @@ With `minify_css` set to `true`, `css-inline` removes trailing semicolons and sp
   <h1>Big Text</h1>
 </body>
 ```
-
-Each `css_inline_to()` or `css_inline_fragment_to()` call builds a new stylesheet cache, so nothing carries over between calls; within one call the library already fetches each distinct `href` once. To keep cached stylesheets across calls, [reuse an inliner](#reusing-an-inliner).
 
 ## License
 
