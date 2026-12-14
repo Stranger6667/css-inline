@@ -19,6 +19,7 @@
 
 - Relative stylesheet paths starting with `http`, such as `httpdocs/main.css`, loaded over the network instead of from disk.
 - Stylesheet URLs with an uppercase scheme, such as `HTTP://example.com/main.css`, read from disk instead of loaded over the network.
+- Error reporters printing the I/O or network error message twice.
 
 ## [0.28.0] - 2026-12-14
 

@@ -1,14 +1,25 @@
-use std::{error::Error, sync::Arc};
+use std::{error::Error, io, sync::Arc};
 
 #[macro_use]
 mod utils;
 
 #[cfg(feature = "stylesheet-cache")]
 use css_inline::StylesheetCache;
-use css_inline::{inline, CssInliner, InlineOptions, Url};
+use css_inline::{inline, CssInliner, InlineError, InlineOptions, Url};
 #[cfg(feature = "stylesheet-cache")]
 use std::num::NonZeroUsize;
 use test_case::test_case;
+
+/// The messages an error reporter prints: the error and each of its sources.
+fn error_chain(error: &dyn Error) -> Vec<String> {
+    let mut messages = vec![error.to_string()];
+    let mut source = error.source();
+    while let Some(error) = source {
+        messages.push(error.to_string());
+        source = error.source();
+    }
+    messages
+}
 
 #[cfg(not(feature = "file"))]
 fn assert_file_error(inlined: Result<String, css_inline::InlineError>) {
@@ -40,10 +51,9 @@ fn assert_http(inlined: Result<String, css_inline::InlineError>, expected: &str)
     {
         let error = inlined.expect_err("Should fail");
         assert_eq!(
-            error.to_string(),
-            "Loading external URLs requires the `http` feature"
+            error_chain(&error),
+            ["Loading external URLs requires the `http` feature"]
         );
-        assert!(error.source().is_some());
     }
 }
 
@@ -985,6 +995,12 @@ fn missing_stylesheet(href: &str) {
 }
 
 #[test]
+fn io_error_message_appears_once_in_error_chain() {
+    let error = InlineError::Io(io::Error::other("disk failure"));
+    assert_eq!(error_chain(&error), ["disk failure"]);
+}
+
+#[test]
 fn remote_file_stylesheet_disable() {
     let html = r#"
 <html>
@@ -1053,11 +1069,10 @@ fn remote_network_stylesheet_invalid_url() {
 </html>"#;
     let error = inline(html).expect_err("Should fail");
     #[cfg(feature = "http")]
-    let expected = "builder error: http:";
+    let expected = ["builder error: http:", "empty host"].as_slice();
     #[cfg(not(feature = "http"))]
-    let expected = "Loading external URLs requires the `http` feature";
-    assert_eq!(error.to_string(), expected);
-    assert!(error.source().is_some());
+    let expected = ["Loading external URLs requires the `http` feature"].as_slice();
+    assert_eq!(error_chain(&error), expected);
 }
 
 #[test]
@@ -1489,20 +1504,10 @@ fn test_resolver_without_implementation() {
 
     let error = inliner.inline(html).expect_err("Should fail");
     #[cfg(feature = "http")]
-    {
-        assert_eq!(
-            error.to_string(),
-            "Loading external URLs is not supported: http://127.0.0.1:1234/external.css"
-        );
-    }
+    let expected = "Loading external URLs is not supported: http://127.0.0.1:1234/external.css";
     #[cfg(not(feature = "http"))]
-    {
-        assert_eq!(
-            error.to_string(),
-            "Loading external URLs requires the `http` feature"
-        );
-    }
-    assert!(error.source().is_some());
+    let expected = "Loading external URLs requires the `http` feature";
+    assert_eq!(error_chain(&error), [expected]);
 }
 
 const FRAGMENT: &str = r#"<main>
