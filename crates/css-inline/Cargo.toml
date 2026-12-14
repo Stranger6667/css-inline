@@ -27,7 +27,7 @@ cli = ["dep:lexopt"]
 http = ["dep:reqwest", "reqwest/blocking", "dep:rustls", "dep:webpki-roots"]
 async = ["dep:futures-channel", "dep:futures-util"]
 file = []
-stylesheet-cache = ["lru"]
+stylesheet-cache = ["dep:lru"]
 
 [dependencies]
 cssparser = "0.38.0"

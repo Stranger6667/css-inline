@@ -7,6 +7,10 @@
 - **BREAKING**: `InlineError` and its `MissingStylesheet` and `Network` variants to `#[non_exhaustive]`.
 - **BREAKING**: `InlineError::MissingStyleSheet` to `MissingStylesheet`.
 
+### Removed
+
+- **BREAKING**: implicit `lru` feature.
+
 ## [0.28.0] - 2026-12-14
 
 ### Added
