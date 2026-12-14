@@ -7,6 +7,7 @@
 - **BREAKING**: `InlineError` and its `MissingStylesheet` and `Network` variants to `#[non_exhaustive]`.
 - **BREAKING**: `InlineError::MissingStyleSheet` to `MissingStylesheet`.
 - **BREAKING**: `InlineOptions::build` and `CssInliner::new` to non-`const` functions.
+- **BREAKING**: `DefaultStylesheetResolver` to a struct with private fields. Use `DefaultStylesheetResolver::new()`.
 
 ### Removed
 
