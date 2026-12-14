@@ -275,12 +275,12 @@ The `style` tags that hold these at-rules stay even with `setKeepStyleTags(false
 
 `css-inline` against [CSSBox](https://github.com/radkovo/CSSBox), average time per call (lower is better). Bold numbers show how many times slower CSSBox is:
 
-|             | Size    | `css-inline 0.27.0` | `CSSBox 5.0.2`          |
+|             | Size    | `css-inline 0.28.0` | `CSSBox 5.0.2`          |
 |-------------|---------|---------------------|-------------------------|
-| Basic       | 230 B   | 6.59 µs             | 59.36 µs (**9.01x**)    |
-| Realistic-1 | 8.58 KB | 91.37 µs            | 1.66 ms (**18.13x**)    |
-| Realistic-2 | 4.30 KB | 48.15 µs            | 407.77 µs (**8.47x**)   |
-| GitHub page | 1.81 MB | 13.85 ms            | 342.48 ms (**24.72x**)  |
+| Basic       | 230 B   | 7.02 µs             | 56.72 µs (**8.08x**)    |
+| Realistic-1 | 8.58 KB | 76.07 µs            | 1.61 ms (**21.11x**)    |
+| Realistic-2 | 4.30 KB | 48.21 µs            | 419.60 µs (**8.70x**)   |
+| GitHub page | 1.81 MB | 13.95 ms            | 338.29 ms (**24.24x**)  |
 
 Setup: JMH average-time mode, 1 fork, one 10 s warmup and three 10 s measurement iterations, stable `rustc 1.100`, `OpenJDK 27.0.1`, Ryzen 9 9950X. Inputs come from [`benchmarks/benchmarks.json`](../../benchmarks/benchmarks.json); the code is in [`CSSInlineBench.java`](src/jmh/java/org/cssinline/CSSInlineBench.java).
 

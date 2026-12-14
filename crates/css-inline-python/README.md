@@ -367,14 +367,14 @@ Behaviour differences:
 
 ## Performance
 
-`css-inline` is 16x to 993x faster than the next fastest Python inliner, `premailer`, on the inputs below:
+`css-inline` is 22x to 1107x faster than the next fastest Python inliner, `premailer`, on the inputs below:
 
-|             | Size    | `css_inline 0.26.0` | `premailer 3.10.0`     | `toronado 0.1.0`        | `pynliner 0.8.0`        |
+|             | Size    | `css_inline 0.28.0` | `premailer 3.10.0`     | `toronado 0.1.0`        | `pynliner 0.8.0`        |
 |-------------|---------|---------------------|------------------------|-------------------------|-------------------------|
-| Basic       | 230 B   | 4.02 µs             | 91.63 µs (**22.79x**)  | 550.70 µs (**136.98x**) | 1.00 ms (**248.88x**)   |
-| Realistic-1 | 8.58 KB | 71.06 µs            | 1.13 ms (**15.89x**)   | 12.28 ms (**172.75x**)  | 12.97 ms (**182.47x**)  |
-| Realistic-2 | 4.30 KB | 40.61 µs            | 1.53 ms (**37.70x**)   | ERROR                   | ERROR                   |
-| GitHub page | 1.81 MB | 11.80 ms            | 11.72 s (**993.17x**)  | ERROR                   | ERROR                   |
+| Basic       | 230 B   | 4.09 µs             | 111.36 µs (**27.24x**) | 625.10 µs (**152.90x**) | 1.08 ms (**265.04x**)   |
+| Realistic-1 | 8.58 KB | 58.66 µs            | 1.31 ms (**22.25x**)   | 14.35 ms (**244.58x**)  | 15.35 ms (**261.65x**)  |
+| Realistic-2 | 4.30 KB | 40.57 µs            | 1.69 ms (**41.57x**)   | ERROR                   | ERROR                   |
+| GitHub page | 1.81 MB | 11.29 ms            | 12.50 s (**1106.50x**) | ERROR                   | ERROR                   |
 
 `toronado` and `pynliner` fail on Realistic-2 and the GitHub page because those inputs contain CSS they do not support: `toronado` raises `ExpressionError: Pseudo-elements are not supported.`, `pynliner` raises `Exception: No match was found. We're done or something is broken`.
 `inlinestyler` 0.2.5 is not in the table: it crashes with current `lxml` (`'CSSSelector' object has no attribute 'evaluate'`).

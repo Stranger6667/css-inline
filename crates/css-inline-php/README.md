@@ -405,14 +405,14 @@ Behaviour differences:
 
 ## Performance
 
-`css_inline` is 4-740x faster than `css-to-inline-styles` and `emogrifier` on the inputs below:
+`css_inline` is 5-780x faster than `css-to-inline-styles` and `emogrifier` on the inputs below:
 
-|                   | Size    | `css_inline 0.26.0` | `css-to-inline-styles 2.4.0` | `emogrifier 8.3.0`     |
+|                   | Size    | `css_inline 0.28.0` | `css-to-inline-styles 2.4.0` | `emogrifier 8.3.0`     |
 |-------------------|---------|---------------------|------------------------------|------------------------|
-| Simple            | 230 B   | 4.46 µs             | 28.27 µs (**6.34x**)         | 158.28 µs (**35.49x**) |
-| Realistic email 1 | 8.58 KB | 75.86 µs            | 284.38 µs (**3.75x**)        | 654.27 µs (**8.62x**)  |
-| Realistic email 2 | 4.30 KB | 43.09 µs            | 596.56 µs (**13.84x**)       | 2.49 ms (**57.72x**)   |
-| GitHub Page       | 1.81 MB | 11.51 ms            | 6.09 s (**529.13x**)†        | 8.52 s (**740.15x**)†  |
+| Simple            | 230 B   | 4.72 µs             | 27.37 µs (**5.80x**)         | 166.88 µs (**35.36x**) |
+| Realistic email 1 | 8.58 KB | 61.93 µs            | 283.64 µs (**4.58x**)        | 676.80 µs (**10.93x**) |
+| Realistic email 2 | 4.30 KB | 45.07 µs            | 590.24 µs (**13.10x**)       | 2.55 ms (**56.58x**)   |
+| GitHub Page       | 1.81 MB | 11.27 ms            | 6.36 s (**564.15x**)†        | 8.79 s (**779.87x**)†  |
 
 † Timed outside phpbench: median of 5 runs. `css-to-inline-styles` needs a higher `pcre.backtrack_limit` on this page; with the default it applies no styles. At 10 iterations of 100 revolutions, `composer bench` would spend hours on these cells, so it skips them.
 
