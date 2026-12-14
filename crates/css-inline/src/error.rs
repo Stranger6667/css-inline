@@ -31,6 +31,30 @@ pub enum InlineError {
     UnsupportedFragmentOption,
 }
 
+impl InlineError {
+    /// A stylesheet file at `path` does not exist.
+    ///
+    /// For returning this error from a custom [`StylesheetResolver`](crate::StylesheetResolver).
+    #[must_use]
+    pub fn missing_stylesheet(path: impl Into<String>) -> Self {
+        Self::MissingStylesheet { path: path.into() }
+    }
+
+    /// Loading the stylesheet at `location` failed with `error`.
+    ///
+    /// For returning this error from a custom [`StylesheetResolver`](crate::StylesheetResolver).
+    #[must_use]
+    pub fn network(
+        error: impl Into<Box<dyn Error + Send + Sync>>,
+        location: impl Into<String>,
+    ) -> Self {
+        Self::Network {
+            error: error.into(),
+            location: location.into(),
+        }
+    }
+}
+
 impl From<io::Error> for InlineError {
     fn from(error: io::Error) -> Self {
         Self::Io(error)
