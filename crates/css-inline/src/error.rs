@@ -1,4 +1,4 @@
-//! Errors that may happen during inlining.
+//! Errors returned by inlining.
 use std::{
     error::Error,
     fmt,
@@ -6,33 +6,33 @@ use std::{
     io,
 };
 
-/// Inlining error
+/// An error that aborts inlining.
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum InlineError {
-    /// Missing stylesheet file.
+    /// A stylesheet does not exist.
     #[non_exhaustive]
     MissingStylesheet {
-        /// Path to the missing file.
+        /// Location of the missing stylesheet.
         path: String,
     },
-    /// Input-output error. May happen during writing the resulting HTML or retrieving a stylesheet
-    /// from the filesystem.
+    /// Reading a stylesheet or writing the output failed. Loading a stylesheet whose Cargo feature
+    /// is disabled fails with an error of kind [`io::ErrorKind::Unsupported`].
     Io(io::Error),
-    /// Network-related problem. E.g. resource is not available.
+    /// Fetching a stylesheet failed.
     #[non_exhaustive]
     Network {
-        /// Original network error.
+        /// The underlying error.
         error: Box<dyn Error + Send + Sync>,
-        /// The stylesheet location caused the error.
+        /// Location of the stylesheet.
         location: String,
     },
-    /// Option that is not supported for fragment inlining.
+    /// `keep_at_rules` is enabled in fragment inlining.
     UnsupportedFragmentOption,
 }
 
 impl InlineError {
-    /// A stylesheet file at `path` does not exist.
+    /// The stylesheet at `path` does not exist.
     ///
     /// For returning this error from a custom [`StylesheetResolver`](crate::StylesheetResolver).
     #[must_use]

@@ -91,7 +91,7 @@ For library-only use, list the features you need:
 css-inline = { version = "0.28", default-features = false, features = ["http", "file", "stylesheet-cache"] }
 ```
 
-Without `http` or `file`, a `link` stylesheet of that kind fails with an `InlineError::Io` error of kind `Unsupported`. `StylesheetResolver::retrieve_from_path` reads files without the `file` feature when called directly.
+Without `http` or `file`, a `link` stylesheet of that kind fails with an `InlineError::Io` error of kind `Unsupported`.
 
 ## Usage
 
@@ -121,9 +121,9 @@ fn main() -> css_inline::Result<()> {
 }
 ```
 
-`inline` adds missing `html` and `body` tags, so the output is a complete HTML document.
+`inline` adds missing `html`, `head` and `body` tags, so the output is a complete HTML document.
 
-To inline CSS into an HTML fragment, call `inline_fragment` with the fragment and the CSS. The output stays a fragment: `inline_fragment` does not add `<html>`, `<head>` or `<body>`, and if the input contains them, it keeps only their contents. Use `inline` for full documents:
+To inline CSS into an HTML fragment, pass the fragment and the CSS to `inline_fragment`. It does not add `<html>`, `<head>` or `<body>`, and if the input contains them, it keeps only their contents:
 
 ```rust
 const FRAGMENT: &str = r#"<main>
@@ -160,9 +160,10 @@ fn main() -> css_inline::Result<()> {
 
 `inline` and `inline_fragment` return `css_inline::Result<String>`, with `css_inline::InlineError` as the error type:
 
-- `MissingStylesheet`: a local stylesheet file does not exist
-- `Network`: fetching a remote stylesheet failed (`http` feature)
-- `Io`: reading a stylesheet failed, or writing to the target of `inline_to` / `inline_fragment_to` (which write into any `std::io::Write`) failed
+- `MissingStylesheet`: a stylesheet does not exist
+- `Network`: fetching a stylesheet failed
+- `Io`: reading a stylesheet failed, or writing to the `std::io::Write` target of `inline_to` / `inline_fragment_to` failed
+- `UnsupportedFragmentOption`: `keep_at_rules` is enabled in fragment inlining
 
 A stylesheet that fails to load aborts inlining with an error. Inside a `style` tag or stylesheet, `css-inline` skips rules with invalid or unsupported selectors and inlines the rest.
 
@@ -188,7 +189,7 @@ fn main() -> css_inline::Result<()> {
 - `inline_style_tags`. Inline CSS from `style` tags. With `false`, `css-inline` ignores their CSS and still removes the tags unless `keep_style_tags` is `true`. Default: `true`
 - `keep_style_tags`. Keep `style` tags after inlining. Default: `false`
 - `keep_link_tags`. Keep `link` tags after inlining. Default: `false`
-- `keep_at_rules`. Keep at-rules (starting with `@`) after inlining. Errors in fragment inlining. Default: `false`
+- `keep_at_rules`. Keep at-rules (starting with `@`) after inlining. Fragment inlining returns an error when this is `true`. Default: `false`
 - `minify_css`. Remove trailing semicolons and spaces between properties and values. Default: `false`
 - `base_url`. Base URL for relative stylesheet `link` hrefs. Use the `file://` scheme to load stylesheets from the filesystem. Default: `None`
 - `rewrite_urls_against`. Rewrite relative URLs in `href`, `src`, `srcset`, `poster` and `background` attributes and in CSS `url()` values to absolute URLs against this base, e.g. `https://example.com/`. `url()` values from `link` stylesheets resolve against it too, not the stylesheet's own URL. Default: `None`
@@ -205,7 +206,7 @@ fn main() -> css_inline::Result<()> {
 - `keep_ids`. Keep `id` attributes in the output. When disabled, id selectors in kept `<style>` blocks and at-rules match nothing. Default: `true`
 - `remove_unused_at_rules`. Remove rules that match no element from kept at-rules (`@media`, `@supports`, ...), along with blocks left empty. Needs `keep_at_rules` or `remove_inlined_selectors`. Matching ignores `:hover`, `::before` and similar. This also removes rules that target markup injected by an email client (e.g. Gmail's `u ~ div .x`). Default: `false`
 
-Add `data-css-inline="ignore"` to a tag to skip inlining styles into it and keep its URLs as written by `rewrite_urls_against`:
+Add `data-css-inline="ignore"` to a tag to skip inlining styles into it. `rewrite_urls_against` leaves its URLs as written:
 
 ```html
 <head>
@@ -269,7 +270,7 @@ Set `minify_css` to `true` to drop trailing semicolons and spaces between proper
 </body>
 ```
 
-Set `resolve_css_variables` to `true` for CSS that uses custom properties (e.g. Tailwind v4 or design tokens), which email clients do not support. `var()` references are replaced with the values the properties have on each element, with fallbacks for undefined or cyclic ones, and the `--*` declarations are dropped:
+Set `resolve_css_variables` to `true` for CSS that uses custom properties (e.g. Tailwind v4 or design tokens), which email clients do not support. `css-inline` replaces `var()` references with the values the properties have on each element, uses fallbacks for undefined or cyclic ones, and drops the `--*` declarations:
 
 ```html
 <html>
@@ -287,7 +288,7 @@ Set `resolve_css_variables` to `true` for CSS that uses custom properties (e.g. 
 </html>
 ```
 
-A declaration whose `var()` cannot be resolved and has no fallback is dropped. Custom properties defined inside `@media` and other at-rules are not inlined, so they do not take part.
+A declaration whose `var()` cannot be resolved and has no fallback is dropped. Custom properties defined inside `@media` and other at-rules are ignored.
 
 To load stylesheets from the filesystem, set `base_url` with the `file://` scheme.
 `css-inline` joins relative `link` hrefs onto it, so end the directory with `/`: with `file://styles/email/`, `href="main.css"` resolves to `styles/email/main.css`; without the slash, to `styles/main.css`.
@@ -307,7 +308,7 @@ fn main() -> css_inline::Result<()> {
 }
 ```
 
-To control how `css-inline` fetches external stylesheets, implement `StylesheetResolver`. Override `retrieve`, or only `retrieve_from_url` / `retrieve_from_path`:
+To control how `css-inline` fetches external stylesheets, implement `StylesheetResolver`. Override `retrieve`, or `retrieve_from_url` and `retrieve_from_path`. The trait's own `retrieve_from_url` returns an `Unsupported` error, so override it to load remote stylesheets:
 
 ```rust
 #[derive(Debug, Default)]
@@ -337,7 +338,7 @@ Every inlining function has a non-blocking `*_async` counterpart behind the `asy
 css-inline = { version = "0.28", features = ["async"] }
 ```
 
-External stylesheets of a document are fetched concurrently, each URL once, and stylesheets already in the `cache` are not fetched again. The returned futures are `Send`. The default resolver reads local files on a separate thread and fetches remote ones with async `reqwest` (requires the `http` feature and a Tokio runtime):
+`css-inline` fetches a document's external stylesheets concurrently, each URL once, and skips those already in the `cache`. The returned futures are `Send`. The default resolver needs the `http` feature and a Tokio runtime to fetch remote stylesheets:
 
 ```rust
 const HTML: &str = "...";
@@ -361,7 +362,7 @@ fn main() -> css_inline::Result<()> {
 }
 ```
 
-`StylesheetResolver::retrieve_async` calls the blocking `retrieve` by default, so a custom resolver that implements only `retrieve` blocks the executor while it runs. Override `retrieve_async` instead and return a boxed future. Custom resolvers work with any executor:
+`StylesheetResolver::retrieve_async` calls the blocking `retrieve` by default, so a custom resolver that implements only `retrieve` blocks the executor. Override `retrieve_async` and return a boxed future; a resolver that does runs on any executor:
 
 ```rust
 #[derive(Debug, Default)]
@@ -403,8 +404,6 @@ fn main() -> css_inline::Result<()> {
 }
 ```
 
-The `cache` option defaults to `None`, so `css-inline` fetches stylesheets on every call until you set it.
-
 ## Performance
 
 The table shows absolute timings of the Rust crate. The [Python](https://github.com/Stranger6667/css-inline/tree/master/crates/css-inline-python#performance), [Ruby](https://github.com/Stranger6667/css-inline/tree/master/crates/css-inline-ruby#performance) and [JavaScript](https://github.com/Stranger6667/css-inline/tree/master/crates/css-inline-js#performance) READMEs compare `css-inline` with other inliners.
@@ -442,7 +441,7 @@ This command inlines CSS in two documents in parallel and writes `inlined.email1
 css-inline email1.html email2.html
 ```
 
-Piped input goes to stdout: `cat email.html | css-inline > out.html`.
+Without file arguments, `css-inline` reads stdin and writes to stdout: `cat email.html | css-inline > out.html`.
 
 Key flags:
 

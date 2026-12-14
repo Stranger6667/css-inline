@@ -56,7 +56,7 @@ pub use resolver::{DefaultStylesheetResolver, StylesheetResolver};
 use rustc_hash::FxHashMap;
 pub use url::Url;
 
-/// A least-recently-used cache for external stylesheets, keyed by URL.
+/// A least-recently-used cache for external stylesheets, keyed by resolved URL.
 ///
 /// Clones share their entries, so inliners built with clones of one cache fetch each stylesheet once.
 #[cfg(feature = "stylesheet-cache")]
@@ -90,7 +90,7 @@ impl std::fmt::Debug for StylesheetCache {
     }
 }
 
-/// Configuration options for CSS inlining process.
+/// Options for [`CssInliner`]. Get the defaults with [`CssInliner::options`].
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Clone)]
 pub struct InlineOptions<'a> {
@@ -671,57 +671,58 @@ impl<'a> OptionalString<'a> for Option<Cow<'a, str>> {
 }
 
 impl<'a> InlineOptions<'a> {
-    /// Override whether "style" tags should be inlined.
+    /// Whether to inline CSS from `style` tags.
     #[must_use]
     pub fn inline_style_tags(mut self, inline_style_tags: bool) -> Self {
         self.inline_style_tags = inline_style_tags;
         self
     }
 
-    /// Override whether "style" tags should be kept after processing.
+    /// Keep `style` tags after inlining.
     #[must_use]
     pub fn keep_style_tags(mut self, keep_style_tags: bool) -> Self {
         self.keep_style_tags = keep_style_tags;
         self
     }
 
-    /// Override whether "link" tags should be kept after processing.
+    /// Keep `link` tags after inlining.
     #[must_use]
     pub fn keep_link_tags(mut self, keep_link_tags: bool) -> Self {
         self.keep_link_tags = keep_link_tags;
         self
     }
 
-    /// Override whether "at-rules" should be kept after processing.
-    /// Errors in fragment inlining.
+    /// Keep at-rules such as `@media` in a `style` tag after inlining.
+    /// Fragment inlining returns [`InlineError::UnsupportedFragmentOption`] when this is `true`.
     #[must_use]
     pub fn keep_at_rules(mut self, keep_at_rules: bool) -> Self {
         self.keep_at_rules = keep_at_rules;
         self
     }
 
-    /// Override whether trailing semicolons and spaces between properties and values should be removed.
+    /// Remove trailing semicolons and spaces between properties and values.
     #[must_use]
     pub fn minify_css(mut self, minify_css: bool) -> Self {
         self.minify_css = minify_css;
         self
     }
 
-    /// Set base URL that will be used for loading external stylesheets via relative URLs.
+    /// Base URL for relative stylesheet `link` hrefs.
     #[must_use]
     pub fn base_url(mut self, base_url: impl Into<Option<Url>>) -> Self {
         self.base_url = base_url.into();
         self
     }
 
-    /// Override whether stylesheets from `link` tags are loaded. Disable for untrusted HTML.
+    /// Load stylesheets from `link` tags, over the network or from local files. Disable for
+    /// untrusted HTML.
     #[must_use]
     pub fn load_remote_stylesheets(mut self, load_remote_stylesheets: bool) -> Self {
         self.load_remote_stylesheets = load_remote_stylesheets;
         self
     }
 
-    /// Set external stylesheet cache.
+    /// Cache for external stylesheets.
     #[must_use]
     #[cfg(feature = "stylesheet-cache")]
     pub fn cache(mut self, cache: impl Into<Option<StylesheetCache>>) -> Self {
@@ -729,28 +730,30 @@ impl<'a> InlineOptions<'a> {
         self
     }
 
-    /// Set additional CSS to inline.
+    /// Extra CSS to inline. See [`OptionalString`] for the accepted types.
     #[must_use]
     pub fn extra_css(mut self, extra_css: impl OptionalString<'a>) -> Self {
         self.extra_css = extra_css.into_option();
         self
     }
 
-    /// Set the initial node capacity for HTML tree.
+    /// Number of HTML nodes to preallocate during parsing. Set it to the expected node count to
+    /// avoid reallocations.
     #[must_use]
     pub fn preallocate_node_capacity(mut self, preallocate_node_capacity: usize) -> Self {
         self.preallocate_node_capacity = preallocate_node_capacity;
         self
     }
 
-    /// Set the way to resolve stylesheets from various sources.
+    /// Resolver that loads external stylesheets.
     #[must_use]
     pub fn resolver(mut self, resolver: Arc<dyn StylesheetResolver>) -> Self {
         self.resolver = resolver;
         self
     }
 
-    /// Remove selectors that were successfully inlined from inline `<style>` blocks.
+    /// Remove inlined selectors from `<style>` blocks and keep the blocks for rules that could not
+    /// be inlined, even when `keep_style_tags` is `false`.
     #[must_use]
     pub fn remove_inlined_selectors(mut self, enabled: bool) -> Self {
         self.remove_inlined_selectors = enabled;
@@ -758,37 +761,32 @@ impl<'a> InlineOptions<'a> {
     }
 
     /// Remove rules that match no element from the conditional at-rules (`@media`, `@supports`,
-    /// ...) kept in the output.
+    /// ...) kept in the output. Needs `keep_at_rules` or `remove_inlined_selectors`.
     #[must_use]
     pub fn remove_unused_at_rules(mut self, enabled: bool) -> Self {
         self.remove_unused_at_rules = enabled;
         self
     }
 
-    /// Apply `width` HTML attributes from CSS `width` properties on supported elements.
-    ///
-    /// This is useful for email compatibility with clients like Outlook that ignore CSS width.
-    /// Supported elements: `table`, `td`, `th`, `img`.
+    /// Add `width` HTML attributes from CSS `width` properties on `table`, `td`, `th` and `img`,
+    /// for email clients that ignore CSS `width`.
     #[must_use]
     pub fn apply_width_attributes(mut self, apply: bool) -> Self {
         self.apply_width_attributes = apply;
         self
     }
 
-    /// Apply `height` HTML attributes from CSS `height` properties on supported elements.
-    ///
-    /// This is useful for email compatibility with clients like Outlook that ignore CSS height.
-    /// Supported elements: `table`, `td`, `th`, `img`.
+    /// Add `height` HTML attributes from CSS `height` properties on `table`, `td`, `th` and `img`,
+    /// for email clients that ignore CSS `height`.
     #[must_use]
     pub fn apply_height_attributes(mut self, apply: bool) -> Self {
         self.apply_height_attributes = apply;
         self
     }
 
-    /// Substitute `var()` references with the values of the custom properties they refer to
-    /// and drop the `--*` declarations from the inlined styles.
-    ///
-    /// Email clients do not support custom properties; this makes the output work without them.
+    /// Replace `var()` references with the values of the custom properties they refer to and drop
+    /// the `--*` declarations from the inlined styles. Email clients do not support custom
+    /// properties.
     #[must_use]
     pub fn resolve_css_variables(mut self, resolve: bool) -> Self {
         self.resolve_css_variables = resolve;
@@ -835,7 +833,7 @@ impl<'a> InlineOptions<'a> {
         self
     }
 
-    /// Create a new `CssInliner` instance from this options.
+    /// Build a [`CssInliner`] with these options.
     #[must_use]
     pub fn build(self) -> CssInliner<'a> {
         CssInliner::new(self)
@@ -871,10 +869,13 @@ impl Default for InlineOptions<'_> {
     }
 }
 
-/// A specialized `Result` type for CSS inlining operations.
+/// `Result` with [`InlineError`] as the error type.
 pub type Result<T> = std::result::Result<T, InlineError>;
 
-/// Customizable CSS inliner.
+/// CSS inliner. Build it once with [`CssInliner::options`] and reuse it across calls and threads.
+///
+/// `'a` is the lifetime of borrowed string options such as `extra_css`. Pass owned strings for a
+/// `CssInliner<'static>`.
 pub struct CssInliner<'a> {
     options: InlineOptions<'a>,
     /// `extra_css`, parsed on first use.
@@ -914,7 +915,7 @@ fn into_string(out: Vec<u8>) -> String {
 }
 
 impl<'a> CssInliner<'a> {
-    /// Create a new `CssInliner` instance with given options.
+    /// Create an inliner with `options`.
     #[must_use]
     #[inline]
     pub fn new(options: InlineOptions<'a>) -> Self {
@@ -924,16 +925,15 @@ impl<'a> CssInliner<'a> {
         }
     }
 
-    /// Return a default `InlineOptions` that can fully configure the CSS inliner.
+    /// Default options. Change them and call [`InlineOptions::build`].
     ///
     /// # Examples
     ///
-    /// Get default `InlineOptions`, then change base url
+    /// Set the base URL:
     ///
     /// ```rust
     /// use css_inline::{CssInliner, Url};
-    /// # use url::ParseError;
-    /// # fn run() -> Result<(), ParseError> {
+    /// # fn run() -> Result<(), Box<dyn std::error::Error>> {
     /// let url = Url::parse("https://api.example.com")?;
     /// let inliner = CssInliner::options()
     ///     .base_url(url)
@@ -948,15 +948,12 @@ impl<'a> CssInliner<'a> {
         InlineOptions::default()
     }
 
-    /// Inline CSS styles from `<style>` tags to matching elements in the HTML tree and return a
-    /// string.
+    /// Inline CSS from `style` and `link` tags and `extra_css` into `html` and return a complete
+    /// HTML document.
     ///
     /// # Errors
     ///
-    /// Inlining might fail for the following reasons:
-    ///   - Missing stylesheet file;
-    ///   - Remote stylesheet is not available;
-    ///   - IO errors;
+    /// Returns an error if a stylesheet fails to load.
     #[inline]
     pub fn inline(&self, html: &str) -> Result<String> {
         let mut out = allocate_output_buffer(html);
@@ -964,15 +961,11 @@ impl<'a> CssInliner<'a> {
         Ok(into_string(out))
     }
 
-    /// Inline CSS & write the result to a generic writer. Use it if you want to write
-    /// the inlined document to a file.
+    /// Inline CSS into `html` and write the document to `target`, e.g. a file.
     ///
     /// # Errors
     ///
-    /// Inlining might fail for the following reasons:
-    ///   - Missing stylesheet file;
-    ///   - Remote stylesheet is not available;
-    ///   - IO errors;
+    /// Returns an error if a stylesheet fails to load or writing to `target` fails.
     #[inline]
     pub fn inline_to<W: Write>(&self, html: &str, target: &mut W) -> Result<()> {
         self.inline_to_impl(html, None, target, InliningMode::Document, &|url| {
@@ -980,40 +973,28 @@ impl<'a> CssInliner<'a> {
         })
     }
 
-    /// Inline CSS into an HTML fragment.
+    /// Inline `css` and the CSS from `style` and `link` tags into the HTML fragment `html`.
     ///
-    /// Unlike [`inline`](CssInliner::inline), this method does not wrap the output in `<html>` and
-    /// `<body>` tags. Structural tags (`<html>`, `<head>`, `<body>`) are stripped from the output;
-    /// only their contents are preserved. CSS from `<style>` tags within the input is also
-    /// processed and inlined.
-    ///
-    /// If you need to preserve the full HTML document structure, use [`inline`](CssInliner::inline)
-    /// instead.
+    /// The output stays a fragment: it gets no `<html>`, `<head>` or `<body>` tags, and of those
+    /// in the input, only their contents remain. Use [`inline`](CssInliner::inline) for full
+    /// documents.
     ///
     /// # Errors
     ///
-    /// Inlining might fail for the following reasons:
-    ///   - Missing stylesheet file;
-    ///   - Remote stylesheet is not available;
-    ///   - IO errors;
-    ///   - `keep_at_rules` is enabled;
+    /// Returns an error if a stylesheet fails to load or `keep_at_rules` is enabled.
     pub fn inline_fragment(&self, html: &str, css: &str) -> Result<String> {
         let mut out = allocate_output_buffer(html);
         self.inline_fragment_to(html, css, &mut out)?;
         Ok(into_string(out))
     }
 
-    /// Inline CSS into an HTML fragment and write the result to a generic writer.
-    ///
-    /// See [`inline_fragment`](CssInliner::inline_fragment) for details on fragment handling.
+    /// Inline CSS into an HTML fragment and write the result to `target`. See
+    /// [`inline_fragment`](CssInliner::inline_fragment).
     ///
     /// # Errors
     ///
-    /// Inlining might fail for the following reasons:
-    ///   - Missing stylesheet file;
-    ///   - Remote stylesheet is not available;
-    ///   - IO errors;
-    ///   - `keep_at_rules` is enabled;
+    /// Returns an error if a stylesheet fails to load, `keep_at_rules` is enabled, or writing to
+    /// `target` fails.
     pub fn inline_fragment_to<W: Write>(
         &self,
         html: &str,
@@ -1034,8 +1015,8 @@ impl<'a> CssInliner<'a> {
         Ok(())
     }
 
-    /// Non-blocking version of [`CssInliner::inline`]. External stylesheets are fetched concurrently
-    /// via [`StylesheetResolver::retrieve_async`].
+    /// Non-blocking version of [`CssInliner::inline`]. Fetches external stylesheets concurrently
+    /// with [`StylesheetResolver::retrieve_async`].
     ///
     /// # Errors
     ///
@@ -1546,61 +1527,49 @@ impl Default for CssInliner<'_> {
     }
 }
 
-/// Shortcut for inlining CSS with default parameters.
+/// Inline CSS into `html` with default options. See [`CssInliner::inline`].
 ///
 /// # Errors
 ///
-/// Inlining might fail for the following reasons:
-///   - Missing stylesheet file;
-///   - Remote stylesheet is not available;
-///   - IO errors;
+/// Returns an error if a stylesheet fails to load.
 #[inline]
 pub fn inline(html: &str) -> Result<String> {
     CssInliner::default().inline(html)
 }
 
-/// Shortcut for inlining CSS with default parameters and writing the output to a generic writer.
+/// Inline CSS into `html` with default options and write the document to `target`.
 ///
 /// # Errors
 ///
-/// Inlining might fail for the following reasons:
-///   - Missing stylesheet file;
-///   - Remote stylesheet is not available;
-///   - IO errors;
+/// Returns an error if a stylesheet fails to load or writing to `target` fails.
 #[inline]
 pub fn inline_to<W: Write>(html: &str, target: &mut W) -> Result<()> {
     CssInliner::default().inline_to(html, target)
 }
 
-/// Shortcut for inlining CSS into an HTML fragment with default parameters.
-///
-/// See [`CssInliner::inline_fragment`] for details on fragment handling.
+/// Inline `css` into the HTML fragment `html` with default options. See
+/// [`CssInliner::inline_fragment`].
 ///
 /// # Errors
 ///
-/// Inlining might fail for the following reasons:
-///   - Missing stylesheet file;
-///   - Remote stylesheet is not available;
-///   - IO errors;
+/// Returns an error if a stylesheet fails to load.
 #[inline]
 pub fn inline_fragment(html: &str, css: &str) -> Result<String> {
     CssInliner::default().inline_fragment(html, css)
 }
 
-/// Shortcut for inlining CSS into an HTML fragment with default parameters and writing the output to a generic writer.
+/// Inline `css` into the HTML fragment `html` with default options and write the result to
+/// `target`.
 ///
 /// # Errors
 ///
-/// Inlining might fail for the following reasons:
-///   - Missing stylesheet file;
-///   - Remote stylesheet is not available;
-///   - IO errors;
+/// Returns an error if a stylesheet fails to load or writing to `target` fails.
 #[inline]
 pub fn inline_fragment_to<W: Write>(html: &str, css: &str, target: &mut W) -> Result<()> {
     CssInliner::default().inline_fragment_to(html, css, target)
 }
 
-/// Shortcut for non-blocking inlining with default parameters. See [`CssInliner::inline_async`].
+/// Non-blocking [`inline`] with default options. See [`CssInliner::inline_async`].
 ///
 /// # Errors
 ///
@@ -1610,17 +1579,17 @@ pub async fn inline_async(html: &str) -> Result<String> {
     CssInliner::default().inline_async(html).await
 }
 
-/// Shortcut for non-blocking inlining with default parameters, writing the output to a generic writer.
+/// Non-blocking [`inline_to`] with default options.
 ///
 /// # Errors
 ///
-/// Same as [`CssInliner::inline`].
+/// Same as [`CssInliner::inline_to`].
 #[cfg(feature = "async")]
 pub async fn inline_to_async<W: Write>(html: &str, target: &mut W) -> Result<()> {
     CssInliner::default().inline_to_async(html, target).await
 }
 
-/// Shortcut for non-blocking inlining into an HTML fragment with default parameters.
+/// Non-blocking [`inline_fragment`] with default options.
 ///
 /// # Errors
 ///
@@ -1630,11 +1599,11 @@ pub async fn inline_fragment_async(html: &str, css: &str) -> Result<String> {
     CssInliner::default().inline_fragment_async(html, css).await
 }
 
-/// Shortcut for non-blocking inlining into an HTML fragment with default parameters, writing the output to a generic writer.
+/// Non-blocking [`inline_fragment_to`] with default options.
 ///
 /// # Errors
 ///
-/// Same as [`CssInliner::inline_fragment`].
+/// Same as [`CssInliner::inline_fragment_to`].
 #[cfg(feature = "async")]
 pub async fn inline_fragment_to_async<W: Write>(
     html: &str,
