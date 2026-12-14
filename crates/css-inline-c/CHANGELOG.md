@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-14
+
 ### Added
 
 - Reusable `CssInliner` handle (`css_inliner_new`, `css_inliner_inline_to`, `css_inliner_inline_fragment_to`, `css_inliner_free`) that validates options once and keeps its stylesheet cache across calls.
@@ -331,7 +333,8 @@
 
 - Initial public release
 
-[Unreleased]: https://github.com/Stranger6667/css-inline/compare/c-v0.27.0...HEAD
+[Unreleased]: https://github.com/Stranger6667/css-inline/compare/c-v0.28.0...HEAD
+[0.28.0]: https://github.com/Stranger6667/css-inline/compare/c-v0.27.0...c-v0.28.0
 [0.27.0]: https://github.com/Stranger6667/css-inline/compare/c-v0.26.0...c-v0.27.0
 [0.26.0]: https://github.com/Stranger6667/css-inline/compare/c-v0.25.0...c-v0.26.0
 [0.25.0]: https://github.com/Stranger6667/css-inline/compare/c-v0.24.0...c-v0.25.0
