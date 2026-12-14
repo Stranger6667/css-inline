@@ -104,10 +104,13 @@ static void test_every_option_settable(void) {
   assert(css_inliner_options_set_keep_ids(options, true) == CSS_RESULT_OK);
   assert(css_inliner_options_set_rewrite_urls_against(options, NULL) ==
          CSS_RESULT_OK);
+  CssInliner *inliner = NULL;
+  assert(css_inliner_new(options, &inliner) == CSS_RESULT_OK);
   char output[MAX_SIZE];
-  assert(css_inline_to(options, html, output, sizeof(output)) ==
+  assert(css_inliner_inline_to(inliner, html, output, sizeof(output)) ==
          CSS_RESULT_OK);
   assert(strcmp(output, SAMPLE_INLINED) == 0);
+  css_inliner_free(inliner);
   css_inliner_options_free(options);
 }
 
@@ -221,15 +224,18 @@ static void test_file_scheme(void) {
   css_inliner_options_free(options);
 }
 
-static void test_cache_valid(void) {
+static void test_cache_one_shot(void) {
   char html[MAX_SIZE];
   assert(make_html(html, SAMPLE_STYLE, SAMPLE_BODY));
   CssInlinerOptions *options = css_inliner_options_new();
   assert(css_inliner_options_set_cache(options, 8) == CSS_RESULT_OK);
   char output[MAX_SIZE];
   assert(css_inline_to(options, html, output, sizeof(output)) ==
-         CSS_RESULT_OK);
-  assert(strcmp(output, SAMPLE_INLINED) == 0);
+         CSS_RESULT_CACHE_REQUIRES_INLINER);
+  assert(css_inline_fragment_to(options, SAMPLE_FRAGMENT,
+                                SAMPLE_FRAGMENT_STYLE, output,
+                                sizeof(output)) ==
+         CSS_RESULT_CACHE_REQUIRES_INLINER);
   css_inliner_options_free(options);
 }
 
@@ -469,15 +475,6 @@ static void test_inliner_keeps_stylesheet_cache(void) {
   CssInlinerOptions *options = css_inliner_options_new();
   assert(css_inliner_options_set_cache(options, 8) == CSS_RESULT_OK);
   char output[MAX_SIZE];
-
-  // Each `css_inline_to` call starts with an empty cache
-  for (int i = 0; i < 2; i++) {
-    assert(css_inline_to(options, html, output, sizeof(output)) ==
-           CSS_RESULT_OK);
-    assert(strcmp(output, expected) == 0);
-  }
-  assert(atomic_load(&stylesheet_requests) == 2);
-
   CssInliner *inliner = NULL;
   assert(css_inliner_new(options, &inliner) == CSS_RESULT_OK);
   for (int i = 0; i < 2; i++) {
@@ -485,7 +482,7 @@ static void test_inliner_keeps_stylesheet_cache(void) {
            CSS_RESULT_OK);
     assert(strcmp(output, expected) == 0);
   }
-  assert(atomic_load(&stylesheet_requests) == 3);
+  assert(atomic_load(&stylesheet_requests) == 1);
   css_inliner_free(inliner);
   css_inliner_options_free(options);
 }
@@ -504,7 +501,7 @@ int main(void) {
   test_rewrite_urls_against();
   test_invalid_rewrite_urls_against();
   test_file_scheme();
-  test_cache_valid();
+  test_cache_one_shot();
   test_cache_invalid();
   test_invalid_utf8_strings();
   test_extra_css_cleared_with_null();

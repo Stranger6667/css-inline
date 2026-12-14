@@ -8,7 +8,8 @@
 
 ### Changed
 
-- **BREAKING**: Opaque `CssInlinerOptions` with `css_inliner_options_new`, one setter per option and `css_inliner_options_free`, replacing the public struct, `css_inliner_default_options` and `css_inliner_stylesheet_cache`.
+- **BREAKING**: `CssInlinerOptions` to an opaque handle with `css_inliner_options_new`, one setter per option and `css_inliner_options_free`, replacing the public struct, `css_inliner_default_options` and `css_inliner_stylesheet_cache`.
+- **BREAKING**: `css_inline_to` and `css_inline_fragment_to` to return `CSS_RESULT_CACHE_REQUIRES_INLINER` for options with a stylesheet cache. Pass the options to `css_inliner_new` instead.
 
 ### Removed
 
