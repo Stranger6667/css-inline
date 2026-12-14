@@ -14,6 +14,7 @@
 - **BREAKING**: implicit `lru` feature.
 - **BREAKING**: `StylesheetResolver::unsupported`.
 - **BREAKING**: `css_inline::error` module path. Use `css_inline::InlineError`.
+- **BREAKING**: deprecated `CSSInliner` alias. Use `CssInliner`.
 
 ### Fixed
 

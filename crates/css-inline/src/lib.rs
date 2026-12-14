@@ -885,10 +885,6 @@ impl std::fmt::Debug for CssInliner<'_> {
     }
 }
 
-/// Alias for [`CssInliner`].
-#[deprecated(since = "0.28.0", note = "Renamed to `CssInliner`")]
-pub type CSSInliner<'a> = CssInliner<'a>;
-
 const GROWTH_COEFFICIENT: f64 = 1.5;
 // A rough coefficient to calculate the number of individual declarations based on the total CSS size.
 const DECLARATION_SIZE_COEFFICIENT: f64 = 30.0;
