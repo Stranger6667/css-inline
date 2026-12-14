@@ -10,14 +10,14 @@
 ### Changed
 
 - **BREAKING**: `inline_many_fragments` to take one CSS string for all fragments instead of a list. Pass the shared stylesheet as a string.
-- **BREAKING**: Keyword-only options of `CSSInliner` and the inlining functions.
+- **BREAKING**: Options of `CSSInliner` and the inlining functions to keyword-only. Pass them by name.
 - **BREAKING**: `ValueError` instead of `InlineError` for a `StylesheetCache` size below one, and `TypeError` for a size that is not an integer.
 - `inline_many` and `inline_many_fragments` to accept any iterable of strings, not only a list.
 
 ### Removed
 
 - **BREAKING**: `cache` argument of `inline`, `inline_fragment`, `inline_many` and `inline_many_fragments`, which had no effect across calls. Pass it to `CSSInliner`.
-- `__build__` attribute.
+- **BREAKING**: `__build__` attribute.
 
 ### Fixed
 

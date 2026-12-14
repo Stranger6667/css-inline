@@ -86,7 +86,7 @@ const inlined = await inlineAsync(html, { baseUrl: "https://example.com/" });
 ## Restrictions
 
 The WASM module cannot read the filesystem, and the synchronous `inline` and `inlineFragment` cannot load any `link` stylesheet.
-They throw a string (not an `Error`):
+They throw an `Error` with `code` `Io`:
 
 - Remote URL: `Loading remote stylesheets is not supported on WASM: <url>`. Use `inlineAsync` instead.
 - `file://` or a relative `href` without an `http(s)` `baseUrl`: `Loading local files is not supported on WASM: <url>`
@@ -100,7 +100,7 @@ To skip `link` tags, either:
 
 Add the skipped CSS through `extraCss` if you need it.
 
-Other errors are strings too, e.g. an invalid `baseUrl` throws `relative URL without a base: <value>`.
+Other errors are `Error` objects too, e.g. an invalid `baseUrl` throws code `InvalidUrl` with `relative URL without a base: <value>`.
 
 ## License
 

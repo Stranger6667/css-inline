@@ -130,7 +130,7 @@ inlined = CSSInline.inline_many_fragments(["<h1>...</h1>", "<p>...</p>"], "h1 { 
 If one input fails, the whole call raises and returns no results.
 
 Both functions process inputs on a Rust thread pool ([rayon](https://github.com/rayon-rs/rayon)), one thread per CPU core.
-Ruby threads can't run this CPU-bound work in parallel because of the Global VM Lock, so `inline_many` gains over a Ruby loop only on a multicore machine.
+Inlining releases the Global VM Lock, so Ruby threads calling `inline` also run in parallel.
 
 ## Configuration
 

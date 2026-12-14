@@ -9,7 +9,7 @@
 ### Changed
 
 - **BREAKING**: `\ValueError` instead of `\Exception` for invalid `StylesheetCache` size and `preallocateNodeCapacity`.
-- **BREAKING**: `final` `CssInliner` and `StylesheetCache` classes.
+- **BREAKING**: `CssInliner` and `StylesheetCache` to `final` classes.
 - **BREAKING**: `$html` instead of `$fragment` as the first parameter name of the `inlineFragment` function, matching the method.
 - **BREAKING**: `inlineMany` and `inlineManyFragments` to keep the input array keys.
 

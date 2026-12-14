@@ -6,17 +6,20 @@
 
 - `inlineMany` and `inlineManyFragments` for inlining several documents in parallel, as functions and `CssInliner` methods.
 - `CssInliner` class that keeps its options, parsed `extraCss` and stylesheet cache across calls.
-- `exports` map in `package.json`.
 
 ### Changed
 
 - **BREAKING**: Minimum Node.js version in `engines` to 22.
-- **BREAKING**: Error on unknown option names instead of ignoring them.
+- **BREAKING**: Unknown option names to raise an error instead of being ignored.
 - **BREAKING**: Error `code` for failed inlining and invalid URLs from `GenericFailure` and `InvalidArg` to the failure kind: `MissingStylesheet`, `Io`, `Network`, `UnsupportedFragmentOption` or `InvalidUrl`.
 - **BREAKING**: WASM errors as `Error` objects instead of strings. Read the text from `error.message`.
 - **BREAKING**: Native options type to `InlineOptions`, matching the WASM build.
 - Error messages to use JavaScript option names.
-- **BREAKING**: `cache` option of the inlining functions; pass it to `CssInliner`.
+- **BREAKING**: `exports` map in `package.json`, which blocks imports of paths inside the package.
+
+### Removed
+
+- **BREAKING**: `cache` option of the inlining functions. Pass it to `CssInliner`.
 
 ### Fixed
 

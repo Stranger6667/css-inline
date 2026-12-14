@@ -11,13 +11,13 @@
 ### Changed
 
 - **BREAKING**: `inline_many_fragments` to take one CSS string for all fragments instead of a list. Pass the shared stylesheet as a string.
-- **BREAKING**: Error on unknown option names instead of ignoring them.
+- **BREAKING**: Unknown option names to raise an error instead of being ignored.
 - **BREAKING**: Inlining errors to subclass `StandardError` instead of `ArgumentError`. Rescue `CSSInline::InlineError` instead of `ArgumentError`.
 - **BREAKING**: `TypeError` on boolean options set to anything other than `true`, `false` or `nil` instead of using their truthiness.
 
 ### Removed
 
-- **BREAKING**: `cache` option of the module functions; pass it to `CSSInline::CSSInliner`.
+- **BREAKING**: `cache` option of the module functions. Pass it to `CSSInline::CSSInliner`.
 
 ### Fixed
 

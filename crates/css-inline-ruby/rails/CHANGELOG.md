@@ -5,6 +5,7 @@
 ### Changed
 
 - **BREAKING**: `CSSInline::Rails::CSSHelper::UnknownStrategy`, a `CSSInline::Rails::Error` subclass, instead of `ArgumentError` on an unknown strategy name.
+- **BREAKING**: `CSSInline::InlineError` instead of `ArgumentError` for inlining failures, from `css_inline`. Rescue `CSSInline::InlineError` instead of `ArgumentError`.
 
 ### Performance
 
