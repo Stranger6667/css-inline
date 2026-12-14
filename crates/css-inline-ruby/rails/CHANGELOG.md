@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-14
+
 ### Changed
 
 - **BREAKING**: `CSSInline::Rails::CSSHelper::UnknownStrategy`, a `CSSInline::Rails::Error` subclass, instead of `ArgumentError` on an unknown strategy name.
@@ -27,7 +29,8 @@
 
 - ActionMailer interceptor that inlines CSS into outgoing HTML mail with `css_inline`.
 
-[Unreleased]: https://github.com/Stranger6667/css-inline/compare/ruby-v0.27.1...HEAD
+[Unreleased]: https://github.com/Stranger6667/css-inline/compare/ruby-v0.28.0...HEAD
+[0.28.0]: https://github.com/Stranger6667/css-inline/compare/ruby-v0.27.1...ruby-v0.28.0
 [0.27.1]: https://github.com/Stranger6667/css-inline/compare/ruby-v0.27.0...ruby-v0.27.1
 [0.27.0]: https://github.com/Stranger6667/css-inline/compare/ruby-v0.26.0...ruby-v0.27.0
 [0.26.0]: https://github.com/Stranger6667/css-inline/compare/rails-v0.25.0...ruby-v0.26.0
