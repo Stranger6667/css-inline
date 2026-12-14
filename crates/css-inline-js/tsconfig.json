@@ -2,7 +2,7 @@
   "compilerOptions": {
     "target": "ES2018",
     "strict": true,
-    "moduleResolution": "node",
+    "moduleResolution": "bundler",
     "module": "CommonJS",
     "noUnusedLocals": true,
     "noUnusedParameters": true,
