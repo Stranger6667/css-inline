@@ -19,6 +19,10 @@ fn to_file_path(location: &str) -> Cow<'_, Path> {
     Cow::Borrowed(Path::new(location.trim_start_matches("file://")))
 }
 
+fn unsupported(reason: &str) -> InlineError {
+    std::io::Error::new(ErrorKind::Unsupported, reason).into()
+}
+
 /// The future returned by [`StylesheetResolver::retrieve_async`].
 #[cfg(all(feature = "async", not(target_family = "wasm")))]
 pub type RetrieveFuture<'a> = Pin<Box<dyn Future<Output = Result<String>> + Send + 'a>>;
@@ -69,7 +73,9 @@ pub trait StylesheetResolver: Send + Sync {
     ///
     /// Any network-related error, or an error during response parsing.
     fn retrieve_from_url(&self, url: &str) -> Result<String> {
-        Err(self.unsupported(&format!("Loading external URLs is not supported: {url}")))
+        Err(unsupported(&format!(
+            "Loading external URLs is not supported: {url}"
+        )))
     }
     /// Retrieve a stylesheet from the local filesystem.
     ///
@@ -83,7 +89,7 @@ pub trait StylesheetResolver: Send + Sync {
                 path: path.display().to_string(),
             },
             #[cfg(target_family = "wasm")]
-            ErrorKind::Unsupported => self.unsupported(&format!(
+            ErrorKind::Unsupported => unsupported(&format!(
                 "Loading local files is not supported on WASM: {}",
                 path.display()
             )),
@@ -98,10 +104,6 @@ pub trait StylesheetResolver: Send + Sync {
     #[cfg(feature = "async")]
     fn retrieve_async<'a>(&'a self, location: &'a str) -> RetrieveFuture<'a> {
         Box::pin(async move { self.retrieve(location) })
-    }
-    /// Return the "Unsupported" kind of error.
-    fn unsupported(&self, reason: &str) -> InlineError {
-        std::io::Error::new(ErrorKind::Unsupported, reason).into()
     }
 }
 
@@ -208,7 +210,9 @@ impl StylesheetResolver for DefaultStylesheetResolver {
             }
             #[cfg(not(feature = "http"))]
             {
-                Err(self.unsupported("Loading external URLs requires the `http` feature"))
+                Err(unsupported(
+                    "Loading external URLs requires the `http` feature",
+                ))
             }
         })
     }
