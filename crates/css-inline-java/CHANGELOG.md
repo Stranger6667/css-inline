@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-14
+
 ### Added
 
 - `inlineMany` and `inlineManyFragments` for inlining several documents in parallel, on `CssInline` and `CssInliner`.
@@ -280,7 +282,8 @@
 
 - Initial public release
 
-[Unreleased]: https://github.com/Stranger6667/css-inline/compare/java-v0.27.0...HEAD
+[Unreleased]: https://github.com/Stranger6667/css-inline/compare/java-v0.28.0...HEAD
+[0.28.0]: https://github.com/Stranger6667/css-inline/compare/java-v0.27.0...java-v0.28.0
 [0.27.0]: https://github.com/Stranger6667/css-inline/compare/java-v0.26.0...java-v0.27.0
 [0.26.0]: https://github.com/Stranger6667/css-inline/compare/java-v0.25.0...java-v0.26.0
 [0.25.0]: https://github.com/Stranger6667/css-inline/compare/java-v0.24.0...java-v0.25.0
