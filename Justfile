@@ -13,7 +13,7 @@ release COMPONENT VERSION:
     c)          CL=crates/css-inline-c/CHANGELOG.md;          FILES=(crates/css-inline-c/Cargo.toml) ;;
     python)     CL=crates/css-inline-python/CHANGELOG.md;     FILES=(crates/css-inline-python/Cargo.toml) ;;
     java)       CL=crates/css-inline-java/CHANGELOG.md; FILES=(crates/css-inline-java/Cargo.toml crates/css-inline-java/build.gradle crates/css-inline-java/README.md) ;;
-    php)        CL=crates/css-inline-php/CHANGELOG.md;        FILES=(crates/css-inline-php/Cargo.toml crates/css-inline-php/stubs/css_inline.php) ;;
+    php)        CL=crates/css-inline-php/CHANGELOG.md;        FILES=(crates/css-inline-php/Cargo.toml crates/css-inline-php/stubs/css_inline.php crates/css-inline-php/README.md) ;;
     ruby)       CL=crates/css-inline-ruby/CHANGELOG.md; FILES=(crates/css-inline-ruby/Cargo.toml crates/css-inline-ruby/css_inline.gemspec crates/css-inline-ruby/ext/css_inline/Cargo.toml crates/css-inline-ruby/Gemfile.lock) ;;
     rails)      CL=crates/css-inline-ruby/rails/CHANGELOG.md; FILES=(crates/css-inline-ruby/rails/lib/css_inline/rails/version.rb) ;;
     javascript) CL=crates/css-inline-js/CHANGELOG.md; FILES=(crates/css-inline-js/Cargo.toml crates/css-inline-js/package.json crates/css-inline-js/index.js crates/css-inline-js/wasm/package.json crates/css-inline-js/npm/*/package.json crates/css-inline-js/README.md crates/css-inline-js/wasm/README.md) ;;
@@ -32,7 +32,8 @@ release COMPONENT VERSION:
         PREV_MM_RE=${PREV_RE%\\.*}
         grep -qE "css-inline = (\\{ version = )?\"${PREV_MM_RE}\"" "$f" || { echo "no install snippet matching '${PREV%.*}' in $f"; exit 1; }
         sed -i -E "s/(css-inline = (\\{ version = )?\")${PREV_MM_RE}\"/\\1${VERSION%.*}\"/" "$f"; continue ;;
-      *.md|*.js)     sed -i "s/${PREV_RE}/${VERSION}/g" "$f"; continue ;;
+      *.md)          sed -i "/\`css-inline ${PREV_RE}\`/!s/${PREV_RE}/${VERSION}/g" "$f"; continue ;;
+      *.js)          sed -i "s/${PREV_RE}/${VERSION}/g" "$f"; continue ;;
       *Gemfile.lock) ANCHOR="css_inline .${PREV_RE}." ;;
       *)             ANCHOR="version.*${PREV_RE}" ;;
     esac
