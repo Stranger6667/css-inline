@@ -72,7 +72,7 @@ Add `css-inline` to the dependencies in your `Cargo.toml`:
 css-inline = "0.28"
 ```
 
-Minimum Supported Rust Version: 1.88.
+Minimum Supported Rust Version: 1.88. Raising it is not a breaking change and happens in minor releases.
 
 Cargo features:
 
