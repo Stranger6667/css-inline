@@ -37,6 +37,8 @@ pub use error::InlineError;
 use lru::LruCache;
 use selectors::context::SelectorCaches;
 use smallvec::SmallVec;
+#[cfg(feature = "stylesheet-cache")]
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::{
     borrow::Cow,
     fmt::Formatter,
@@ -60,7 +62,7 @@ pub use url::Url;
 #[cfg(feature = "stylesheet-cache")]
 #[derive(Clone)]
 pub struct StylesheetCache {
-    entries: Arc<std::sync::Mutex<LruCache<String, String>>>,
+    entries: Arc<Mutex<LruCache<String, String>>>,
 }
 
 #[cfg(feature = "stylesheet-cache")]
@@ -69,12 +71,13 @@ impl StylesheetCache {
     #[must_use]
     pub fn new(size: std::num::NonZeroUsize) -> Self {
         StylesheetCache {
-            entries: Arc::new(std::sync::Mutex::new(LruCache::new(size))),
+            entries: Arc::new(Mutex::new(LruCache::new(size))),
         }
     }
 
-    fn lock(&self) -> std::sync::MutexGuard<'_, LruCache<String, String>> {
-        self.entries.lock().expect("Cache lock is poisoned")
+    // No user code runs under the lock, so the cache is consistent even if the lock is poisoned
+    fn lock(&self) -> MutexGuard<'_, LruCache<String, String>> {
+        self.entries.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
@@ -954,11 +957,6 @@ impl<'a> CssInliner<'a> {
     ///   - Missing stylesheet file;
     ///   - Remote stylesheet is not available;
     ///   - IO errors;
-    ///
-    /// # Panics
-    ///
-    /// This function may panic if external stylesheet cache lock is poisoned, i.e. another thread
-    /// using the same inliner panicked while resolving external stylesheets.
     #[inline]
     pub fn inline(&self, html: &str) -> Result<String> {
         let mut out = allocate_output_buffer(html);
@@ -975,11 +973,6 @@ impl<'a> CssInliner<'a> {
     ///   - Missing stylesheet file;
     ///   - Remote stylesheet is not available;
     ///   - IO errors;
-    ///
-    /// # Panics
-    ///
-    /// This function may panic if external stylesheet cache lock is poisoned, i.e. another thread
-    /// using the same inliner panicked while resolving external stylesheets.
     #[inline]
     pub fn inline_to<W: Write>(&self, html: &str, target: &mut W) -> Result<()> {
         self.inline_to_impl(html, None, target, InliningMode::Document, &|url| {
@@ -1004,11 +997,6 @@ impl<'a> CssInliner<'a> {
     ///   - Remote stylesheet is not available;
     ///   - IO errors;
     ///   - `keep_at_rules` is enabled;
-    ///
-    /// # Panics
-    ///
-    /// This function may panic if external stylesheet cache lock is poisoned, i.e. another thread
-    /// using the same inliner panicked while resolving external stylesheets.
     pub fn inline_fragment(&self, html: &str, css: &str) -> Result<String> {
         let mut out = allocate_output_buffer(html);
         self.inline_fragment_to(html, css, &mut out)?;
@@ -1026,11 +1014,6 @@ impl<'a> CssInliner<'a> {
     ///   - Remote stylesheet is not available;
     ///   - IO errors;
     ///   - `keep_at_rules` is enabled;
-    ///
-    /// # Panics
-    ///
-    /// This function may panic if external stylesheet cache lock is poisoned, i.e. another thread
-    /// using the same inliner panicked while resolving external stylesheets.
     pub fn inline_fragment_to<W: Write>(
         &self,
         html: &str,
@@ -1057,10 +1040,6 @@ impl<'a> CssInliner<'a> {
     /// # Errors
     ///
     /// Same as [`CssInliner::inline`].
-    ///
-    /// # Panics
-    ///
-    /// If the external stylesheet cache lock is poisoned.
     #[cfg(feature = "async")]
     pub async fn inline_async(&self, html: &str) -> Result<String> {
         let mut out = allocate_output_buffer(html);
@@ -1073,10 +1052,6 @@ impl<'a> CssInliner<'a> {
     /// # Errors
     ///
     /// Same as [`CssInliner::inline_to`].
-    ///
-    /// # Panics
-    ///
-    /// If the external stylesheet cache lock is poisoned.
     #[cfg(feature = "async")]
     pub async fn inline_to_async<W: Write>(&self, html: &str, target: &mut W) -> Result<()> {
         let stylesheets = self.fetch_stylesheets(html, InliningMode::Document).await?;
@@ -1091,10 +1066,6 @@ impl<'a> CssInliner<'a> {
     /// # Errors
     ///
     /// Same as [`CssInliner::inline_fragment`].
-    ///
-    /// # Panics
-    ///
-    /// If the external stylesheet cache lock is poisoned.
     #[cfg(feature = "async")]
     pub async fn inline_fragment_async(&self, html: &str, css: &str) -> Result<String> {
         let mut out = allocate_output_buffer(html);
@@ -1107,10 +1078,6 @@ impl<'a> CssInliner<'a> {
     /// # Errors
     ///
     /// Same as [`CssInliner::inline_fragment_to`].
-    ///
-    /// # Panics
-    ///
-    /// If the external stylesheet cache lock is poisoned.
     #[cfg(feature = "async")]
     pub async fn inline_fragment_to_async<W: Write>(
         &self,
@@ -1587,11 +1554,6 @@ impl Default for CssInliner<'_> {
 ///   - Missing stylesheet file;
 ///   - Remote stylesheet is not available;
 ///   - IO errors;
-///
-/// # Panics
-///
-/// This function may panic if external stylesheet cache lock is poisoned, i.e. another thread
-/// using the same inliner panicked while resolving external stylesheets.
 #[inline]
 pub fn inline(html: &str) -> Result<String> {
     CssInliner::default().inline(html)
@@ -1605,11 +1567,6 @@ pub fn inline(html: &str) -> Result<String> {
 ///   - Missing stylesheet file;
 ///   - Remote stylesheet is not available;
 ///   - IO errors;
-///
-/// # Panics
-///
-/// This function may panic if external stylesheet cache lock is poisoned, i.e. another thread
-/// using the same inliner panicked while resolving external stylesheets.
 #[inline]
 pub fn inline_to<W: Write>(html: &str, target: &mut W) -> Result<()> {
     CssInliner::default().inline_to(html, target)
@@ -1625,11 +1582,6 @@ pub fn inline_to<W: Write>(html: &str, target: &mut W) -> Result<()> {
 ///   - Missing stylesheet file;
 ///   - Remote stylesheet is not available;
 ///   - IO errors;
-///
-/// # Panics
-///
-/// This function may panic if external stylesheet cache lock is poisoned, i.e. another thread
-/// using the same inliner panicked while resolving external stylesheets.
 #[inline]
 pub fn inline_fragment(html: &str, css: &str) -> Result<String> {
     CssInliner::default().inline_fragment(html, css)
@@ -1643,11 +1595,6 @@ pub fn inline_fragment(html: &str, css: &str) -> Result<String> {
 ///   - Missing stylesheet file;
 ///   - Remote stylesheet is not available;
 ///   - IO errors;
-///
-/// # Panics
-///
-/// This function may panic if external stylesheet cache lock is poisoned, i.e. another thread
-/// using the same inliner panicked while resolving external stylesheets.
 #[inline]
 pub fn inline_fragment_to<W: Write>(html: &str, css: &str, target: &mut W) -> Result<()> {
     CssInliner::default().inline_fragment_to(html, css, target)
