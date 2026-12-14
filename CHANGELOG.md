@@ -13,6 +13,7 @@
 
 - **BREAKING**: implicit `lru` feature.
 - **BREAKING**: `StylesheetResolver::unsupported`.
+- **BREAKING**: `css_inline::error` module path. Use `css_inline::InlineError`.
 
 ### Fixed
 
