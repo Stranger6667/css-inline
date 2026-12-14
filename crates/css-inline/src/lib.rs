@@ -953,7 +953,6 @@ impl<'a> CssInliner<'a> {
     ///   - Missing stylesheet file;
     ///   - Remote stylesheet is not available;
     ///   - IO errors;
-    ///   - Internal CSS selector parsing error;
     ///
     /// # Panics
     ///
@@ -975,7 +974,6 @@ impl<'a> CssInliner<'a> {
     ///   - Missing stylesheet file;
     ///   - Remote stylesheet is not available;
     ///   - IO errors;
-    ///   - Internal CSS selector parsing error;
     ///
     /// # Panics
     ///
@@ -1004,7 +1002,6 @@ impl<'a> CssInliner<'a> {
     ///   - Missing stylesheet file;
     ///   - Remote stylesheet is not available;
     ///   - IO errors;
-    ///   - Internal CSS selector parsing error;
     ///   - `keep_at_rules` is enabled;
     ///
     /// # Panics
@@ -1027,7 +1024,6 @@ impl<'a> CssInliner<'a> {
     ///   - Missing stylesheet file;
     ///   - Remote stylesheet is not available;
     ///   - IO errors;
-    ///   - Internal CSS selector parsing error;
     ///   - `keep_at_rules` is enabled;
     ///
     /// # Panics
@@ -1590,7 +1586,6 @@ impl Default for CssInliner<'_> {
 ///   - Missing stylesheet file;
 ///   - Remote stylesheet is not available;
 ///   - IO errors;
-///   - Internal CSS selector parsing error;
 ///
 /// # Panics
 ///
@@ -1609,7 +1604,6 @@ pub fn inline(html: &str) -> Result<String> {
 ///   - Missing stylesheet file;
 ///   - Remote stylesheet is not available;
 ///   - IO errors;
-///   - Internal CSS selector parsing error;
 ///
 /// # Panics
 ///
@@ -1630,7 +1624,6 @@ pub fn inline_to<W: Write>(html: &str, target: &mut W) -> Result<()> {
 ///   - Missing stylesheet file;
 ///   - Remote stylesheet is not available;
 ///   - IO errors;
-///   - Internal CSS selector parsing error;
 ///
 /// # Panics
 ///
@@ -1649,7 +1642,6 @@ pub fn inline_fragment(html: &str, css: &str) -> Result<String> {
 ///   - Missing stylesheet file;
 ///   - Remote stylesheet is not available;
 ///   - IO errors;
-///   - Internal CSS selector parsing error;
 ///
 /// # Panics
 ///
