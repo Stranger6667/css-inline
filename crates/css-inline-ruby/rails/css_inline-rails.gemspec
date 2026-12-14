@@ -28,8 +28,9 @@ Gem::Specification.new do |spec|
   spec.required_ruby_version = ">= 3.2.0"
 
   spec.add_dependency "actionmailer", ">= 7.1"
-  # Released in lockstep, and a 0.x minor bump may break the API.
-  spec.add_dependency "css_inline", "~> #{CSSInline::Rails::VERSION.split(".").first(2).join(".")}.0"
+  # Released in lockstep: a 0.x minor bump may break the API, from 1.0 only a major bump does.
+  major, minor = CSSInline::Rails::VERSION.split(".")
+  spec.add_dependency "css_inline", (major == "0") ? "~> 0.#{minor}.0" : "~> #{major}.#{minor}"
   # Used read-only, to find `link` hrefs. Already present in any Rails app via
   # actionview -> rails-html-sanitizer -> loofah.
   spec.add_dependency "nokogiri", ">= 1.13"
