@@ -19,6 +19,17 @@ fn to_file_path(location: &str) -> Cow<'_, Path> {
     Cow::Borrowed(Path::new(location.trim_start_matches("file://")))
 }
 
+/// Whether `location` has the `http` or `https` scheme.
+fn is_http_url(location: &str) -> bool {
+    let location = location.as_bytes();
+    location
+        .get(..5)
+        .is_some_and(|scheme| scheme.eq_ignore_ascii_case(b"http:"))
+        || location
+            .get(..6)
+            .is_some_and(|scheme| scheme.eq_ignore_ascii_case(b"https:"))
+}
+
 fn unsupported(reason: &str) -> InlineError {
     std::io::Error::new(ErrorKind::Unsupported, reason).into()
 }
@@ -38,7 +49,7 @@ pub trait StylesheetResolver: Send + Sync {
     ///
     /// Any network or filesystem related error, or an error during response parsing.
     fn retrieve(&self, location: &str) -> Result<String> {
-        if location.starts_with("https") || location.starts_with("http") {
+        if is_http_url(location) {
             #[cfg(feature = "http")]
             {
                 self.retrieve_from_url(location)
@@ -178,7 +189,7 @@ impl StylesheetResolver for DefaultStylesheetResolver {
     #[cfg(feature = "async")]
     fn retrieve_async<'a>(&'a self, location: &'a str) -> RetrieveFuture<'a> {
         Box::pin(async move {
-            if !(location.starts_with("https") || location.starts_with("http")) {
+            if !is_http_url(location) {
                 #[cfg(target_family = "wasm")]
                 return self.retrieve(location);
                 #[cfg(not(target_family = "wasm"))]

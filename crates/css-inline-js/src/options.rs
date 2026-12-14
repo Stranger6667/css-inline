@@ -10,6 +10,18 @@ use napi_derive::napi;
 use std::io::{Error, ErrorKind};
 use std::{borrow::Cow, sync::Arc};
 
+/// Whether `location` has the `http` or `https` scheme.
+#[cfg(target_arch = "wasm32")]
+fn is_http_url(location: &str) -> bool {
+    let location = location.as_bytes();
+    location
+        .get(..5)
+        .is_some_and(|scheme| scheme.eq_ignore_ascii_case(b"http:"))
+        || location
+            .get(..6)
+            .is_some_and(|scheme| scheme.eq_ignore_ascii_case(b"https:"))
+}
+
 fn parse_url(url: Option<String>) -> std::result::Result<Option<css_inline::Url>, JsError> {
     Ok(if let Some(url) = url {
         Some(css_inline::Url::parse(url.as_str()).map_err(|error| UrlError { error, url })?)
@@ -229,9 +241,7 @@ impl TryFrom<Options> for css_inline::InlineOptions<'_> {
 
                 impl css_inline::StylesheetResolver for WasmResolver {
                     fn retrieve(&self, location: &str) -> css_inline::Result<String> {
-                        let message = if location.starts_with("https")
-                            || location.starts_with("http")
-                        {
+                        let message = if is_http_url(location) {
                             format!(
                                 "Loading remote stylesheets is not supported on WASM: {location}"
                             )
@@ -245,7 +255,7 @@ impl TryFrom<Options> for css_inline::InlineOptions<'_> {
                         location: &'a str,
                     ) -> css_inline::RetrieveFuture<'a> {
                         Box::pin(async move {
-                            if location.starts_with("https") || location.starts_with("http") {
+                            if is_http_url(location) {
                                 css_inline::DefaultStylesheetResolver::new()
                                     .retrieve_async(location)
                                     .await

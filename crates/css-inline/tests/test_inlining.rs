@@ -953,24 +953,28 @@ h2 { color: red; }
     );
 }
 
-#[test]
-fn missing_stylesheet() {
-    let html = r#"
+#[test_case("tests/missing.css"; "relative path")]
+#[test_case("httpdocs/missing.css"; "relative path starting with http")]
+#[test_case("https-assets/missing.css"; "relative path starting with https")]
+fn missing_stylesheet(href: &str) {
+    let html = format!(
+        r#"
 <html>
 <head>
-<link href="tests/missing.css" rel="stylesheet">
+<link href="{href}" rel="stylesheet">
 </head>
 <body>
 <h1>Big Text</h1>
 </body>
-</html>"#;
-    let inlined = inline(html);
+</html>"#
+    );
+    let inlined = inline(&html);
     #[cfg(feature = "file")]
     {
         let error = inlined.expect_err("Should be an error");
         assert_eq!(
             error.to_string(),
-            "Missing stylesheet file: tests/missing.css"
+            format!("Missing stylesheet file: {href}")
         );
         assert!(error.source().is_none());
     }
@@ -1007,23 +1011,26 @@ h2 { color: red; }
     );
 }
 
-#[test]
-fn remote_network_stylesheet() {
-    let html = r#"
+#[test_case("http"; "lowercase scheme")]
+#[test_case("HTTP"; "uppercase scheme")]
+fn remote_network_stylesheet(scheme: &str) {
+    let html = format!(
+        r#"
 <html>
 <head>
-<link href="http://127.0.0.1:1234/external.css" rel="stylesheet">
+<link href="{scheme}://127.0.0.1:1234/external.css" rel="stylesheet">
 <link rel="alternate" type="application/rss+xml" title="RSS" href="/rss.xml">
 <style>
-h2 { color: red; }
+h2 {{ color: red; }}
 </style>
 </head>
 <body>
 <h1>Big Text</h1>
 <h2>Smaller Text</h2>
 </body>
-</html>"#;
-    let inlined = inline(html);
+</html>"#
+    );
+    let inlined = inline(&html);
     assert_http(
         inlined,
         r#"<body>

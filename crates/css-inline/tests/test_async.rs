@@ -250,6 +250,17 @@ async fn default_resolver_rejects_http_error_status() {
 }
 
 #[tokio::test]
+#[cfg(feature = "file")]
+async fn default_resolver_reads_relative_paths_starting_with_http_from_disk() {
+    let html = r#"<link href="httpdocs/missing.css" rel="stylesheet"><h1>Big Text</h1>"#;
+    let error = CssInliner::default()
+        .inline_async(html)
+        .await
+        .expect_err("Should fail");
+    assert!(matches!(error, InlineError::MissingStylesheet { .. }));
+}
+
+#[tokio::test]
 async fn shortcuts_match_blocking_output() {
     let html = "<html><head><style>h1 { color: blue; }</style></head><body><h1>Big Text</h1></body></html>";
     let fragment = "<h1>Big Text</h1>";
