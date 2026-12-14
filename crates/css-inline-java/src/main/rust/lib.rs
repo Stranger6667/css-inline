@@ -70,7 +70,7 @@ impl Error {
     fn exception_class(&self) -> &'static JNIStr {
         match self {
             Error::Jni(_) => jni_str!("org/cssinline/CssInlineException"),
-            Error::Inline(css_inline::InlineError::MissingStyleSheet { .. }) => {
+            Error::Inline(css_inline::InlineError::MissingStylesheet { .. }) => {
                 jni_str!("org/cssinline/MissingStylesheetException")
             }
             Error::Inline(css_inline::InlineError::Io(_)) => jni_str!("org/cssinline/IoException"),
