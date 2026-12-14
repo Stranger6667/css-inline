@@ -41,13 +41,17 @@ pub type RetrieveFuture<'a> = Pin<Box<dyn Future<Output = Result<String>> + Send
 #[cfg(all(feature = "async", target_family = "wasm"))]
 pub type RetrieveFuture<'a> = Pin<Box<dyn Future<Output = Result<String>> + 'a>>;
 
-/// Way of resolving stylesheets from various sources.
+/// Loads external stylesheets. Set a custom one with
+/// [`InlineOptions::resolver`](crate::InlineOptions::resolver).
 pub trait StylesheetResolver: Send + Sync {
-    /// Retrieve a stylesheet from a network or local filesystem location.
+    /// Load the stylesheet at `location`, an absolute URL or a filesystem path. Calls
+    /// [`retrieve_from_url`](Self::retrieve_from_url) for `http` and `https` URLs and
+    /// [`retrieve_from_path`](Self::retrieve_from_path) for everything else.
     ///
     /// # Errors
     ///
-    /// Any network or filesystem related error, or an error during response parsing.
+    /// Returns an error if loading fails, or if the Cargo feature for that kind of location
+    /// (`http` or `file`) is disabled.
     fn retrieve(&self, location: &str) -> Result<String> {
         if is_http_url(location) {
             #[cfg(feature = "http")]
@@ -78,21 +82,23 @@ pub trait StylesheetResolver: Send + Sync {
             }
         }
     }
-    /// Retrieve a stylesheet from a network location.
+    /// Load the stylesheet at an `http` or `https` URL.
     ///
     /// # Errors
     ///
-    /// Any network-related error, or an error during response parsing.
+    /// Returns an error if fetching fails. The default implementation always returns an
+    /// [`InlineError::Io`] error of kind `Unsupported`.
     fn retrieve_from_url(&self, url: &str) -> Result<String> {
         Err(unsupported(&format!(
             "Loading external URLs is not supported: {url}"
         )))
     }
-    /// Retrieve a stylesheet from the local filesystem.
+    /// Load the stylesheet at a filesystem path or `file://` URL.
     ///
     /// # Errors
     ///
-    /// Any filesystem-related error.
+    /// Returns [`InlineError::MissingStylesheet`] if the file does not exist and
+    /// [`InlineError::Io`] if reading it fails.
     fn retrieve_from_path(&self, path: &str) -> Result<String> {
         let path = to_file_path(path);
         std::fs::read_to_string(&path).map_err(|error| match error.kind() {
@@ -107,11 +113,12 @@ pub trait StylesheetResolver: Send + Sync {
             _ => InlineError::Io(error),
         })
     }
-    /// Non-blocking version of [`StylesheetResolver::retrieve`]. Calls it by default.
+    /// Non-blocking version of [`StylesheetResolver::retrieve`]. The default implementation calls
+    /// the blocking `retrieve`; override it to keep the executor free.
     ///
     /// # Errors
     ///
-    /// Any network or filesystem related error, or an error during response parsing.
+    /// Same as [`StylesheetResolver::retrieve`].
     #[cfg(feature = "async")]
     fn retrieve_async<'a>(&'a self, location: &'a str) -> RetrieveFuture<'a> {
         Box::pin(async move { self.retrieve(location) })
@@ -152,7 +159,8 @@ fn async_client() -> reqwest::Result<reqwest::Client> {
     reqwest::Client::builder().build()
 }
 
-/// Default stylesheet resolver.
+/// The resolver inliners use unless [`InlineOptions::resolver`](crate::InlineOptions::resolver)
+/// sets another one.
 #[derive(Debug, Default)]
 pub struct DefaultStylesheetResolver {
     _private: (),
