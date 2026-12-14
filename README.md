@@ -307,7 +307,7 @@ fn main() -> css_inline::Result<()> {
 }
 ```
 
-To control how `css-inline` fetches external stylesheets, implement `StylesheetResolver`. Override `retrieve`, or only `retrieve_from_url` / `retrieve_from_path`. The trait's default `unsupported` method builds an `InlineError::Io` with `std::io::ErrorKind::Unsupported` for locations your resolver rejects:
+To control how `css-inline` fetches external stylesheets, implement `StylesheetResolver`. Override `retrieve`, or only `retrieve_from_url` / `retrieve_from_path`:
 
 ```rust
 #[derive(Debug, Default)]
@@ -315,7 +315,11 @@ pub struct CustomStylesheetResolver;
 
 impl css_inline::StylesheetResolver for CustomStylesheetResolver {
     fn retrieve(&self, location: &str) -> css_inline::Result<String> {
-        Err(self.unsupported("External stylesheets are not supported"))
+        Err(std::io::Error::new(
+            std::io::ErrorKind::Unsupported,
+            "External stylesheets are not supported",
+        )
+        .into())
     }
 }
 

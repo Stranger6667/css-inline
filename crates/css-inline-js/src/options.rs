@@ -6,6 +6,8 @@ use napi::{
 };
 #[cfg(not(target_arch = "wasm32"))]
 use napi_derive::napi;
+#[cfg(target_arch = "wasm32")]
+use std::io::{Error, ErrorKind};
 use std::{borrow::Cow, sync::Arc};
 
 fn parse_url(url: Option<String>) -> std::result::Result<Option<css_inline::Url>, JsError> {
@@ -236,7 +238,7 @@ impl TryFrom<Options> for css_inline::InlineOptions<'_> {
                         } else {
                             format!("Loading local files is not supported on WASM: {location}")
                         };
-                        Err(self.unsupported(&message))
+                        Err(Error::new(ErrorKind::Unsupported, message).into())
                     }
                     fn retrieve_async<'a>(
                         &'a self,

@@ -12,6 +12,7 @@
 ### Removed
 
 - **BREAKING**: implicit `lru` feature.
+- **BREAKING**: `StylesheetResolver::unsupported`.
 
 ## [0.28.0] - 2026-12-14
 
