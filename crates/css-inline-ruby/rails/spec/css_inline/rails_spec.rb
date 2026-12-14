@@ -102,16 +102,32 @@ RSpec.describe CSSInline::Rails do
   end
 
   describe "gemspec" do
-    subject(:spec) { Gem::Specification.load(File.expand_path("../../css_inline-rails.gemspec", __dir__)) }
+    subject(:spec) do
+      path = File.expand_path("../../css_inline-rails.gemspec", __dir__)
+      # Evaluated directly: `Gem::Specification.load` caches by path, which would ignore a replaced VERSION
+      eval(File.read(path), binding, path) # rubocop:disable Security/Eval
+    end
 
     def requirement(name)
       spec.dependencies.find { |dep| dep.name == name }.requirement.to_s
     end
 
-    it "pins css_inline to its own minor version" do
-      minor = CSSInline::Rails::VERSION.split(".").first(2).join(".")
+    def with_version(version)
+      original = CSSInline::Rails::VERSION
+      CSSInline::Rails.send(:remove_const, :VERSION)
+      CSSInline::Rails.const_set(:VERSION, version)
+      yield
+    ensure
+      CSSInline::Rails.send(:remove_const, :VERSION)
+      CSSInline::Rails.const_set(:VERSION, original)
+    end
 
-      expect(requirement("css_inline")).to eq("~> #{minor}.0")
+    it "pins css_inline to its own minor version before 1.0" do
+      with_version("0.28.0") { expect(requirement("css_inline")).to eq("~> 0.28.0") }
+    end
+
+    it "accepts later css_inline minor versions from 1.0" do
+      with_version("1.2.0") { expect(requirement("css_inline")).to eq("~> 1.2") }
     end
 
     it "requires the oldest Rails that CI tests" do
