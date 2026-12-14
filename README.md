@@ -91,7 +91,7 @@ For library-only use, list the features you need:
 css-inline = { version = "0.28", default-features = false, features = ["http", "file", "stylesheet-cache"] }
 ```
 
-Without `http` and `file`, `css-inline` returns an error for any `link` stylesheet it cannot load.
+Without `http` or `file`, a `link` stylesheet of that kind fails with an `InlineError::Io` error of kind `Unsupported`. `StylesheetResolver::retrieve_from_path` reads files without the `file` feature when called directly.
 
 ## Usage
 
