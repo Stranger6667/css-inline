@@ -151,10 +151,6 @@ impl Sink {
         self.push_node(NodeData::Comment { text })
     }
 
-    fn push_processing_instruction(&self, target: StrTendril, data: StrTendril) -> NodeId {
-        self.push_node(NodeData::ProcessingInstruction { target, data })
-    }
-
     fn push_doctype(&self, name: StrTendril) -> NodeId {
         self.push_node(NodeData::Doctype { name })
     }
@@ -273,8 +269,8 @@ impl TreeSink for Sink {
         self.push_comment(text)
     }
 
-    fn create_pi(&self, target: StrTendril, data: StrTendril) -> NodeId {
-        self.push_processing_instruction(target, data)
+    fn create_pi(&self, _target: StrTendril, _data: StrTendril) -> NodeId {
+        unreachable!("HTML parsing never creates processing instructions")
     }
 
     /// Append a node as the last child of the given node.

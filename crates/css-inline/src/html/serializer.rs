@@ -342,9 +342,6 @@ impl<'a> Sink<'a> {
             NodeData::Doctype { name } => serializer.write_doctype(name),
             NodeData::Text { text } => serializer.write_text(text),
             NodeData::Comment { text } => serializer.write_comment(text),
-            NodeData::ProcessingInstruction { target, data } => {
-                serializer.write_processing_instruction(target, data)
-            }
         }
     }
 }
@@ -710,19 +707,6 @@ impl<'a, W: Write, V: VariableScope> HtmlSerializer<'a, W, V> {
     fn write_doctype(&mut self, name: &str) -> Result<(), InlineError> {
         self.writer.write_all(b"<!DOCTYPE ")?;
         self.writer.write_all(name.as_bytes())?;
-        self.writer.write_all(b">")?;
-        Ok(())
-    }
-
-    fn write_processing_instruction(
-        &mut self,
-        target: &str,
-        data: &str,
-    ) -> Result<(), InlineError> {
-        self.writer.write_all(b"<?")?;
-        self.writer.write_all(target.as_bytes())?;
-        self.writer.write_all(b" ")?;
-        self.writer.write_all(data.as_bytes())?;
         self.writer.write_all(b">")?;
         Ok(())
     }
