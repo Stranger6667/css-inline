@@ -227,7 +227,10 @@ impl<'i> TreeSink for Sink<'i> {
         Self: 'a;
 
     fn finish(self) -> Document<'i> {
-        self.document.into_inner()
+        let mut document = self.document.into_inner();
+        // The node list outlives parsing, and its growth can leave half of it unused
+        document.nodes.shrink_to_fit();
+        document
     }
 
     fn parse_error(&self, _msg: Cow<'static, str>) {}
