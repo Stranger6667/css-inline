@@ -1237,8 +1237,9 @@ h2 { color: red; }
     );
 }
 
-#[test]
-fn file_scheme() {
+#[test_case("file://tests/"; "directory")]
+#[test_case("file://tests/with%20space/"; "percent-encoded directory")]
+fn file_scheme(base_url: &str) {
     let html = r#"
 <html>
 <head>
@@ -1253,7 +1254,7 @@ h2 { color: red; }
 <h2>Smaller Text</h2>
 </body>
 </html>"#;
-    let options = InlineOptions::default().base_url(Url::parse("file://tests/").unwrap());
+    let options = InlineOptions::default().base_url(Url::parse(base_url).unwrap());
     let inliner = CssInliner::new(options);
     let inlined = inliner.inline(html);
     assert_file(

@@ -1,12 +1,13 @@
 use crate::{InlineError, Result};
+use percent_encoding::percent_decode_str;
 use std::{borrow::Cow, io::ErrorKind, path::Path};
 #[cfg(feature = "async")]
 use std::{future::Future, pin::Pin};
 
 /// Turn a `file://` URL into a filesystem path.
 ///
-/// Percent-decodes the path and handles Windows drive letters. URLs with a host
-/// (e.g. `file://relative-dir/`) keep the legacy prefix-stripping behavior.
+/// Percent-decodes the path and handles Windows drive letters. In URLs with a host
+/// (e.g. `file://relative-dir/`), the host is the first segment of a relative path.
 fn to_file_path(location: &str) -> Cow<'_, Path> {
     #[cfg(any(unix, windows, target_os = "redox", target_os = "wasi"))]
     if let Ok(url) = url::Url::parse(location) {
@@ -16,7 +17,11 @@ fn to_file_path(location: &str) -> Cow<'_, Path> {
             }
         }
     }
-    Cow::Borrowed(Path::new(location.trim_start_matches("file://")))
+    let path = location.trim_start_matches("file://");
+    match percent_decode_str(path).decode_utf8() {
+        Ok(Cow::Owned(decoded)) => Cow::Owned(decoded.into()),
+        _ => Cow::Borrowed(Path::new(path)),
+    }
 }
 
 /// Whether `location` has the `http` or `https` scheme.
