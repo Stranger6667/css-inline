@@ -1346,7 +1346,7 @@ impl<'a> CssInliner<'a> {
             document.nodes.len(),
             document.elements.len(),
         );
-        // This cache is unused but required in the `selectors` API
+        // Shared by all rules; selector-specific entries are reset as each selector is dropped
         let mut caches = SelectorCaches::default();
         for (rule_id, rule) in rule_list.iter().enumerate() {
             let (start, end) = rule.declarations;

@@ -509,6 +509,25 @@ fn nth_child_of_selector() {
 }
 
 #[test]
+fn nth_child_of_selector_in_several_rules() {
+    assert_inlined_any_size!(
+        style = ":is(button, div):nth-last-child(odd of button) { a: 1; } :is(button, div):nth-last-child(odd of :first-of-type) { b: 2; }",
+        body = "<button>x</button><div>x</div>",
+        expected = r#"<button style="a: 1;">x</button><div style="b: 2;">x</div>"#
+    )
+}
+
+#[test]
+fn has_in_several_rules() {
+    let html = r#"<!DOCTYPE html><html><head><style>:has(div){a:1} :has(> div){b:2}</style></head><body><div>x</div></body></html>"#;
+    let inlined = css_inline::inline(html).unwrap();
+    assert_eq!(
+        inlined,
+        r#"<!DOCTYPE html><html style="a: 1;"><head></head><body style="a: 1;b: 2;"><div>x</div></body></html>"#
+    )
+}
+
+#[test]
 fn has_nested_is_ignored() {
     // `:has()` inside `:has()` is invalid CSS, so only that rule is skipped
     assert_inlined_any_size!(
