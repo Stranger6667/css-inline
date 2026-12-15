@@ -1305,6 +1305,9 @@ impl<'a> CssInliner<'a> {
             stylesheet_start = end;
         }
         let mut layers = rule_parser.into_layers();
+        // Both lists live until serialization, and their capacity is estimated from the CSS size
+        declarations.shrink_to_fit();
+        rule_list.shrink_to_fit();
         if let (Some(parsed), Some(extra_css)) = (parsed_extra_css, &self.options.extra_css) {
             // Rules point into the combined CSS when it holds the copy, as offsets are taken there.
             let source = if copy_extra_css {
