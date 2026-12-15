@@ -2787,6 +2787,21 @@ fn apply_height_attribute_img() {
     assert!(result.contains(r#"style="height: 50px;""#));
 }
 
+#[test_case("table{WIDTH:100px}", r#"width="100""#; "uppercase width")]
+#[test_case("table{Width:100px}", r#"width="100""#; "mixed case width")]
+#[test_case("table{HEIGHT:40px}", r#"height="40""#; "uppercase height")]
+#[test_case("table{Height:40px}", r#"height="40""#; "mixed case height")]
+fn apply_dimension_attributes_case_insensitive_property(css: &str, expected: &str) {
+    let inliner = CssInliner::options()
+        .apply_width_attributes(true)
+        .apply_height_attributes(true)
+        .build();
+    let html =
+        format!("<html><head><style>{css}</style></head><body><table></table></body></html>");
+    let result = inliner.inline(&html).unwrap();
+    assert!(result.contains(expected), "{result}");
+}
+
 #[test]
 fn apply_both_dimension_attributes_img() {
     let inliner = CssInliner::options()
