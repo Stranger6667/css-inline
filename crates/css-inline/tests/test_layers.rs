@@ -568,3 +568,13 @@ fn keep_at_rules_with_extra_css_layers(
         )
     );
 }
+
+#[test_case("@media screen; p { color: red }"; "media without block")]
+#[test_case("@layer a.; p { color: red }"; "invalid layer name")]
+fn invalid_at_rule_without_block_is_skipped(style: &str) {
+    assert_inlined!(
+        style = style,
+        body = "<p></p>",
+        expected = r#"<p style="color: red;"></p>"#
+    )
+}
