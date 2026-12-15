@@ -7,6 +7,10 @@
 - Relative stylesheet paths starting with `http`, such as `httpdocs/main.css`, loaded over the network instead of from disk.
 - Stylesheet URLs with an uppercase scheme, such as `HTTP://example.com/main.css`, read from disk instead of loaded over the network.
 
+### Performance
+
+- Up to 14% lower peak memory when inlining documents with multi-line text, such as large `<style>` tags.
+
 ## [0.28.0] - 2026-12-14
 
 ### Added
