@@ -333,6 +333,24 @@ impl<'a> Sink<'a> {
                     }
                 }
 
+                // The parser drops one newline right after these start tags, so a leading newline
+                // in the content needs another one in front to survive a re-parse.
+                if element.name.ns == ns!(html)
+                    && matches!(
+                        element.name.local,
+                        local_name!("pre") | local_name!("textarea") | local_name!("listing")
+                    )
+                {
+                    if let Some(NodeData::Text { text }) = self.document[self.node]
+                        .first_child
+                        .map(|child| &self.document[child].data)
+                    {
+                        if text.as_str(self.document.input).starts_with('\n') {
+                            serializer.write_newline()?;
+                        }
+                    }
+                }
+
                 self.serialize_children(serializer)?;
 
                 serializer.end_elem(&element.name)?;
@@ -683,6 +701,11 @@ impl<'a, W: Write, V: VariableScope> HtmlSerializer<'a, W, V> {
         } else {
             self.writer.write_all(text.as_bytes())?;
         }
+        Ok(())
+    }
+
+    fn write_newline(&mut self) -> Result<(), InlineError> {
+        self.writer.write_all(b"\n")?;
         Ok(())
     }
 
