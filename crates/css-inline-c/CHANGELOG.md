@@ -5,6 +5,7 @@
 ### Fixed
 
 - An unclosed block, string or comment in one `<style>` tag or stylesheet hiding the CSS that follows it.
+- `width` and `height` attributes missing when the stylesheet writes the property name in uppercase, such as `WIDTH: 100px`.
 - Relative stylesheet paths starting with `http`, such as `httpdocs/main.css`, loaded over the network instead of from disk.
 - `width` and `height` attributes missing for `auto !important` and uppercase units, such as `100PX`.
 - Stylesheet URLs with an uppercase scheme, such as `HTTP://example.com/main.css`, read from disk instead of loaded over the network.

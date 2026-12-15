@@ -116,7 +116,7 @@ fn find_style_value<'a>(styles: ElementStyles<'a>, property: &str) -> Option<&'a
     styles
         .iter()
         .rev()
-        .find(|(name, _)| *name == property)
+        .find(|(name, _)| name.eq_ignore_ascii_case(property))
         .map(|(_, value)| value)
 }
 
