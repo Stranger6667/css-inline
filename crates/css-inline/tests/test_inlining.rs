@@ -1662,6 +1662,30 @@ fn non_ascii_attributes_and_styles(html: &str, css: &str, expected: &str) {
     assert_eq!(inlined, expected);
 }
 
+#[test_case("<pre>\n\nx</pre>", "<pre>\n\nx</pre>"; "pre leading blank line")]
+#[test_case("<pre>\nx</pre>", "<pre>x</pre>"; "pre leading newline")]
+#[test_case("<pre>x\n</pre>", "<pre>x\n</pre>"; "pre without leading newline")]
+#[test_case("<pre></pre>", "<pre></pre>"; "pre empty")]
+#[test_case("<pre>\n</pre>", "<pre></pre>"; "pre only newline")]
+#[test_case("<pre>\n\n</pre>", "<pre>\n\n</pre>"; "pre only blank line")]
+#[test_case("<pre>\r\n\r\nx</pre>", "<pre>\n\nx</pre>"; "pre leading blank line with crlf")]
+#[test_case("<pre>\n\nx&amp;y</pre>", "<pre>\n\nx&amp;y</pre>"; "pre leading blank line with entity")]
+#[test_case("<textarea>\n\nx</textarea>", "<textarea>\n\nx</textarea>"; "textarea leading blank line")]
+#[test_case("<textarea>x</textarea>", "<textarea>x</textarea>"; "textarea without leading newline")]
+#[test_case("<textarea></textarea>", "<textarea></textarea>"; "textarea empty")]
+#[test_case("<listing>\n\nx</listing>", "<listing>\n\nx</listing>"; "listing leading blank line")]
+#[test_case("<listing>x</listing>", "<listing>x</listing>"; "listing without leading newline")]
+#[test_case("<listing></listing>", "<listing></listing>"; "listing empty")]
+fn leading_newline_in_pre_textarea_listing(body: &str, expected: &str) {
+    let html = format!("<html><head></head><body>{body}</body></html>");
+    let inlined = inline(&html).unwrap();
+    assert_eq!(
+        inlined,
+        format!("<html><head></head><body>{expected}</body></html>")
+    );
+    assert_eq!(inline(&inlined).unwrap(), inlined);
+}
+
 #[test]
 fn inline_fragment_empty() {
     let inlined = css_inline::inline_fragment("", "").unwrap();
