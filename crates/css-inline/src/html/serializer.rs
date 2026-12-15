@@ -8,7 +8,7 @@ use super::{
     },
     DocumentStyleMap, InliningMode,
 };
-use crate::{html::ElementStyleMap, parser, InlineError, Url};
+use crate::{html::ElementStyles, parser, InlineError, Url};
 use html5ever::{local_name, ns, tendril::StrTendril, LocalName, QualName};
 use memchr::{memchr, memchr3_iter, memmem};
 use smallvec::{smallvec, SmallVec};
@@ -113,12 +113,12 @@ fn extract_dimension_value(value: &str, allow_percent: bool) -> Option<Dimension
 
 /// Find a style property value from stylesheet rules (not pre-existing inline styles).
 #[inline]
-fn find_style_value<'a>(styles: &'a ElementStyleMap<'_>, property: &str) -> Option<&'a str> {
+fn find_style_value<'a>(styles: ElementStyles<'a>, property: &str) -> Option<&'a str> {
     styles
         .iter()
         .rev()
-        .find(|(name, _, _)| *name == property)
-        .map(|(_, _, value)| *value)
+        .find(|(name, _)| *name == property)
+        .map(|(_, value)| value)
 }
 
 /// Find a property value in an element's inline `style` attribute (last declaration wins).
@@ -471,13 +471,7 @@ impl<'a, W: Write, V: VariableScope> HtmlSerializer<'a, W, V> {
         // The map is detached from `self` while borrowed. An error aborts serialization, so only
         // the success path puts it back.
         let mut all_styles = std::mem::take(&mut self.styles);
-        let mut styles = style_node_id
-            .and_then(|node_id| all_styles.get_mut(node_id))
-            .map(|styles| {
-                // Sort by specificity for consistent output order
-                styles.sort_unstable_by_key(|a| a.1);
-                &*styles
-            });
+        let mut styles = style_node_id.and_then(|node_id| all_styles.sorted(node_id));
 
         // Elements with `data-css-inline="ignore"` keep their URLs as written.
         let rewrite_urls_against = self
@@ -500,7 +494,7 @@ impl<'a, W: Write, V: VariableScope> HtmlSerializer<'a, W, V> {
                 if apply_width_attributes && !attrs.contains(local_name!("width")) {
                     if let Some(dim) = effective_dimension(
                         style_attr.and_then(|s| find_inline_style_value(s, "width")),
-                        styles.as_ref().and_then(|s| find_style_value(s, "width")),
+                        styles.and_then(|s| find_style_value(s, "width")),
                     )
                     .and_then(|v| extract_dimension_value(v, allow_percent))
                     {
@@ -512,7 +506,7 @@ impl<'a, W: Write, V: VariableScope> HtmlSerializer<'a, W, V> {
                 if apply_height_attributes && !attrs.contains(local_name!("height")) {
                     if let Some(dim) = effective_dimension(
                         style_attr.and_then(|s| find_inline_style_value(s, "height")),
-                        styles.as_ref().and_then(|s| find_style_value(s, "height")),
+                        styles.and_then(|s| find_style_value(s, "height")),
                     )
                     .and_then(|v| extract_dimension_value(v, allow_percent))
                     {
@@ -845,7 +839,7 @@ fn write_attribute_value<Wr: Write>(writer: &mut Wr, text: &str) -> Result<(), I
 fn write_style_attribute_value<Wr: Write, V: VariableScope>(
     writer: &mut Wr,
     value: &StrTendril,
-    styles: Option<&ElementStyleMap<'_>>,
+    styles: Option<ElementStyles<'_>>,
     inlining_ignored: bool,
     style_buffer: &mut SmallVec<[Vec<u8>; 8]>,
     minify_css: bool,
@@ -881,7 +875,7 @@ fn write_style_attribute_value<Wr: Write, V: VariableScope>(
             merge_styles(
                 writer,
                 value,
-                &ElementStyleMap::new(),
+                ElementStyles::default(),
                 style_buffer,
                 minify_css,
                 variables,
@@ -895,17 +889,17 @@ fn write_style_attribute_value<Wr: Write, V: VariableScope>(
 /// Write a `style` attribute for an element that has inlined styles but no `style` attribute.
 fn write_style_attribute<Wr: Write, V: VariableScope>(
     writer: &mut Wr,
-    styles: &ElementStyleMap<'_>,
+    styles: ElementStyles<'_>,
     minify_css: bool,
     variables: &mut V,
 ) -> Result<(), InlineError> {
-    for (property, _, value) in styles {
+    for (property, value) in styles.iter() {
         variables.define(property.as_bytes(), value.as_bytes());
     }
     variables.finish_definitions();
     // The attribute opens with the first declaration that is written.
     let mut opened = false;
-    for (property, _, value) in styles {
+    for (property, value) in styles.iter() {
         let prefix: &[u8] = if !opened {
             b" style=\""
         } else if minify_css {
@@ -1211,7 +1205,7 @@ fn is_css_name_byte(byte: u8) -> bool {
 fn merge_styles<Wr: Write, V: VariableScope>(
     writer: &mut Wr,
     current_style: &StrTendril,
-    new_styles: &ElementStyleMap<'_>,
+    new_styles: ElementStyles<'_>,
     declarations_buffer: &mut SmallVec<[Vec<u8>; 8]>,
     minify_css: bool,
     variables: &mut V,
@@ -1256,7 +1250,7 @@ fn merge_styles<Wr: Write, V: VariableScope>(
     } else {
         STYLE_SEPARATOR
     };
-    for (property, _, value) in new_styles {
+    for (property, value) in new_styles.iter() {
         match (
             parser::strip_important(value),
             declarations_buffer
