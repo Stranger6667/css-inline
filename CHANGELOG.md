@@ -36,6 +36,7 @@
 - Up to 18% lower peak memory when inlining large documents.
 - Up to 8% lower peak memory when inlining documents with many attributes.
 - Up to 6% lower peak memory when inlining documents with large stylesheets.
+- Up to 15% lower peak memory when inlining documents where rules match many elements.
 - Up to 41% lower peak memory when inlining small documents.
 
 ## [0.28.0] - 2026-12-14

@@ -1338,7 +1338,11 @@ impl<'a> CssInliner<'a> {
             .map(|state| compute_rule_chunk_indices(&rule_list, &raw_styles, &state.chunks))
             .unwrap_or_default();
         // Vec indexed by NodeId for O(1) access instead of hash lookups
-        let mut styles = html::DocumentStyleMap::new(document.nodes.len(), document.elements.len());
+        let mut styles = html::DocumentStyleMap::new(
+            &declarations,
+            document.nodes.len(),
+            document.elements.len(),
+        );
         // This cache is unused but required in the `selectors` API
         let mut caches = SelectorCaches::default();
         for (rule_id, rule) in rule_list.iter().enumerate() {
@@ -1374,41 +1378,49 @@ impl<'a> CssInliner<'a> {
                         }
                         // Iterate over pairs of property name & value
                         // Example: `padding`, `0`
-                        for (name, value) in &declarations[start..end] {
+                        for (declaration, (name, value)) in
+                            (start..end).zip(&declarations[start..end])
+                        {
                             let prop_name = name.as_ref();
+                            let new = html::StyleEntry {
+                                declaration: u32::try_from(declaration)
+                                    .expect("Too many declarations"),
+                                name_length: u32::try_from(prop_name.len())
+                                    .expect("Property name is too long"),
+                                precedence,
+                            };
                             // Linear search for existing property
-                            if let Some(idx) =
-                                element_styles.iter().position(|(n, _, _)| *n == prop_name)
-                            {
-                                let entry = &mut element_styles[idx];
+                            if let Some(entry) = element_styles.iter_mut().find(|entry| {
+                                entry.name_length == new.name_length
+                                    && declarations[entry.declaration as usize].0.as_ref()
+                                        == prop_name
+                            }) {
                                 let new_important = parser::strip_important(value).is_some();
-                                let old_important = parser::strip_important(entry.2).is_some();
+                                let old_important = parser::strip_important(
+                                    declarations[entry.declaration as usize].1,
+                                )
+                                .is_some();
                                 match (new_important, old_important) {
                                     // Both normal; the later layer, then the higher specificity wins.
                                     (false, false) => {
-                                        if entry.1 <= precedence {
-                                            entry.1 = precedence;
-                                            entry.2 = *value;
+                                        if entry.precedence <= precedence {
+                                            *entry = new;
                                         }
                                     }
                                     // Both important; the earlier layer, then the higher specificity wins.
                                     (true, true) => {
-                                        if reversed(entry.1) <= reversed(precedence) {
-                                            entry.1 = precedence;
-                                            entry.2 = *value;
+                                        if reversed(entry.precedence) <= reversed(precedence) {
+                                            *entry = new;
                                         }
                                     }
                                     // Only the new value is important; it wins.
-                                    (true, false) => {
-                                        entry.1 = precedence;
-                                        entry.2 = *value;
-                                    }
+                                    (true, false) => *entry = new,
                                     // The old value is important and the new one is not; keep
                                     // the old value.
                                     (false, true) => {}
                                 }
                             } else {
-                                element_styles.push((prop_name, precedence, *value));
+                                element_styles.push(new);
                             }
                         }
                     }
