@@ -9,7 +9,7 @@ release COMPONENT VERSION:
   VERSION="{{VERSION}}"
   [ -z "$(git status --porcelain)" ] || { echo "working tree is not clean"; exit 1; }
   case "$C" in
-    rust)       CL=CHANGELOG.md;                     FILES=(crates/css-inline/Cargo.toml README.md) ;;
+    rust)       CL=CHANGELOG.md;                     FILES=(crates/css-inline/Cargo.toml crates/css-inline-cli/Cargo.toml README.md) ;;
     c)          CL=crates/css-inline-c/CHANGELOG.md;          FILES=(crates/css-inline-c/Cargo.toml) ;;
     python)     CL=crates/css-inline-python/CHANGELOG.md;     FILES=(crates/css-inline-python/Cargo.toml) ;;
     java)       CL=crates/css-inline-java/CHANGELOG.md; FILES=(crates/css-inline-java/Cargo.toml crates/css-inline-java/build.gradle crates/css-inline-java/README.md) ;;
@@ -48,6 +48,11 @@ release COMPONENT VERSION:
     sed -i "/^\[Unreleased\]: /a [${VERSION}]: https://github.com/Stranger6667/css-inline/compare/${ref}...${C}-v${VERSION}" "$1"
   }
   bump_changelog "$CL"
+  if [ "$C" = rust ]; then
+    # The CLI ships from the same tag and requires the core release it was built with.
+    sed -i -E "s/^(css-inline = \{ path = \"..\/css-inline\", version = \")[^\"]+/\1${VERSION}/" crates/css-inline-cli/Cargo.toml
+    grep -qF "css-inline = { path = \"../css-inline\", version = \"${VERSION}\" }" crates/css-inline-cli/Cargo.toml || { echo "css-inline pin not bumped to ${VERSION}"; exit 1; }
+  fi
   if [ "$C" = ruby ]; then
     # The Rails wrapper ships from the same tag, right after `css_inline`, at
     # its version, whatever a Rails-only release left in `version.rb`.

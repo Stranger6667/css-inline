@@ -81,14 +81,13 @@ Cargo features:
 | `http` | yes | Loading remote stylesheets over `http(s)` (pulls in `reqwest`) |
 | `file` | yes | Loading stylesheets from the local filesystem |
 | `stylesheet-cache` | yes | `StylesheetCache` and the `cache` option (pulls in `lru`) |
-| `cli` | yes | The `css-inline` binary (pulls in `lexopt`) |
 | `async` | no | Non-blocking `*_async` inlining functions and `StylesheetResolver::retrieve_async` |
 
-For library-only use, list the features you need:
+To leave out the HTTP client, list the features you need:
 
 ```toml
 [dependencies]
-css-inline = { version = "0.28", default-features = false, features = ["http", "file", "stylesheet-cache"] }
+css-inline = { version = "0.28", default-features = false, features = ["file", "stylesheet-cache"] }
 ```
 
 Without `http` or `file`, a `link` stylesheet of that kind fails with an `InlineError::Io` error of kind `Unsupported`.
@@ -428,9 +427,9 @@ The harness is [`crates/css-inline/benches/inliner.rs`](https://github.com/Stran
 Download a prebuilt binary for Linux, macOS or Windows from [GitHub Releases](https://github.com/Stranger6667/css-inline/releases), or install it with `cargo`:
 
 ```text
-cargo binstall css-inline
+cargo binstall css-inline-cli
 # or build from source
-cargo install css-inline
+cargo install css-inline-cli
 ```
 
 ### Usage
