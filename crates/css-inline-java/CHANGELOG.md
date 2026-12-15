@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- Wrong value inlined when declarations of one property differ in letter case, such as `color` and `COLOR`.
 - An unclosed block, string or comment in one `<style>` tag or stylesheet hiding the CSS that follows it.
 - `width` and `height` attributes missing when the stylesheet writes the property name in uppercase, such as `WIDTH: 100px`.
 - Relative stylesheet paths starting with `http`, such as `httpdocs/main.css`, loaded over the network instead of from disk.

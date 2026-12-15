@@ -1279,7 +1279,9 @@ fn merge_styles<Wr: Write, V: VariableScope>(
                 .iter_mut()
                 .take(parsed_declarations_count)
                 .find(|style| {
-                    style.starts_with(property.as_bytes())
+                    style
+                        .get(..property.len())
+                        .is_some_and(|name| parser::is_same_property(name, property.as_bytes()))
                         && style.get(property.len()..property.len().saturating_add(sep.len()))
                             == Some(sep)
                 }),
@@ -1295,6 +1297,7 @@ fn merge_styles<Wr: Write, V: VariableScope>(
                     .is_some();
                 if !inline_important {
                     buffer.truncate(property.len().saturating_add(sep.len()));
+                    buffer[..property.len()].copy_from_slice(property.as_bytes());
                     write_declaration_value(buffer, value)?;
                     buffer.extend_from_slice(b" !important");
                 }
