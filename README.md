@@ -462,6 +462,20 @@ Articles on how this library was built and how it works:
 - [Rust crate](https://dygalo.dev/blog/rust-for-a-pythonista-2/)
 - [Python bindings](https://dygalo.dev/blog/rust-for-a-pythonista-3/)
 
+## Sponsorship
+
+If you find `css-inline` useful, please consider [sponsoring its development](https://github.com/sponsors/Stranger6667).
+
+Performance tracking is sponsored by [CodSpeed](https://codspeed.io/?utm_source=oss-sponsorship&utm_medium=stranger6667):
+
+<a href="https://codspeed.io/?utm_source=oss-sponsorship&utm_medium=stranger6667">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://codspeed.io/codspeed-logo-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="https://codspeed.io/codspeed-logo-light.svg">
+    <img alt="CodSpeed logo" src="https://codspeed.io/codspeed-logo-light.svg" width="400">
+  </picture>
+</a>
+
 ## Support
 
 Ask questions or report bugs in [GitHub issues](https://github.com/Stranger6667/css-inline/issues).
