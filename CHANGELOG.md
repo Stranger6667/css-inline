@@ -20,6 +20,7 @@
 - **BREAKING**: `StylesheetResolver::unsupported`.
 - **BREAKING**: `css_inline::error` module path. Use `css_inline::InlineError`.
 - **BREAKING**: deprecated `CSSInliner` alias. Use `CssInliner`.
+- **BREAKING**: the `css-inline` binary and the `cli` feature from the `css-inline` crate. Install the binary with `cargo install css-inline-cli`.
 
 ### Fixed
 

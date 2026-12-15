@@ -1,10 +1,3 @@
-#[cfg(not(feature = "cli"))]
-fn main() {
-    eprintln!("`css-inline` CLI is only available with the `cli` feature");
-    std::process::exit(1);
-}
-
-#[cfg(feature = "cli")]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     use core::fmt;
     use css_inline::{CssInliner, InlineOptions, Url};
@@ -66,7 +59,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         extra_css_files: Vec<PathBuf>,
         output_filename_prefix: Option<OsString>,
         load_remote_stylesheets: bool,
-        #[cfg(feature = "stylesheet-cache")]
         cache_size: Option<usize>,
         minify_css: bool,
         remove_inlined_selectors: bool,
@@ -95,7 +87,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 extra_css_files: Vec::new(),
                 output_filename_prefix: None,
                 load_remote_stylesheets: true,
-                #[cfg(feature = "stylesheet-cache")]
                 cache_size: None,
                 minify_css: false,
                 remove_inlined_selectors: false,
@@ -173,7 +164,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 Long("output-filename-prefix") => {
                     parsed.output_filename_prefix = Some(parser.value()?);
                 }
-                #[cfg(feature = "stylesheet-cache")]
                 Long("cache-size") => {
                     parsed.cache_size = Some(parse_value(parser.value()?, "cache-size")?);
                 }
@@ -344,7 +334,6 @@ OPTIONS:
                 std::process::exit(1);
             }
         };
-        #[cfg(feature = "stylesheet-cache")]
         if args.cache_size == Some(0) {
             eprintln!("ERROR: Cache size must be an integer greater than zero");
             std::process::exit(1);
@@ -374,7 +363,6 @@ OPTIONS:
                 .keep_classes(args.keep_classes)
                 .keep_ids(args.keep_ids)
                 .rewrite_urls_against(rewrite_urls_against.clone());
-            #[cfg(feature = "stylesheet-cache")]
             {
                 options = options.cache(
                     args.cache_size

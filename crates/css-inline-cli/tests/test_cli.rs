@@ -4,7 +4,6 @@ fn css_inline() -> Command {
     cargo_bin_cmd!("css-inline")
 }
 
-#[cfg(feature = "cli")]
 pub mod tests {
     use super::css_inline;
     use std::fs;
@@ -16,7 +15,6 @@ pub mod tests {
     }
 
     #[test]
-    #[cfg(feature = "file")]
     fn success() {
         css_inline()
             .arg("tests/example.html")
@@ -40,7 +38,6 @@ pub mod tests {
     }
 
     #[test]
-    #[cfg(feature = "file")]
     fn keep_style_tags() {
         css_inline()
             .arg("tests/example.html")
@@ -64,7 +61,6 @@ pub mod tests {
     }
 
     #[test]
-    #[cfg(feature = "file")]
     fn keep_at_rules() {
         css_inline()
             .arg("tests/example.html")
@@ -86,7 +82,6 @@ pub mod tests {
     }
 
     #[test]
-    #[cfg(feature = "file")]
     fn minify_css() {
         css_inline()
             .arg("tests/example.html")
@@ -135,7 +130,6 @@ pub mod tests {
     }
 
     #[test]
-    #[cfg(feature = "file")]
     fn dont_inline_styles() {
         css_inline()
             .arg("tests/example.html")
@@ -178,7 +172,6 @@ pub mod tests {
         )
     }
 
-    #[cfg(feature = "file")]
     #[test_case(&[]; "default")]
     #[test_case(&["--load-remote-stylesheets"]; "bare")]
     #[test_case(&["--load-remote-stylesheets=true"]; "explicit true")]
@@ -193,7 +186,6 @@ pub mod tests {
     }
 
     #[test]
-    #[cfg(feature = "file")]
     fn base_url_overrides_file_directory() {
         css_inline()
             .arg("tests/example.html")
@@ -205,7 +197,6 @@ pub mod tests {
     }
 
     #[test]
-    #[cfg(all(feature = "file", feature = "stylesheet-cache"))]
     fn cache_valid() {
         css_inline()
             .arg("tests/example.html")
@@ -217,7 +208,6 @@ pub mod tests {
     }
 
     #[test]
-    #[cfg(feature = "stylesheet-cache")]
     fn cache_invalid() {
         css_inline()
             .arg("tests/example.html")
@@ -239,7 +229,6 @@ pub mod tests {
     }
 
     #[test]
-    #[cfg(feature = "file")]
     fn extra_css_file() {
         css_inline()
             .arg("tests/example.html")
@@ -271,7 +260,6 @@ pub mod tests {
     }
 
     #[test]
-    #[cfg(feature = "file")]
     fn multiple_files_with_one_missing() {
         let _ = fs::remove_file("tests/inlined.multiple.example.html");
         css_inline()
@@ -289,7 +277,6 @@ pub mod tests {
     }
 
     #[test]
-    #[cfg(feature = "file")]
     fn extra_css() {
         css_inline()
             .arg("tests/example.html")
@@ -330,7 +317,6 @@ pub mod tests {
     }
 
     #[test]
-    #[cfg(feature = "file")]
     fn missing_stylesheet() {
         css_inline()
             .arg("--load-remote-stylesheets")
@@ -342,7 +328,6 @@ pub mod tests {
     }
 
     #[test]
-    #[cfg(feature = "file")]
     fn missing_stylesheet_in_file() {
         let _ = fs::remove_file("tests/inlined.missing-stylesheet.html");
         css_inline()
@@ -404,7 +389,6 @@ pub mod tests {
     }
 
     #[test]
-    #[cfg(feature = "file")]
     fn end_of_options_marker() {
         css_inline()
             .arg("--output-filename-prefix=inlined.end-of-options.")
@@ -438,7 +422,6 @@ pub mod tests {
     }
 
     #[test]
-    #[cfg(feature = "file")]
     fn keep_link_tags_flag() {
         css_inline()
             .arg("tests/example.html")
@@ -548,27 +531,11 @@ pub mod tests {
     }
 
     #[test]
-    #[cfg(feature = "stylesheet-cache")]
     fn invalid_numeric_value_for_cache_size() {
         css_inline()
         .arg("--cache-size=invalid")
         .assert()
         .failure()
         .stderr("Failed to parse value 'invalid' for flag 'cache-size': invalid digit found in string\n");
-    }
-}
-
-#[cfg(not(feature = "cli"))]
-pub mod tests {
-    use super::css_inline;
-
-    #[test]
-    fn test_no_cli_feature() {
-        let cmd = css_inline().assert().failure();
-        let stdout = &cmd.get_output().stderr;
-        assert_eq!(
-            stdout,
-            b"`css-inline` CLI is only available with the `cli` feature\n"
-        );
     }
 }

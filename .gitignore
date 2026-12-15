@@ -20,4 +20,4 @@ Cargo.lock
 
 .idea
 
-crates/css-inline/tests/inlined.*.html
+crates/css-inline-cli/tests/inlined.*.html

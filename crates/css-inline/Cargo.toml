@@ -18,12 +18,8 @@ exclude = [
 categories = ["web-programming", "email"]
 rust-version.workspace = true
 
-[[bin]]
-name = "css-inline"
-
 [features]
-default = ["cli", "http", "file", "stylesheet-cache"]
-cli = ["dep:lexopt"]
+default = ["http", "file", "stylesheet-cache"]
 http = ["dep:reqwest", "reqwest/blocking", "dep:rustls", "dep:webpki-roots"]
 async = ["dep:futures-channel", "dep:futures-util"]
 file = []
@@ -35,7 +31,6 @@ futures-channel = { version = "0.3", optional = true }
 futures-util = { version = "0.3", optional = true, default-features = false, features = ["alloc"] }
 hashbrown = { version = "0.17", default-features = false, features = ["inline-more"] }
 html5ever = "0.40.1"
-lexopt = { version = "0.3.2", optional = true }
 lru = { version = "0.19.0", optional = true }
 memchr = "2.7"
 precomputed-hash = "0.1.1"
@@ -50,7 +45,6 @@ rustls = { version = "0.23", optional = true, default-features = false, features
 webpki-roots = { version = "1", optional = true }
 
 [dev-dependencies]
-assert_cmd = "2.1"
 codspeed-criterion-compat = "6.0.0"
 criterion = { version = "0.8.1", features = [], default-features = false }
 serde = { version = "1", features = ["derive"] }
@@ -62,10 +56,5 @@ tokio = { version = "1", features = ["macros", "rt"] }
 name = "inliner"
 harness = false
 
-[package.metadata.binstall]
-pkg-url = "{ repo }/releases/download/rust-v{ version }/{ name }-{ target }{ archive-suffix }"
-bin-dir = "{ bin }{ binary-ext }"
-pkg-fmt = "tgz"
-
-[package.metadata.binstall.overrides.x86_64-pc-windows-msvc]
-pkg-fmt = "zip"
+[package.metadata.docs.rs]
+all-features = true

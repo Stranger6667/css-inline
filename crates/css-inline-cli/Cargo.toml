@@ -1,0 +1,34 @@
+[package]
+name = "css-inline-cli"
+version = "0.28.0"
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+readme = "../../README.md"
+description = "Command-line tool for inlining CSS into HTML 'style' attributes"
+repository.workspace = true
+keywords = ["css", "html", "email", "inlining", "cli"]
+exclude = ["tests"]
+categories = ["command-line-utilities", "email"]
+rust-version.workspace = true
+
+[[bin]]
+name = "css-inline"
+path = "src/main.rs"
+
+[dependencies]
+css-inline = { path = "../css-inline", version = "0.28.0" }
+lexopt = "0.3.2"
+url = "2"
+
+[dev-dependencies]
+assert_cmd = "2.1"
+test-case = "3.3"
+
+[package.metadata.binstall]
+pkg-url = "{ repo }/releases/download/rust-v{ version }/css-inline-{ target }{ archive-suffix }"
+bin-dir = "{ bin }{ binary-ext }"
+pkg-fmt = "tgz"
+
+[package.metadata.binstall.overrides.x86_64-pc-windows-msvc]
+pkg-fmt = "zip"

@@ -154,7 +154,7 @@ jobs:
           cargo generate-lockfile
           cargo update -p yoke-derive --precise 0.8.4
 
-      - run: cargo build -p css-inline
+      - run: cargo build -p css-inline -p css-inline-cli
 
   test-javascript:
     strategy:
@@ -911,7 +911,9 @@ jobs:
         shell: bash
 
       - name: Run tests
-        run: cargo hack llvm-cov --no-report --feature-powerset -p css-inline
+        run: |
+          cargo hack llvm-cov --no-report --feature-powerset -p css-inline
+          cargo llvm-cov --no-report -p css-inline-cli
 
       - name: Generate coverage reports
         run: cargo llvm-cov report --lcov --output-path lcov.info

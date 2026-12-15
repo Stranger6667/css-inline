@@ -44,7 +44,7 @@ jobs:
 
       - name: Build
         shell: bash
-        run: cargo build --release -p css-inline --target "$TARGET"
+        run: cargo build --release -p css-inline-cli --target "$TARGET"
         env:
           # No dependency on the Visual C++ runtime being installed
           RUSTFLAGS: ${{ endsWith(matrix.target, '-msvc') && '-C target-feature=+crt-static' || '' }}
@@ -107,3 +107,5 @@ jobs:
           CRATES_IO_TOKEN: ${{ secrets.CRATES_IO_TOKEN }}
 
       - run: cargo publish -p css-inline
+
+      - run: cargo publish -p css-inline-cli
