@@ -86,10 +86,6 @@ pub(crate) enum NodeData {
         element: ElementData,
         inlining_ignored: bool,
     },
-    ProcessingInstruction {
-        target: StrTendril,
-        data: StrTendril,
-    },
 }
 
 #[derive(Debug)]
