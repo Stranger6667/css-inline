@@ -805,7 +805,10 @@ mod tests {
 
     fn new_element() -> NodeData {
         NodeData::Element {
-            element: ElementData::new(QualName::new(None, ns!(), local_name!("span")), vec![]),
+            element: Box::new(ElementData::new(
+                QualName::new(None, ns!(), local_name!("span")),
+                vec![],
+            )),
             inlining_ignored: false,
         }
     }

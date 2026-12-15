@@ -134,7 +134,7 @@ impl Sink {
             }
         }
         let pushed = document.push_node(NodeData::Element {
-            element: ElementData::new(name, attributes),
+            element: Box::new(ElementData::new(name, attributes)),
             inlining_ignored,
         });
         debug_assert_eq!(pushed, node_id);
