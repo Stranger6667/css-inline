@@ -32,6 +32,7 @@
 - Stylesheet URLs with an uppercase scheme, such as `HTTP://example.com/main.css`, read from disk instead of loaded over the network.
 - Error reporters printing the I/O or network error message twice.
 - A leading blank line lost from `<pre>`, `<textarea>` and `<listing>` content.
+- Class selectors with escaped whitespace, such as `.a\ b`, matching `class="a b"` in documents under 1 KB.
 
 ### Performance
 

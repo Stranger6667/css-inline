@@ -402,6 +402,19 @@ macro_rules! assert_inlined_any_size {
     }};
 }
 
+#[test_case(r".a\ b", "a b", r#"<p class="a b">1</p>"#; "escaped space")]
+#[test_case(r".a\20 b", "a b", r#"<p class="a b">1</p>"#; "escaped space code point")]
+#[test_case(r".a\9 b", "a\tb", "<p class=\"a\tb\">1</p>"; "escaped tab")]
+#[test_case(".a", "a b", r#"<p class="a b" style="color: red;">1</p>"#; "one of several classes")]
+#[test_case(".ab", "ab", r#"<p class="ab" style="color: red;">1</p>"#; "single class")]
+fn has_class_whitespace(selector: &str, class: &str, expected: &str) {
+    assert_inlined_any_size!(
+        style = format!("{selector} {{ color: red; }}"),
+        body = format!(r#"<p class="{class}">1</p>"#),
+        expected = expected
+    )
+}
+
 #[test]
 fn has_descendant() {
     assert_inlined_any_size!(

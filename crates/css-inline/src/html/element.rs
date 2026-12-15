@@ -11,7 +11,6 @@ use selectors::{
     context::{QuirksMode, SelectorCaches},
     matching, OpaqueElement,
 };
-use std::cmp::Ordering;
 
 /// A reference to an element node in a document.
 /// This structure is necessary for accessing and iterating over other nodes in the tree.
@@ -252,16 +251,9 @@ impl selectors::Element for Element<'_> {
         let name = name.as_bytes();
 
         !name.is_empty()
-            && if let Some(class_attr) = &self.attributes().class {
-                let class = class_attr.value.as_bytes();
-                match class.len().cmp(&name.len()) {
-                    Ordering::Less => false,
-                    Ordering::Equal => case_sensitivity.eq(class, name),
-                    Ordering::Greater => class_attr.has_class(name, case_sensitivity),
-                }
-            } else {
-                false
-            }
+            && self.attributes().class.as_ref().is_some_and(|class_attr| {
+                class_attr.value.len() >= name.len() && class_attr.has_class(name, case_sensitivity)
+            })
     }
 
     #[inline]
