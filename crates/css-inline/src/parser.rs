@@ -245,12 +245,7 @@ impl<'d, 'i> RuleParser<'d, 'i> {
             layers: Layers::new(),
             layer: 0,
             skipped: 0,
-            has_layers: memchr::memchr_iter(b'@', source.as_bytes()).any(|idx| {
-                source
-                    .as_bytes()
-                    .get(idx.saturating_add(1)..idx.saturating_add(6))
-                    .is_some_and(|name| name.eq_ignore_ascii_case(b"layer"))
-            }),
+            has_layers: mentions_layer(source),
             media_type,
             stylesheet_start: 0,
         }
@@ -264,6 +259,11 @@ impl<'d, 'i> RuleParser<'d, 'i> {
     /// The offset in the source of a position in the stylesheet being parsed.
     fn source_offset(&self, position: cssparser::SourcePosition) -> usize {
         self.stylesheet_start.saturating_add(position.byte_index())
+    }
+
+    /// Prepare to parse `source` too, after or before the one given to `new`.
+    pub(crate) fn add_source(&mut self, source: &str) {
+        self.has_layers |= mentions_layer(source);
     }
 
     pub(crate) fn into_layers(self) -> Layers<'i> {
@@ -289,6 +289,16 @@ impl<'d, 'i> RuleParser<'d, 'i> {
             });
         }
     }
+}
+
+/// Whether `source` may contain `@layer`.
+fn mentions_layer(source: &str) -> bool {
+    memchr::memchr_iter(b'@', source.as_bytes()).any(|idx| {
+        source
+            .as_bytes()
+            .get(idx.saturating_add(1)..idx.saturating_add(6))
+            .is_some_and(|name| name.eq_ignore_ascii_case(b"layer"))
+    })
 }
 
 fn offset_in(source: &str, slice: &str) -> usize {
