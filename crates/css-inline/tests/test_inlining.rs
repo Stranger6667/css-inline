@@ -2889,13 +2889,28 @@ fn ignore_complex_css_values() {
     assert!(!result.contains(r#" width=""#));
 }
 
-#[test]
-fn apply_auto_width() {
-    // auto should be passed through
-    let inliner = CssInliner::options().apply_width_attributes(true).build();
-    let html = r#"<html><head><style>img { width: auto; }</style></head><body><img></body></html>"#;
-    let result = inliner.inline(html).unwrap();
-    assert!(result.contains(r#"width="auto""#));
+#[test_case("img { width: auto; }", "", r#"width="auto""#; "width auto")]
+#[test_case("img { width: AUTO; }", "", r#"width="auto""#; "width uppercase auto")]
+#[test_case("img { width: auto !important; }", "", r#"width="auto""#; "width auto important")]
+#[test_case("", "width: auto !important", r#"width="auto""#; "width inline auto important")]
+#[test_case("img { width: 100PX; }", "", r#"width="100""#; "width uppercase unit")]
+#[test_case("img { width: 100Px; }", "", r#"width="100""#; "width mixed case unit")]
+#[test_case("img { height: auto; }", "", r#"height="auto""#; "height auto")]
+#[test_case("img { height: AUTO; }", "", r#"height="auto""#; "height uppercase auto")]
+#[test_case("img { height: auto !important; }", "", r#"height="auto""#; "height auto important")]
+#[test_case("", "height: auto !important", r#"height="auto""#; "height inline auto important")]
+#[test_case("img { height: 100PX; }", "", r#"height="100""#; "height uppercase unit")]
+#[test_case("img { height: 100Px; }", "", r#"height="100""#; "height mixed case unit")]
+fn apply_dimension_value(stylesheet: &str, inline_style: &str, expected: &str) {
+    let inliner = CssInliner::options()
+        .apply_width_attributes(true)
+        .apply_height_attributes(true)
+        .build();
+    let html = format!(
+        r#"<html><head><style>{stylesheet}</style></head><body><img style="{inline_style}"></body></html>"#
+    );
+    let result = inliner.inline(&html).unwrap();
+    assert!(result.contains(expected), "{result}");
 }
 
 #[test]
