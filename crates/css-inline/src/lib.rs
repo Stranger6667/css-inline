@@ -897,7 +897,8 @@ impl std::fmt::Debug for CssInliner<'_> {
 
 const GROWTH_COEFFICIENT: f64 = 1.5;
 // A rough coefficient to calculate the number of individual declarations based on the total CSS size.
-const DECLARATION_SIZE_COEFFICIENT: f64 = 30.0;
+// Stylesheets average 40-80 bytes per declaration.
+const DECLARATION_SIZE_COEFFICIENT: f64 = 60.0;
 
 fn allocate_output_buffer(html: &str) -> Vec<u8> {
     // Allocating more memory than the input HTML, as the inlined version is usually bigger
