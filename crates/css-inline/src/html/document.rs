@@ -803,7 +803,7 @@ mod tests {
         let doc = Document::parse_with_options(input, 0, InliningMode::Document);
         doc.serialize(
             &mut buffer,
-            vec![None; doc.nodes.len()],
+            DocumentStyleMap::default(),
             false,
             false,
             false,

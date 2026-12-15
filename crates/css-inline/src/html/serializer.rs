@@ -476,8 +476,7 @@ impl<'a, W: Write, V: VariableScope> HtmlSerializer<'a, W, V> {
         // the success path puts it back.
         let mut all_styles = std::mem::take(&mut self.styles);
         let mut styles = style_node_id
-            .and_then(|node_id| all_styles.get_mut(node_id.get()))
-            .and_then(Option::as_mut)
+            .and_then(|node_id| all_styles.get_mut(node_id))
             .map(|styles| {
                 // Sort by specificity for consistent output order
                 styles.sort_unstable_by_key(|a| a.1);
@@ -1356,7 +1355,7 @@ fn merge_styles<Wr: Write, V: VariableScope>(
 
 #[cfg(test)]
 mod tests {
-    use crate::html::{CssVariables, InliningMode};
+    use crate::html::{CssVariables, DocumentStyleMap, InliningMode};
     use test_case::test_case;
 
     use super::Document;
@@ -1367,7 +1366,7 @@ mod tests {
         let mut buffer = Vec::new();
         doc.serialize(
             &mut buffer,
-            vec![None; doc.nodes.len()],
+            DocumentStyleMap::default(),
             true,
             false,
             false,
@@ -1452,7 +1451,7 @@ mod tests {
         let mut buffer = Vec::new();
         doc.serialize(
             &mut buffer,
-            vec![None; doc.nodes.len()],
+            DocumentStyleMap::default(),
             true,
             false,
             false,
@@ -1479,7 +1478,7 @@ mod tests {
         let mut buffer = Vec::new();
         doc.serialize(
             &mut buffer,
-            vec![None; doc.nodes.len()],
+            DocumentStyleMap::default(),
             false,
             false,
             false,
@@ -1506,7 +1505,7 @@ mod tests {
         let mut buffer = Vec::new();
         doc.serialize(
             &mut buffer,
-            vec![None; doc.nodes.len()],
+            DocumentStyleMap::default(),
             false,
             false,
             false,
@@ -1533,7 +1532,7 @@ mod tests {
         let mut buffer = Vec::new();
         doc.serialize(
             &mut buffer,
-            vec![None; doc.nodes.len()],
+            DocumentStyleMap::default(),
             false,
             false,
             false,
@@ -1563,7 +1562,7 @@ mod tests {
         let mut buffer = Vec::new();
         doc.serialize(
             &mut buffer,
-            vec![None; doc.nodes.len()],
+            DocumentStyleMap::default(),
             false,
             false,
             false,
@@ -1590,7 +1589,7 @@ mod tests {
         let mut buffer = Vec::new();
         doc.serialize(
             &mut buffer,
-            vec![None; doc.nodes.len()],
+            DocumentStyleMap::default(),
             false,
             false,
             false,
@@ -1617,7 +1616,7 @@ mod tests {
         let mut buffer = Vec::new();
         doc.serialize(
             &mut buffer,
-            vec![None; doc.nodes.len()],
+            DocumentStyleMap::default(),
             false,
             false,
             false,

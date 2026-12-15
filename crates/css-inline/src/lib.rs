@@ -1311,7 +1311,7 @@ impl<'a> CssInliner<'a> {
             .map(|state| compute_rule_chunk_indices(&rule_list, &raw_styles, &state.chunks))
             .unwrap_or_default();
         // Vec indexed by NodeId for O(1) access instead of hash lookups
-        let mut styles: Vec<Option<html::ElementStyleMap<'_>>> = vec![None; document.nodes.len()];
+        let mut styles = html::DocumentStyleMap::new(document.nodes.len(), document.elements.len());
         // This cache is unused but required in the `selectors` API
         let mut caches = SelectorCaches::default();
         for (rule_id, rule) in rule_list.iter().enumerate() {
@@ -1341,8 +1341,7 @@ impl<'a> CssInliner<'a> {
                     let precedence = Precedence(rank, matching_elements.specificity());
                     for matching_element in matching_elements {
                         matched_any = true;
-                        let element_styles = styles[matching_element.node_id.get()]
-                            .get_or_insert_with(SmallVec::new);
+                        let element_styles = styles.get_or_insert(matching_element.node_id);
                         // Iterate over pairs of property name & value
                         // Example: `padding`, `0`
                         for (name, value) in &declarations[start..end] {
