@@ -33,6 +33,7 @@
 - Error reporters printing the I/O or network error message twice.
 - A leading blank line lost from `<pre>`, `<textarea>` and `<listing>` content.
 - Class selectors with escaped whitespace, such as `.a\ b`, matching `class="a b"` in documents under 1 KB.
+- Relative `file://` paths, such as `file://styles/my%20dir/`, not percent-decoded.
 
 ### Performance
 
