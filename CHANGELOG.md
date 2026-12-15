@@ -34,6 +34,7 @@
 - Up to 22% lower peak memory during inlining.
 - Up to 24% lower peak memory when inlining documents with multi-line text, such as large `<style>` tags.
 - Up to 6% lower peak memory when inlining documents with large stylesheets.
+- Up to 13% lower peak memory when inlining small documents.
 
 ## [0.28.0] - 2026-12-14
 
