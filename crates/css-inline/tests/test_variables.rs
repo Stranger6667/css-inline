@@ -194,6 +194,15 @@ fn important_inline_definition_spelling(body: &str) {
 }
 
 #[test]
+fn inline_style_merged_with_rule() {
+    assert_resolved!(
+        style = "p { padding: 0 }",
+        body = r#"<p style="--m: 1px; color: red; margin: var(--m)">x</p>"#,
+        expected = r#"<p style="padding: 0;color: red;margin: 1px">x</p>"#
+    )
+}
+
+#[test]
 fn inline_style_defines() {
     assert_resolved!(
         style = "",

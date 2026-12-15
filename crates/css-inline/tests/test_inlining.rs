@@ -1,4 +1,4 @@
-use std::{error::Error, io, sync::Arc};
+use std::{borrow::Cow, error::Error, io, sync::Arc};
 
 #[macro_use]
 mod utils;
@@ -461,6 +461,7 @@ fn other_property_quoted() {
 #[test_case(r#"h1 { content: '"' }"#, r#"<h1 style="content: '&quot;';">x</h1>"#; "double quote in single-quoted string")]
 #[test_case(r#"h1 { content: "a\"b" }"#, r#"<h1 style="content: 'a&quot;b';">x</h1>"#; "escaped double quote")]
 #[test_case(r#"h1 { content: "a\\" }"#, r#"<h1 style="content: 'a\\';">x</h1>"#; "escaped backslash before closing quote")]
+#[test_case(r#"h1 { content: "it\'s" }"#, r#"<h1 style="content: 'it\'s';">x</h1>"#; "escaped single quote in double-quoted string")]
 #[test_case(r#"h1 { font-family: "Open Sans", 'Kunstler\'s' }"#, r#"<h1 style="font-family: 'Open Sans', 'Kunstler\'s';">x</h1>"#; "mixed strings")]
 fn quotes_inside_css_strings(style: &str, expected: &str) {
     let html = format!("<html><head><style>{style}</style></head><body><h1>x</h1></body></html>");
@@ -968,18 +969,27 @@ fn keep_at_rules_without_block() {
     )
 }
 
-#[test]
-fn extra_css() {
+#[test_case(InlineOptions::default().extra_css(Some("h1 {background-color: green;}".into())); "option")]
+#[test_case(InlineOptions::default().extra_css(String::from("h1 {background-color: green;}")); "string")]
+#[test_case(InlineOptions::default().extra_css(Cow::Borrowed("h1 {background-color: green;}")); "cow")]
+fn extra_css(options: InlineOptions<'static>) {
     let html = html!("h1 {background-color: blue;}", "<h1>Hello world!</h1>");
-    let options = InlineOptions::default()
-        .inline_style_tags(false)
-        .extra_css(Some("h1 {background-color: green;}".into()));
-    let inliner = CssInliner::new(options);
+    let inliner = CssInliner::new(options.inline_style_tags(false));
     let result = inliner.inline(&html).unwrap();
     assert_eq!(
         result,
         "<html><head></head><body><h1 style=\"background-color: green;\">Hello world!</h1></body></html>"
     )
+}
+
+#[test]
+fn extra_css_from_string_reference() {
+    let css = String::from("h1 { color: green; }");
+    let inliner = CssInliner::options().extra_css(&css).build();
+    assert_eq!(
+        inliner.inline(&html!("<h1>A</h1>")).unwrap(),
+        html!(r#"<h1 style="color: green;">A</h1>"#)
+    );
 }
 
 #[test]
@@ -1044,6 +1054,21 @@ fn missing_stylesheet(href: &str) {
             format!("Missing stylesheet file: {href}")
         );
         assert!(error.source().is_none());
+    }
+    #[cfg(not(feature = "file"))]
+    {
+        assert_file_error(inlined);
+    }
+}
+
+#[test]
+fn directory_as_stylesheet() {
+    let inlined =
+        inline(r#"<html><head><link href="tests" rel="stylesheet"></head><body></body></html>"#);
+    #[cfg(feature = "file")]
+    {
+        let error = inlined.expect_err("Should be an error");
+        assert!(matches!(error, InlineError::Io(_)), "{error:?}");
     }
     #[cfg(not(feature = "file"))]
     {
@@ -2092,10 +2117,14 @@ fn absolute_urls_inliner() -> CssInliner<'static> {
 #[test_case(r#"<a href="%recipient.unsub%">A</a>"#, r#"<a href="%recipient.unsub%">A</a>"#; "merge tag percent")]
 #[test_case(r#"<a href="${url}">A</a>"#, r#"<a href="${url}">A</a>"#; "merge tag dollar")]
 #[test_case(r#"<a href="<?php echo $url; ?>">A</a>"#, r#"<a href="<?php echo $url; ?>">A</a>"#; "merge tag angle")]
+#[test_case(r#"<img srcset="a.png 1x (x, y), b.png 2x">"#, r#"<img srcset="https://example.com/mail/a.png 1x (x, y), https://example.com/mail/b.png 2x">"#; "srcset comma inside descriptor parentheses")]
 #[test_case(r#"<img srcset="*|IMG|* 1x, b.png 2x">"#, r#"<img srcset="*|IMG|* 1x, https://example.com/mail/b.png 2x">"#; "srcset merge tag")]
 #[test_case(r#"<div style="background: url(*|IMG|*)">A</div>"#, r#"<div style="background: url(*|IMG|*)">A</div>"#; "style attribute merge tag")]
 #[test_case(r#"<div style="background: url('a&quot;b.png')">A</div>"#, r#"<div style="background: url('https://example.com/mail/a%22b.png')">A</div>"#; "style attribute escaped quote resolved unescaped")]
 #[test_case("<div style=\"background: url('a\u{a0}b.png')\">A</div>", r#"<div style="background: url('https://example.com/mail/a%C2%A0b.png')">A</div>"#; "style attribute non breaking space resolved unescaped")]
+#[test_case(r#"<div style="font-family: A\,B; background: url(a.png)">A</div>"#, r#"<div style="font-family: A\,B; background: url(https://example.com/mail/a.png)">A</div>"#; "style attribute escaped character")]
+#[test_case(r#"<div style="font-family: 'A; background: url(a.png)">A</div>"#, r#"<div style="font-family: 'A; background: url(a.png)">A</div>"#; "style attribute unterminated string")]
+#[test_case(r#"<div style="background: url('a.png">A</div>"#, r#"<div style="background: url('a.png">A</div>"#; "style attribute unterminated url string")]
 #[test_case(r#"<base href="assets/">"#, r#"<base href="https://example.com/mail/assets/">"#; "base element")]
 #[test_case(r#"<v:image src="a.png"></v:image>"#, r#"<v:image src="https://example.com/mail/a.png"></v:image>"#; "vml element")]
 #[test_case(r#"<!--[if mso]><v:fill src="a.png"/><![endif]-->"#, r#"<!--[if mso]><v:fill src="a.png"/><![endif]-->"#; "conditional comment untouched")]
@@ -2170,6 +2199,20 @@ fn rewrite_urls_against_kept_style_tag_strings_and_comments() {
     );
 }
 
+#[test]
+fn rewrite_urls_against_kept_style_tag_string_with_newline() {
+    // A newline ends a string as invalid, and the `'` after it opens a string up to the end
+    let inliner = CssInliner::options()
+        .keep_style_tags(true)
+        .rewrite_urls_against(Some(
+            Url::parse("https://example.com/mail/").expect("Invalid URL"),
+        ))
+        .build();
+    let html = "<html><head><style>h1 { content: 'a\nb'; background: url(a.png) }</style></head><body></body></html>";
+    let result = inliner.inline(html).expect("Inlining failed");
+    assert_eq!(result, html);
+}
+
 #[test_case(r#"<div style="background: url(a.png)">A</div>"#, r#"<div style="background: url(https://example.com/it\'s\(1\)/a&amp;b/a.png)">A</div>"#; "unquoted")]
 #[test_case(r#"<div style="background: url('a.png')">A</div>"#, r#"<div style="background: url('https://example.com/it\'s(1)/a&amp;b/a.png')">A</div>"#; "single quotes")]
 #[test_case(r#"<div style='background: url("a.png")'>A</div>"#, r#"<div style="background: url(&quot;https://example.com/it's(1)/a&amp;b/a.png&quot;)">A</div>"#; "double quotes")]
@@ -2210,6 +2253,17 @@ fn remove_inlined_selectors_basic() {
     assert_eq!(
         result,
         r#"<html><head></head><body><h1 style="color: blue;">Test</h1></body></html>"#
+    );
+}
+
+#[test]
+fn remove_inlined_selectors_drops_empty_rule() {
+    let inliner = CssInliner::options().remove_inlined_selectors(true).build();
+    let html =
+        "<html><head><style>p {} h2 { color: red; }</style></head><body><h1>A</h1></body></html>";
+    assert_eq!(
+        inliner.inline(html).unwrap(),
+        "<html><head><style>h2 { color: red; }</style></head><body><h1>A</h1></body></html>"
     );
 }
 
@@ -3401,13 +3455,19 @@ fn duplicate_ids_are_all_styled(css: &str, body: &str, expected: &str, padding: 
     );
 }
 
-#[test]
-fn repeated_body_tag_keeps_existing_attributes() {
-    let inlined = inline(r#"<body title="a"><body title="b">"#).unwrap();
-    assert_eq!(
-        inlined,
-        r#"<html><head></head><body title="a"></body></html>"#
-    );
+#[test_case(
+    r#"<body title="a"><body title="b">"#,
+    r#"<html><head></head><body title="a"></body></html>"#;
+    "attribute"
+)]
+#[test_case(
+    r#"<style>#main { color: red; } #other { color: blue; } .first { margin: 0; } .second { padding: 0; }</style><body id="main" class="first"><body id="other" class="second">"#,
+    r#"<html><head></head><body class="first" id="main" style="margin: 0;color: red;"></body></html>"#;
+    "class and id"
+)]
+fn repeated_body_tag_keeps_existing_attributes(html: &str, expected: &str) {
+    let inlined = inline(html).unwrap();
+    assert_eq!(inlined, expected);
 }
 
 #[test]
@@ -4089,4 +4149,74 @@ fn remove_unused_at_rules_keeps_at_rule_split_across_style_tags() {
             .unwrap(),
         options().build().inline(html).unwrap()
     );
+}
+
+#[test_case(
+    "<table>A<tr><td>B</td></tr></table>",
+    r#"A<table><tbody><tr><td style="color: red;">B</td></tr></tbody></table>"#;
+    "text inside table"
+)]
+#[test_case(
+    "X<table>A<tr><td>B</td></tr></table>",
+    r#"XA<table><tbody><tr><td style="color: red;">B</td></tr></tbody></table>"#;
+    "text inside table after text"
+)]
+#[test_case(
+    "<table><td>B</td><p>C</p></table>",
+    r#"<p style="margin: 0;">C</p><table><tbody><tr><td style="color: red;">B</td></tr></tbody></table>"#;
+    "element inside table"
+)]
+#[test_case(
+    "<b><p>A</b>B</p>",
+    r#"<b style="font-weight: 400;"></b><p style="margin: 0;"><b style="font-weight: 400;">A</b>B</p>"#;
+    "misnested formatting element"
+)]
+#[test_case(
+    "<template><p>A</p></template>",
+    r#"<template><p style="margin: 0;">A</p></template>"#;
+    "template"
+)]
+fn malformed_html(body: &str, expected: &str) {
+    let inlined = inline(&html!(
+        "td { color: red; } p { margin: 0; } b { font-weight: 400; }",
+        body
+    ))
+    .expect("Inlining failed");
+    assert_eq!(inlined, html!(expected));
+}
+
+#[test]
+fn svg_prefixed_attributes() {
+    let inlined = CssInliner::default()
+        .inline_fragment(
+            r##"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><use xlink:href="#a" xml:lang="en"></use></svg>"##,
+            "use { fill: red; }",
+        )
+        .expect("Inlining failed");
+    assert_eq!(
+        inlined,
+        r##"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><use xlink:href="#a" xml:lang="en" style="fill: red;"></use></svg>"##
+    );
+}
+
+#[test_case(0; "none")]
+#[test_case(1; "fewer than nodes")]
+fn preallocate_node_capacity(capacity: usize) {
+    let inliner = CssInliner::options()
+        .preallocate_node_capacity(capacity)
+        .build();
+    let html = html!("h1 { color: red; }", "<h1>A</h1><p>B</p>");
+    assert_eq!(
+        inliner.inline(&html).unwrap(),
+        html!(r#"<h1 style="color: red;">A</h1><p>B</p>"#)
+    );
+}
+
+#[test]
+fn unparsable_stylesheet_url_with_base_url() {
+    let inliner = CssInliner::options()
+        .base_url(Some(Url::parse("https://example.com/").unwrap()))
+        .build();
+    let html = r#"<html><head><link href="http://[::1/a.css" rel="stylesheet"></head><body></body></html>"#;
+    assert!(inliner.inline(html).is_err());
 }

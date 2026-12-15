@@ -130,6 +130,27 @@ pub mod tests {
     }
 
     #[test]
+    fn apply_dimension_attributes() {
+        css_inline()
+            .arg("--apply-width-attributes")
+            .arg("--apply-height-attributes")
+            .write_stdin(r#"<html><head><style>img { width: 100px; height: 50px; }</style></head><body><img src="a.png"></body></html>"#)
+            .assert()
+            .success()
+            .stdout(r#"<html><head></head><body><img width="100" height="50" src="a.png" style="width: 100px;height: 50px;"></body></html>"#);
+    }
+
+    #[test]
+    fn default_output_filename_prefix() {
+        css_inline()
+            .arg("tests/variables.html")
+            .assert()
+            .success()
+            .stdout("tests/variables.html: SUCCESS\n");
+        assert!(fs::metadata("tests/inlined.variables.html").is_ok());
+    }
+
+    #[test]
     fn dont_inline_styles() {
         css_inline()
             .arg("tests/example.html")
@@ -243,6 +264,16 @@ pub mod tests {
             content.contains(r#"style="color: #ffffff;background: red;""#),
             "inlined output did not include extra-css rules:\n{content}"
         );
+    }
+
+    #[test]
+    fn empty_extra_css_file() {
+        css_inline()
+            .arg("--extra-css-file=tests/empty.css")
+            .write_stdin("<html><head><style>h1 { color: red; }</style></head><body><h1>A</h1></body></html>")
+            .assert()
+            .success()
+            .stdout(r#"<html><head></head><body><h1 style="color: red;">A</h1></body></html>"#);
     }
 
     #[test]
