@@ -12,7 +12,6 @@ pub(crate) use self::selectors::Specificity;
 pub(crate) use document::Document;
 pub(crate) use node::{NodeData, NodeId};
 pub(crate) use parser::InliningMode;
-use smallvec::SmallVec;
 pub(crate) use variables::{contains_var, CssVariables};
 
 /// Cascade precedence of a declaration: layer rank, then selector specificity.
@@ -21,7 +20,7 @@ pub(crate) use variables::{contains_var, CssVariables};
 pub(crate) struct Precedence(pub(crate) u32, pub(crate) Specificity);
 
 /// Styles for a single element: (property name, precedence, value)
-pub(crate) type ElementStyleMap<'i> = SmallVec<[(&'i str, Precedence, &'i str); 4]>;
+pub(crate) type ElementStyleMap<'i> = Vec<(&'i str, Precedence, &'i str)>;
 
 /// Accumulated styles of the elements that rules matched.
 #[derive(Default)]
@@ -45,7 +44,7 @@ impl<'i> DocumentStyleMap<'i> {
             index
         } else {
             let index = self.elements.len();
-            self.elements.push(SmallVec::new());
+            self.elements.push(Vec::new());
             *slot = u32::try_from(self.elements.len()).expect("Too many elements");
             index
         };

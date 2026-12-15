@@ -471,7 +471,6 @@ impl<'a, W: Write, V: VariableScope> HtmlSerializer<'a, W, V> {
             return Ok(());
         }
 
-        // Borrow the element's styles in place: moving the inline `SmallVec` out copies it.
         // The map is detached from `self` while borrowed. An error aborts serialization, so only
         // the success path puts it back.
         let mut all_styles = std::mem::take(&mut self.styles);

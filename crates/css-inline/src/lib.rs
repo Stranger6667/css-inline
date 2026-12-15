@@ -1365,6 +1365,9 @@ impl<'a> CssInliner<'a> {
                     for matching_element in matching_elements {
                         matched_any = true;
                         let element_styles = styles.get_or_insert(matching_element.node_id);
+                        if element_styles.is_empty() {
+                            element_styles.reserve_exact(end.saturating_sub(start));
+                        }
                         // Iterate over pairs of property name & value
                         // Example: `padding`, `0`
                         for (name, value) in &declarations[start..end] {
