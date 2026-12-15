@@ -24,10 +24,10 @@ jobs:
 
       - run: cargo install cargo-codspeed
 
-      - run: cargo codspeed build -p css-inline
+      - run: cargo codspeed build -p css-inline -m simulation -m memory
 
       - uses: CodSpeedHQ/action@v5.8.1
         with:
           run: cargo codspeed run -p css-inline
-          mode: "instrumentation"
+          mode: "simulation,memory"
           token: ${{ secrets.CODSPEED_TOKEN }}
