@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- Wrong value inlined when declarations of one property differ in letter case, such as `color` and `COLOR`.
 - An unclosed block, string or comment in one `<style>` tag or stylesheet hiding the CSS that follows it.
 - Relative stylesheet paths starting with `http`, such as `httpdocs/main.css`, loaded over the network instead of from disk.
 - Stylesheet URLs with an uppercase scheme, such as `HTTP://example.com/main.css`, read from disk instead of loaded over the network.

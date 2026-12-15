@@ -1392,8 +1392,10 @@ impl<'a> CssInliner<'a> {
                             // Linear search for existing property
                             if let Some(entry) = element_styles.iter_mut().find(|entry| {
                                 entry.name_length == new.name_length
-                                    && declarations[entry.declaration as usize].0.as_ref()
-                                        == prop_name
+                                    && parser::is_same_property(
+                                        declarations[entry.declaration as usize].0.as_bytes(),
+                                        prop_name.as_bytes(),
+                                    )
                             }) {
                                 let new_important = parser::strip_important(value).is_some();
                                 let old_important = parser::strip_important(

@@ -546,6 +546,18 @@ pub(crate) fn collect_rules<'i>(
     }
 }
 
+/// Whether two property names refer to the same property.
+///
+/// Property names are ASCII case-insensitive, except custom properties (`--name`).
+#[inline]
+pub(crate) fn is_same_property(left: &[u8], right: &[u8]) -> bool {
+    if left.starts_with(b"--") {
+        left == right
+    } else {
+        left.eq_ignore_ascii_case(right)
+    }
+}
+
 /// The declaration value without its `!important` flag, or `None` if it has no such flag.
 ///
 /// The flag is `!` and `important` (any ASCII case) as the last tokens, with optional

@@ -332,6 +332,15 @@ fn important_inline_wins_over_stylesheet_important() {
 #[test_case("p{color:blue !/**/important /**/}", r#"<p style="color:red">x</p>"#, r#"<p style="color: blue !important">x</p>"#; "stylesheet comments beats inline")]
 #[test_case("p{color:blue}", r#"<p style="color:red !Important">x</p>"#, r#"<p style="color: red !Important">x</p>"#; "inline mixed case beats stylesheet")]
 #[test_case("p{font-family:important}", r#"<p style="font-family:serif">x</p>"#, r#"<p style="font-family: serif">x</p>"#; "stylesheet ident without bang loses to inline")]
+#[test_case("div { color: r0 !important } div { COLOR: r1 !important }", r#"<div style="color: i">x</div>"#, r#"<div style="COLOR: r1 !important">x</div>"#; "property case both important later wins")]
+#[test_case("p{color:a} p{COLOR:b}", "<p>x</p>", r#"<p style="COLOR: b;">x</p>"#; "property case later rule wins")]
+#[test_case("p{COLOR:a} p{color:b}", "<p>x</p>", r#"<p style="color: b;">x</p>"#; "property case later rule wins reversed")]
+#[test_case(".x{color:a} p{COLOR:b}", r#"<p class="x">x</p>"#, r#"<p class="x" style="color: a;">x</p>"#; "property case higher specificity wins")]
+#[test_case("p{COLOR:blue}", r#"<p style="color:red">x</p>"#, r#"<p style="color: red">x</p>"#; "property case inline beats stylesheet")]
+#[test_case("p{COLOR:blue !important}", r#"<p style="color:red">x</p>"#, r#"<p style="COLOR: blue !important">x</p>"#; "property case stylesheet important beats inline")]
+#[test_case("p{color:blue !important}", r#"<p style="COLOR:red !important">x</p>"#, r#"<p style="COLOR: red !important">x</p>"#; "property case inline important beats stylesheet important")]
+#[test_case("p{--Foo:a} p{--foo:b}", "<p>x</p>", r#"<p style="--Foo: a;--foo: b;">x</p>"#; "custom property case is distinct")]
+#[test_case("p{--Foo:a}", r#"<p style="--foo:b">x</p>"#, r#"<p style="--Foo: a;--foo: b">x</p>"#; "custom property case is distinct from inline")]
 fn important_spelling(style: &str, body: &str, expected: &str) {
     assert_inlined!(style = style, body = body, expected = expected);
 }
