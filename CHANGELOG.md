@@ -26,6 +26,7 @@
 
 - An unclosed block, string or comment in one `<style>` tag or stylesheet hiding the CSS that follows it.
 - Relative stylesheet paths starting with `http`, such as `httpdocs/main.css`, loaded over the network instead of from disk.
+- `width` and `height` attributes missing for `auto !important` and uppercase units, such as `100PX`.
 - Stylesheet URLs with an uppercase scheme, such as `HTTP://example.com/main.css`, read from disk instead of loaded over the network.
 - Error reporters printing the I/O or network error message twice.
 - A leading blank line lost from `<pre>`, `<textarea>` and `<listing>` content.

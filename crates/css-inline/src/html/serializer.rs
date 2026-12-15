@@ -63,6 +63,7 @@ impl DimensionValue<'_> {
 #[allow(clippy::arithmetic_side_effects)]
 fn extract_dimension_value(value: &str, allow_percent: bool) -> Option<DimensionValue<'_>> {
     let value = value.trim();
+    let value = parser::strip_important(value).unwrap_or(value);
 
     if value.eq_ignore_ascii_case("auto") {
         return Some(DimensionValue::Auto);
@@ -98,16 +99,14 @@ fn extract_dimension_value(value: &str, allow_percent: bool) -> Option<Dimension
     let numeric_part = &value[..end];
     // Trim whitespace between number and unit (e.g., "100 px") for lenient parsing
     let unit_part = value[end..].trim();
-    // Strip `!important` suffix if present
-    let unit_part = parser::strip_important(unit_part).unwrap_or(unit_part);
 
-    match unit_part {
-        // Pixel values - strip the 'px' suffix
-        "" | "px" => Some(DimensionValue::Numeric(numeric_part)),
+    if unit_part.is_empty() || unit_part.eq_ignore_ascii_case("px") {
+        Some(DimensionValue::Numeric(numeric_part))
+    } else if unit_part == "%" && allow_percent {
         // Percentage - only allowed for table elements
-        "%" if allow_percent => Some(DimensionValue::Percent(numeric_part)),
-        // All other units are not supported
-        _ => None,
+        Some(DimensionValue::Percent(numeric_part))
+    } else {
+        None
     }
 }
 
