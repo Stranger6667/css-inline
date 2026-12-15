@@ -83,7 +83,7 @@ pub(crate) enum NodeData {
         text: StrTendril,
     },
     Element {
-        element: ElementData,
+        element: Box<ElementData>,
         inlining_ignored: bool,
     },
 }
