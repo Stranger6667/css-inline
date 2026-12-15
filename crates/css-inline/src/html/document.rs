@@ -149,6 +149,18 @@ impl Document {
         })
     }
 
+    /// The text of each `style` tag, sharing its buffer with the document.
+    pub(crate) fn style_texts(&self) -> impl Iterator<Item = StrTendril> + '_ {
+        self.styles.iter().filter_map(|node_id| {
+            self[*node_id]
+                .first_child
+                .and_then(|child_id| match &self[child_id].data {
+                    NodeData::Text { text } => Some(text.clone()),
+                    _ => None,
+                })
+        })
+    }
+
     /// Iterate over `href` attribute values of `link[rel~=stylesheet]` tags.
     pub(crate) fn stylesheets(&self) -> impl Iterator<Item = &str> + '_ {
         self.linked_stylesheets.iter().filter_map(|node_id| {

@@ -33,6 +33,7 @@ mod parser;
 mod resolver;
 
 pub use error::InlineError;
+use html5ever::tendril::StrTendril;
 #[cfg(feature = "stylesheet-cache")]
 use lru::LruCache;
 use selectors::context::SelectorCaches;
@@ -1170,17 +1171,29 @@ impl<'a> CssInliner<'a> {
         //      selector's specificity. When two rules overlap on the same declaration, then
         //      the one with higher specificity replaces another.
         //   2. Resulting styles are merged into existing "style" tags.
-        let mut size_estimate: usize = if self.options.inline_style_tags {
-            document
-                .styles()
-                .map(|(_, s)| {
-                    // Add 1 to account for the extra `\n` char we add between styles
-                    s.len().saturating_add(1)
-                })
-                .sum()
+        // Without `@`-rule or selector bookkeeping, which need offsets into one combined
+        // stylesheet, `<style>` contents are parsed where they are instead of copied.
+        let in_place_styles: Vec<StrTendril> = if self.options.inline_style_tags
+            && !self.options.keep_at_rules
+            && !track_selector_cleanup
+        {
+            document.style_texts().collect()
         } else {
-            0
+            Vec::new()
         };
+        let in_place_size: usize = in_place_styles.iter().map(|text| text.len()).sum();
+        let mut size_estimate: usize =
+            if self.options.inline_style_tags && in_place_styles.is_empty() {
+                document
+                    .styles()
+                    .map(|(_, s)| {
+                        // Add 1 to account for the extra `\n` char we add between styles
+                        s.len().saturating_add(1)
+                    })
+                    .sum()
+            } else {
+                0
+            };
         if let Some(extra_css) = self.options.extra_css.as_ref().filter(|_| copy_extra_css) {
             size_estimate = size_estimate.saturating_add(extra_css.len());
         }
@@ -1189,7 +1202,9 @@ impl<'a> CssInliner<'a> {
         }
         let mut css_buffer = CssBuffer::new(track_selector_cleanup);
         css_buffer.raw.reserve(size_estimate);
-        if self.options.inline_style_tags || self.options.keep_at_rules {
+        if (self.options.inline_style_tags || self.options.keep_at_rules)
+            && in_place_styles.is_empty()
+        {
             for (node_id, style) in document.styles() {
                 let style_node = track_selector_cleanup.then_some(node_id);
                 css_buffer.push(style_node, style, true);
@@ -1244,7 +1259,7 @@ impl<'a> CssInliner<'a> {
             clippy::cast_possible_truncation
         )]
         let mut declarations = Vec::with_capacity(
-            ((raw_styles.len() as f64 / DECLARATION_SIZE_COEFFICIENT)
+            ((raw_styles.len().saturating_add(in_place_size) as f64 / DECLARATION_SIZE_COEFFICIENT)
                 .min(usize::MAX as f64)
                 .round() as usize)
                 .max(16),
@@ -1260,6 +1275,14 @@ impl<'a> CssInliner<'a> {
             spans.as_mut(),
             media_type,
         );
+        for text in &in_place_styles {
+            rule_parser.add_source(text);
+        }
+        for text in &in_place_styles {
+            let mut parser = cssparser::Parser::new(text);
+            let mut items = cssparser::StyleSheetParser::new(&mut parser, &mut rule_parser);
+            parser::collect_rules(&mut items);
+        }
         // The parsed `extra_css` takes the place of its copy.
         let unparsed = if parsed_extra_css.is_some() {
             &raw_styles[..extra_css_start]
@@ -1490,6 +1513,9 @@ impl<'a> CssInliner<'a> {
             if !self.options.resolve_css_variables {
                 CssVariables::Keep
             } else if contains_var(raw_styles.as_bytes())
+                || in_place_styles
+                    .iter()
+                    .any(|text| contains_var(text.as_bytes()))
                 || parsed_extra_css.is_some_and(|parsed| parsed.has_variables)
                 || document.has_var_in_style_attributes()
             {
