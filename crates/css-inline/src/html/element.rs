@@ -18,7 +18,7 @@ use std::cmp::Ordering;
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Element<'a> {
     /// Reference to the original document.
-    pub(crate) document: &'a Document,
+    pub(crate) document: &'a Document<'a>,
     /// The unique identifier of the node in the document.
     pub(crate) node_id: NodeId,
     /// The specific data associated with the element.
@@ -27,7 +27,7 @@ pub(crate) struct Element<'a> {
 
 impl<'a> Element<'a> {
     pub(crate) fn new(
-        document: &'a Document,
+        document: &'a Document<'a>,
         node_id: NodeId,
         data: &'a ElementData,
     ) -> Element<'a> {

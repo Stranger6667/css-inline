@@ -153,7 +153,7 @@ fn effective_dimension<'a>(
 
 #[allow(clippy::too_many_arguments, clippy::fn_params_excessive_bools)]
 pub(crate) fn serialize_to<'a, W: Write>(
-    document: &Document,
+    document: &Document<'_>,
     writer: &mut W,
     styles: DocumentStyleMap<'a>,
     keep_style_tags: bool,
@@ -206,7 +206,7 @@ pub(crate) fn serialize_to<'a, W: Write>(
 /// Intermediary structure for serializing an HTML document.
 #[allow(clippy::struct_excessive_bools)]
 struct Sink<'a> {
-    document: &'a Document,
+    document: &'a Document<'a>,
     node: NodeId,
     keep_style_tags: bool,
     keep_link_tags: bool,
@@ -222,7 +222,7 @@ struct Sink<'a> {
 impl<'a> Sink<'a> {
     #[allow(clippy::too_many_arguments, clippy::fn_params_excessive_bools)]
     fn new(
-        document: &'a Document,
+        document: &'a Document<'a>,
         node: NodeId,
         keep_style_tags: bool,
         keep_link_tags: bool,
@@ -340,7 +340,7 @@ impl<'a> Sink<'a> {
             }
             NodeData::Document => self.serialize_children(serializer),
             NodeData::Doctype { name } => serializer.write_doctype(name),
-            NodeData::Text { text } => serializer.write_text(text),
+            NodeData::Text { text } => serializer.write_text(text.as_str(self.document.input)),
             NodeData::Comment { text } => serializer.write_comment(text),
         }
     }

@@ -40,13 +40,6 @@ impl Node {
             _ => None,
         }
     }
-    #[inline]
-    pub(crate) fn as_text(&self) -> Option<&str> {
-        match &self.data {
-            NodeData::Text { text } => Some(&**text),
-            _ => None,
-        }
-    }
 }
 
 /// `NodeId` is a unique identifier for each `Node` in the document.
@@ -77,7 +70,7 @@ pub(crate) enum NodeData {
         name: StrTendril,
     },
     Text {
-        text: StrTendril,
+        text: Text,
     },
     Comment {
         text: StrTendril,
@@ -86,6 +79,39 @@ pub(crate) enum NodeData {
         element: Box<ElementData>,
         inlining_ignored: bool,
     },
+}
+
+/// Text of a text node.
+#[derive(Debug, Clone)]
+pub(crate) enum Text {
+    /// Bytes `start..start + len` of the input HTML.
+    Input { start: u32, len: u32 },
+    /// Text that differs from the input, such as rewritten line breaks or the rules a `<style>`
+    /// tag keeps after inlining.
+    Owned(StrTendril),
+}
+
+impl Text {
+    /// The text, given the input HTML the document was parsed from.
+    #[inline]
+    pub(crate) fn as_str<'a>(&'a self, input: &'a str) -> &'a str {
+        match self {
+            Text::Input { start, len } => {
+                let start = *start as usize;
+                input
+                    .get(start..start.saturating_add(*len as usize))
+                    .expect("Text range is outside the input")
+            }
+            Text::Owned(text) => text,
+        }
+    }
+    #[inline]
+    pub(crate) fn is_empty(&self) -> bool {
+        match self {
+            Text::Input { len, .. } => *len == 0,
+            Text::Owned(text) => text.is_empty(),
+        }
+    }
 }
 
 #[derive(Debug)]

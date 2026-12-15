@@ -1,7 +1,7 @@
 use super::{
     attributes::{should_ignore, Class},
     document::Document,
-    node::{ElementData, Node, NodeData, NodeId},
+    node::{ElementData, Node, NodeData, NodeId, Text},
 };
 use html5ever::{
     expanded_name, local_name, ns,
@@ -27,13 +27,10 @@ pub(crate) fn parse_with_options(
     html: &str,
     preallocate_node_capacity: usize,
     mode: InliningMode,
-) -> Document {
+) -> Document<'_> {
     let input = StrTendril::from_slice(html);
     let sink = Sink {
-        document: RefCell::new(Document::with_capacity(
-            preallocate_node_capacity,
-            html.len(),
-        )),
+        document: RefCell::new(Document::with_capacity(html, preallocate_node_capacity)),
         input: input.clone(),
     };
     let options = html5ever::ParseOpts::default();
@@ -70,18 +67,18 @@ const MAX_COPIED_PREFIX: usize = 64;
 
 /// Intermediary structure for parsing an HTML document.
 /// It takes care of creating and appending nodes to the document as the parsing progresses.
-struct Sink {
+struct Sink<'i> {
     /// An HTML document that is being parsed.
-    document: RefCell<Document>,
+    document: RefCell<Document<'i>>,
     /// The parser's input. Text chunks are slices of it unless the parser rewrote them.
     input: StrTendril,
 }
 
-impl Sink {
-    /// The input slice holding `existing` followed by `text`, if both are written there in a row.
+impl<'i> Sink<'i> {
+    /// The input range holding `existing` followed by `text`, if both are written there in a row.
     ///
-    /// The parser splits text at every line break, so joining slices avoids copying the text.
-    fn input_slice_after(&self, existing: &str, text: &str) -> Option<StrTendril> {
+    /// The parser splits text at every line break, so joining ranges avoids copying the text.
+    fn input_range_after(&self, existing: &str, text: &str) -> Option<Text> {
         let input = self.input.as_bytes();
         // A slice of the input is already in place, so only the other side is compared
         let start = if let Some(start) = self.offset_in_input(existing) {
@@ -101,8 +98,41 @@ impl Sink {
         } else {
             return None;
         };
-        let joined = u32::try_from(existing.len().checked_add(text.len())?).ok()?;
-        Some(self.input.subtendril(u32::try_from(start).ok()?, joined))
+        Some(Text::Input {
+            start: u32::try_from(start).ok()?,
+            len: u32::try_from(existing.len().checked_add(text.len())?).ok()?,
+        })
+    }
+
+    /// The text of a chunk, as an input range if the parser kept it as written.
+    fn text(&self, chunk: StrTendril) -> Text {
+        match self
+            .offset_in_input(&chunk)
+            .and_then(|start| u32::try_from(start).ok())
+        {
+            Some(start) => Text::Input {
+                start,
+                len: chunk.len32(),
+            },
+            None => Text::Owned(chunk),
+        }
+    }
+
+    /// Append a chunk to the text of an existing text node.
+    fn append_text(&self, existing: &mut Text, chunk: &StrTendril) {
+        let current = existing.as_str(&self.input);
+        if let Some(joined) = self.input_range_after(current, chunk) {
+            *existing = joined;
+            return;
+        }
+        match existing {
+            Text::Owned(text) => text.push_tendril(chunk),
+            Text::Input { .. } => {
+                let mut text = StrTendril::from_slice(current);
+                text.push_tendril(chunk);
+                *existing = Text::Owned(text);
+            }
+        }
     }
 
     /// Where `text` starts in the input, if it is a slice of it.
@@ -143,7 +173,8 @@ impl Sink {
         node_id
     }
 
-    fn push_text(&self, text: StrTendril) -> NodeId {
+    fn push_text(&self, chunk: StrTendril) -> NodeId {
+        let text = self.text(chunk);
         self.push_node(NodeData::Text { text })
     }
 
@@ -158,8 +189,8 @@ impl Sink {
     /// Append a new node or text to the document.
     fn append_impl<P, A>(&self, child: NodeOrText<NodeId>, previous: P, append: A)
     where
-        P: FnOnce(&mut Document) -> Option<NodeId>,
-        A: FnOnce(&mut Document, NodeId),
+        P: FnOnce(&mut Document<'i>) -> Option<NodeId>,
+        A: FnOnce(&mut Document<'i>, NodeId),
     {
         let new_node = match child {
             NodeOrText::AppendText(text) => {
@@ -175,10 +206,7 @@ impl Sink {
                     ..
                 } = &mut self.document.borrow_mut()[id]
                 {
-                    match self.input_slice_after(existing, &text) {
-                        Some(joined) => *existing = joined,
-                        None => existing.push_tendril(&text),
-                    }
+                    self.append_text(existing, &text);
                     return;
                 }
                 self.push_text(text)
@@ -190,15 +218,15 @@ impl Sink {
     }
 }
 
-impl TreeSink for Sink {
+impl<'i> TreeSink for Sink<'i> {
     type Handle = NodeId;
-    type Output = Document;
+    type Output = Document<'i>;
     type ElemName<'a>
         = Ref<'a, QualName>
     where
         Self: 'a;
 
-    fn finish(self) -> Document {
+    fn finish(self) -> Document<'i> {
         self.document.into_inner()
     }
 

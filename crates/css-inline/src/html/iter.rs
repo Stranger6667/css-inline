@@ -10,7 +10,7 @@ use selectors::context::SelectorCaches;
 /// Compile selectors from a string and create an element iterator that yields elements matching these selectors.
 #[inline]
 pub(crate) fn select<'a, 'c>(
-    document: &'a Document,
+    document: &'a Document<'a>,
     selectors: &str,
     caches: &'c mut SelectorCaches,
 ) -> Result<Select<'a, 'c>, ParseError> {
@@ -70,7 +70,7 @@ enum ElementSource<'a> {
 
 /// An element iterator adaptor that yields elements matching given selectors.
 pub(crate) struct Select<'a, 'c> {
-    document: &'a Document,
+    document: &'a Document<'a>,
     caches: &'c mut SelectorCaches,
     source: ElementSource<'a>,
     /// The selectors to be matched.
@@ -88,7 +88,10 @@ impl<'a> Select<'a, '_> {
 
     /// The next candidate that passes `may_match` and matches the selectors.
     #[inline]
-    fn find_match(&mut self, may_match: impl Fn(&Document, NodeId) -> bool) -> Option<Element<'a>> {
+    fn find_match(
+        &mut self,
+        may_match: impl Fn(&Document<'_>, NodeId) -> bool,
+    ) -> Option<Element<'a>> {
         loop {
             let element_id = match &mut self.source {
                 ElementSource::Slice(iter) => *iter.next()?,
