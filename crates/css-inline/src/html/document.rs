@@ -2,7 +2,7 @@ use super::{
     attributes::{hash_class_name, is_selector_whitespace},
     element::Element,
     iter::{select, Select},
-    node::{ElementData, Node, NodeData, NodeId},
+    node::{ElementData, Node, NodeData, NodeId, Text},
     parser,
     selectors::{ParseError, Selector},
     serializer::serialize_to,
@@ -51,7 +51,9 @@ const INDEX_SIZE_THRESHOLD: usize = 1024;
 ///
 /// Each Node within the `Document` is interconnected with its siblings, and has a parent-child
 /// relationship with its descendants.
-pub(crate) struct Document {
+pub(crate) struct Document<'i> {
+    /// The input HTML, which holds the text of text nodes the parser kept as written.
+    pub(crate) input: &'i str,
     pub(crate) nodes: Vec<Node>,
     /// Ids of Element nodes & caches for their nth index selectors.
     pub(crate) elements: Vec<NodeId>,
@@ -82,7 +84,7 @@ pub(crate) struct Document {
     ancestor_demand: Cell<usize>,
 }
 
-impl fmt::Debug for Document {
+impl fmt::Debug for Document<'_> {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         f.debug_struct("Document")
             .field("nodes", &self.nodes)
@@ -93,24 +95,25 @@ impl fmt::Debug for Document {
     }
 }
 
-impl Document {
+impl<'i> Document<'i> {
     pub(crate) fn parse_with_options(
-        html: &str,
+        html: &'i str,
         preallocate_node_capacity: usize,
         mode: InliningMode,
-    ) -> Document {
+    ) -> Document<'i> {
         parser::parse_with_options(html, preallocate_node_capacity, mode)
     }
 
-    pub(super) fn with_capacity(capacity: usize, input_size: usize) -> Self {
+    pub(super) fn with_capacity(input: &'i str, capacity: usize) -> Self {
         // Usually there are a lot of nodes, hence, reserve space for them and the two below
         let mut nodes = Vec::with_capacity(capacity.saturating_add(2));
         // Dummy node at index 0 so that other indices fit in NonZero
         nodes.push(Node::new(NodeData::Document));
         nodes.push(Node::new(NodeData::Document));
         // Only build indexes for larger documents where the lookup benefit outweighs overhead
-        let use_indexes = input_size >= INDEX_SIZE_THRESHOLD;
+        let use_indexes = input.len() >= INDEX_SIZE_THRESHOLD;
         Document {
+            input,
             nodes,
             elements: Vec::with_capacity(capacity),
             styles: Vec::new(),
@@ -145,12 +148,21 @@ impl Document {
         self.styles.iter().filter_map(|node_id| {
             self[*node_id]
                 .first_child
-                .and_then(|child_id| self[child_id].as_text().map(|text| (*node_id, text)))
+                .and_then(|child_id| self.text(child_id).map(|text| (*node_id, text)))
         })
     }
 
-    /// The text of each `style` tag, sharing its buffer with the document.
-    pub(crate) fn style_texts(&self) -> impl Iterator<Item = StrTendril> + '_ {
+    /// The text of a text node.
+    #[inline]
+    pub(crate) fn text(&self, node_id: NodeId) -> Option<&str> {
+        match &self[node_id].data {
+            NodeData::Text { text } => Some(text.as_str(self.input)),
+            _ => None,
+        }
+    }
+
+    /// The text of each `style` tag, sharing its buffer with the document or the input.
+    pub(crate) fn style_texts(&self) -> impl Iterator<Item = Text> + '_ {
         self.styles.iter().filter_map(|node_id| {
             self[*node_id]
                 .first_child
@@ -677,7 +689,7 @@ impl Document {
     }
 }
 
-impl std::ops::Index<NodeId> for Document {
+impl std::ops::Index<NodeId> for Document<'_> {
     type Output = Node;
 
     #[inline]
@@ -686,7 +698,7 @@ impl std::ops::Index<NodeId> for Document {
     }
 }
 
-impl std::ops::IndexMut<NodeId> for Document {
+impl std::ops::IndexMut<NodeId> for Document<'_> {
     #[inline]
     fn index_mut(&mut self, id: NodeId) -> &mut Node {
         &mut self.nodes[id.get()]
@@ -986,7 +998,7 @@ mod tests {
 
     #[test]
     fn test_insert_before() {
-        let mut doc = Document::with_capacity(0, 0);
+        let mut doc = Document::with_capacity("", 0);
 
         let node1_id = doc.push_node(new_element());
         let node2_id = doc.push_node(new_element());
@@ -1004,7 +1016,7 @@ mod tests {
 
     #[test]
     fn test_append() {
-        let mut doc = Document::with_capacity(0, 0);
+        let mut doc = Document::with_capacity("", 0);
 
         let node1_id = doc.push_node(new_element());
         let node2_id = doc.push_node(new_element());

@@ -487,7 +487,7 @@ impl CssBuffer {
 /// Rewrite the `<style>` blocks to what remains after inlining; whether any of them keeps content.
 fn apply_selector_cleanup<'i>(
     state: &SelectorCleanupState<'i>,
-    document: &mut Document,
+    document: &mut Document<'_>,
     requested_keep_style_tags: bool,
     declarations: &[parser::Declaration<'i>],
     kept: &KeptCss<'_, 'i>,
@@ -546,7 +546,7 @@ fn apply_selector_cleanup<'i>(
 }
 
 fn handle_empty_remainder(
-    document: &mut Document,
+    document: &mut Document<'_>,
     chunk: &CssChunk,
     requested_keep_style_tags: bool,
 ) {
@@ -604,18 +604,19 @@ fn append_rule<'i>(
 }
 
 /// Replace the text of a `<style>` node with `rules` joined by newlines.
-fn overwrite_style_node(document: &mut Document, node_id: NodeId, rules: &[String]) {
+fn overwrite_style_node(document: &mut Document<'_>, node_id: NodeId, rules: &[String]) {
     if let Some(text_node_id) = document[node_id].first_child {
         if let NodeData::Text { text } = &mut document[text_node_id].data {
-            text.clear();
+            let mut joined = StrTendril::new();
             for (idx, rule) in rules.iter().enumerate() {
                 // Every rendered rule is non-empty and trimmed, so the joined text needs no trim.
                 debug_assert!(!rule.is_empty() && rule.trim().len() == rule.len());
                 if idx != 0 {
-                    text.push_char('\n');
+                    joined.push_char('\n');
                 }
-                text.push_slice(rule);
+                joined.push_slice(rule);
             }
+            *text = html::Text::Owned(joined);
         }
     }
 }
@@ -1173,7 +1174,7 @@ impl<'a> CssInliner<'a> {
         //   2. Resulting styles are merged into existing "style" tags.
         // Without `@`-rule or selector bookkeeping, which need offsets into one combined
         // stylesheet, `<style>` contents are parsed where they are instead of copied.
-        let in_place_styles: Vec<StrTendril> = if self.options.inline_style_tags
+        let in_place_styles: Vec<html::Text> = if self.options.inline_style_tags
             && !self.options.keep_at_rules
             && !track_selector_cleanup
         {
@@ -1181,7 +1182,10 @@ impl<'a> CssInliner<'a> {
         } else {
             Vec::new()
         };
-        let in_place_size: usize = in_place_styles.iter().map(|text| text.len()).sum();
+        let in_place_size: usize = in_place_styles
+            .iter()
+            .map(|text| text.as_str(html).len())
+            .sum();
         let mut size_estimate: usize =
             if self.options.inline_style_tags && in_place_styles.is_empty() {
                 document
@@ -1276,10 +1280,10 @@ impl<'a> CssInliner<'a> {
             media_type,
         );
         for text in &in_place_styles {
-            rule_parser.add_source(text);
+            rule_parser.add_source(text.as_str(html));
         }
         for text in &in_place_styles {
-            let mut parser = cssparser::Parser::new(text);
+            let mut parser = cssparser::Parser::new(text.as_str(html));
             let mut items = cssparser::StyleSheetParser::new(&mut parser, &mut rule_parser);
             parser::collect_rules(&mut items);
         }
@@ -1518,7 +1522,7 @@ impl<'a> CssInliner<'a> {
             } else if contains_var(raw_styles.as_bytes())
                 || in_place_styles
                     .iter()
-                    .any(|text| contains_var(text.as_bytes()))
+                    .any(|text| contains_var(text.as_str(html).as_bytes()))
                 || parsed_extra_css.is_some_and(|parsed| parsed.has_variables)
                 || document.has_var_in_style_attributes()
             {
@@ -1531,7 +1535,7 @@ impl<'a> CssInliner<'a> {
     }
 
     /// Inlined styles render on screen unless `media_type` names another medium.
-    fn skip_other_media(&self, document: &mut Document, keep_styles: bool, keep_links: bool) {
+    fn skip_other_media(&self, document: &mut Document<'_>, keep_styles: bool, keep_links: bool) {
         let media_type = self.options.media_type.as_deref().unwrap_or("screen");
         document.skip_other_media(
             |media| parser::media_attribute_applies(media, media_type),
