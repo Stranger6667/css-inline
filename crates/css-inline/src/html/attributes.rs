@@ -158,6 +158,9 @@ impl Attributes {
             let attr = attributes.swap_remove(idx);
             class = Some(Class::new(attr.value));
         }
+        // The parser grows the list by doubling from 4 slots, and the list lives as long as the
+        // document
+        attributes.shrink_to_fit();
         Attributes { attributes, class }
     }
 
