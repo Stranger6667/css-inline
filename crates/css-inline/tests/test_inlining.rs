@@ -840,6 +840,63 @@ a {
     )
 }
 
+#[test_case("p { color: red", r#"<p style="color: red;">a</p>"#; "block")]
+#[test_case("p { color: red } /* comment", r#"<p style="color: red;">a</p>"#; "comment")]
+#[test_case("@media screen { p { color: red }", "<p>a</p>"; "media")]
+fn unclosed_style_tag(style: &str, paragraph: &str) {
+    let html = format!("<html><head><style>{style}</style><style>div {{ color: blue }}</style></head><body><p>a</p><div>b</div></body></html>");
+    let inlined = inline(&html).unwrap();
+    assert_eq!(
+        inlined,
+        format!(
+            r#"<html><head></head><body>{paragraph}<div style="color: blue;">b</div></body></html>"#
+        )
+    );
+}
+
+#[test_case(true, false, r#"<html><head><style>@media print { p { color: green } } </style></head><body><p style="color: red;">a</p><div style="color: blue;">b</div></body></html>"#; "keep at-rules")]
+#[test_case(false, true, r#"<html><head><style>@media print { p { color: green } }</style></head><body><p style="color: red;">a</p><div style="color: blue;">b</div></body></html>"#; "remove inlined selectors")]
+fn unclosed_style_tag_with_options(
+    keep_at_rules: bool,
+    remove_inlined_selectors: bool,
+    expected: &str,
+) {
+    let html = "<html><head><style>@media print { p { color: green } } p { color: red</style><style>div { color: blue }</style></head><body><p>a</p><div>b</div></body></html>";
+    let inliner = CssInliner::options()
+        .keep_at_rules(keep_at_rules)
+        .remove_inlined_selectors(remove_inlined_selectors)
+        .build();
+    assert_eq!(inliner.inline(html).unwrap(), expected);
+}
+
+#[test]
+fn unclosed_style_tag_before_extra_css() {
+    let inliner = CssInliner::options()
+        .extra_css(Some("div { color: blue }".into()))
+        .remove_inlined_selectors(true)
+        .build();
+    let inlined = inliner
+        .inline("<html><head><style>p { color: red</style></head><body><p>a</p><div>b</div></body></html>")
+        .unwrap();
+    assert_eq!(
+        inlined,
+        r#"<html><head></head><body><p style="color: red;">a</p><div style="color: blue;">b</div></body></html>"#
+    );
+}
+
+#[test]
+fn unclosed_style_tag_before_fragment_css() {
+    let inlined = css_inline::inline_fragment(
+        "<style>p { color: red</style><p>a</p><div>b</div>",
+        "div { color: blue }",
+    )
+    .unwrap();
+    assert_eq!(
+        inlined,
+        r#"<p style="color: red;">a</p><div style="color: blue;">b</div>"#
+    );
+}
+
 #[test]
 fn keep_multiple_at_rules() {
     let html = r#"

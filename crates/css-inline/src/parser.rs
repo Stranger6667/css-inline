@@ -224,6 +224,8 @@ pub(crate) struct RuleParser<'d, 'i> {
     has_layers: bool,
     /// `@media` blocks that apply to this media type are parsed as if their rules were outside.
     media_type: Option<&'d str>,
+    /// Where the stylesheet being parsed starts in `source`.
+    stylesheet_start: usize,
 }
 
 impl<'d, 'i> RuleParser<'d, 'i> {
@@ -250,7 +252,18 @@ impl<'d, 'i> RuleParser<'d, 'i> {
                     .is_some_and(|name| name.eq_ignore_ascii_case(b"layer"))
             }),
             media_type,
+            stylesheet_start: 0,
         }
+    }
+
+    /// Parse the stylesheet starting at byte `start` of the source next.
+    pub(crate) fn set_stylesheet_start(&mut self, start: usize) {
+        self.stylesheet_start = start;
+    }
+
+    /// The offset in the source of a position in the stylesheet being parsed.
+    fn source_offset(&self, position: cssparser::SourcePosition) -> usize {
+        self.stylesheet_start.saturating_add(position.byte_index())
     }
 
     pub(crate) fn into_layers(self) -> Layers<'i> {
@@ -512,7 +525,7 @@ pub(crate) fn collect_rules<'i>(
     loop {
         if let Some(rule) = rejected.take() {
             items.input.skip_whitespace();
-            let end = items.input.position().byte_index();
+            let end = items.parser.source_offset(items.input.position());
             items.parser.record_at_rule(rule, end);
         }
         match items.next() {
@@ -749,7 +762,7 @@ impl<'i> cssparser::AtRuleParser<'i> for RuleParser<'_, 'i> {
             .map(|name| self.layers.register(self.layer, name).0)
             .collect();
         self.record(Span::LayerStatement {
-            start: start.position().byte_index(),
+            start: self.source_offset(start.position()),
             prelude: prelude.raw,
             layers,
         });
@@ -788,7 +801,7 @@ impl<'i> cssparser::AtRuleParser<'i> for RuleParser<'_, 'i> {
         collect_rules(&mut cssparser::StyleSheetParser::new(input, self));
         self.layer = outer;
         self.record(Span::LayerBlock {
-            range: start.position().byte_index()..input.position().byte_index(),
+            range: self.source_offset(start.position())..self.source_offset(input.position()),
             prelude: prelude.raw,
             layer,
             created,

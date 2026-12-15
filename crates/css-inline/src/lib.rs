@@ -445,6 +445,9 @@ fn compute_rule_chunk_indices(
 struct CssBuffer {
     raw: String,
     chunks: Option<Vec<CssChunk>>,
+    /// Where each stylesheet ends in `raw`. Each is parsed on its own, so an unclosed block,
+    /// string, or comment ends with its stylesheet instead of swallowing the next one.
+    ends: Vec<usize>,
 }
 
 impl CssBuffer {
@@ -452,6 +455,7 @@ impl CssBuffer {
         CssBuffer {
             raw: String::new(),
             chunks: track_chunks.then(Vec::new),
+            ends: Vec::new(),
         }
     }
 
@@ -464,8 +468,9 @@ impl CssBuffer {
         if append_newline {
             self.raw.push('\n');
         }
+        let end = self.raw.len();
+        self.ends.push(end);
         if let Some(chunks) = &mut self.chunks {
-            let end = self.raw.len();
             chunks.push(CssChunk {
                 range: start..end,
                 style_node,
@@ -473,8 +478,8 @@ impl CssBuffer {
         }
     }
 
-    fn into_parts(self) -> (String, Option<Vec<CssChunk>>) {
-        (self.raw, self.chunks)
+    fn into_parts(self) -> (String, Option<Vec<CssChunk>>, Vec<usize>) {
+        (self.raw, self.chunks, self.ends)
     }
 }
 
@@ -1222,7 +1227,7 @@ impl<'a> CssInliner<'a> {
         if let Some(css) = css {
             css_buffer.push(None, css, false);
         }
-        let (raw_styles, css_chunks) = css_buffer.into_parts();
+        let (raw_styles, css_chunks, stylesheet_ends) = css_buffer.into_parts();
         let mut selector_cleanup_state = if track_selector_cleanup {
             Some(SelectorCleanupState::default())
         } else {
@@ -1260,10 +1265,16 @@ impl<'a> CssInliner<'a> {
         } else {
             &raw_styles
         };
-        if !unparsed.is_empty() {
-            let mut parser = cssparser::Parser::new(unparsed);
+        let mut stylesheet_start = 0;
+        for &end in stylesheet_ends
+            .iter()
+            .take_while(|&&end| end <= unparsed.len())
+        {
+            rule_parser.set_stylesheet_start(stylesheet_start);
+            let mut parser = cssparser::Parser::new(&unparsed[stylesheet_start..end]);
             let mut items = cssparser::StyleSheetParser::new(&mut parser, &mut rule_parser);
             parser::collect_rules(&mut items);
+            stylesheet_start = end;
         }
         let mut layers = rule_parser.into_layers();
         if let (Some(parsed), Some(extra_css)) = (parsed_extra_css, &self.options.extra_css) {
