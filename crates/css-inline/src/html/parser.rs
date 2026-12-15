@@ -28,18 +28,18 @@ pub(crate) fn parse_with_options(
     preallocate_node_capacity: usize,
     mode: InliningMode,
 ) -> Document {
+    let input = StrTendril::from_slice(html);
     let sink = Sink {
         document: RefCell::new(Document::with_capacity(
             preallocate_node_capacity,
             html.len(),
         )),
+        input: input.clone(),
     };
     let options = html5ever::ParseOpts::default();
     // The input is already a `str`, so it skips html5ever's UTF-8 decoder
     match mode {
-        InliningMode::Document => {
-            html5ever::parse_document(sink, options).one(StrTendril::from_slice(html))
-        }
+        InliningMode::Document => html5ever::parse_document(sink, options).one(input),
         InliningMode::Fragment => {
             let mut document = html5ever::parse_fragment(
                 sink,
@@ -48,7 +48,7 @@ pub(crate) fn parse_with_options(
                 vec![],
                 false,
             )
-            .one(StrTendril::from_slice(html));
+            .one(input);
             let document_id = NodeId::document_id();
             let context_element_id = NodeId::new(
                 document_id
@@ -64,14 +64,53 @@ pub(crate) fn parse_with_options(
     }
 }
 
+/// Longest copied text that is still compared with the input to join it with the next chunk.
+/// The bound keeps the comparison cheap for text the parser rewrote, such as `\r\n` line breaks.
+const MAX_COPIED_PREFIX: usize = 64;
+
 /// Intermediary structure for parsing an HTML document.
 /// It takes care of creating and appending nodes to the document as the parsing progresses.
 struct Sink {
     /// An HTML document that is being parsed.
     document: RefCell<Document>,
+    /// The parser's input. Text chunks are slices of it unless the parser rewrote them.
+    input: StrTendril,
 }
 
 impl Sink {
+    /// The input slice holding `existing` followed by `text`, if both are written there in a row.
+    ///
+    /// The parser splits text at every line break, so joining slices avoids copying the text.
+    fn input_slice_after(&self, existing: &str, text: &str) -> Option<StrTendril> {
+        let input = self.input.as_bytes();
+        // A slice of the input is already in place, so only the other side is compared
+        let start = if let Some(start) = self.offset_in_input(existing) {
+            let end = start.checked_add(existing.len())?;
+            if !input.get(end..)?.starts_with(text.as_bytes()) {
+                return None;
+            }
+            start
+        } else if existing.len() <= MAX_COPIED_PREFIX {
+            // Chunks of up to 8 bytes, such as a single line break, are stored outside the input,
+            // so a text node starting with short lines is a copy and is compared byte by byte
+            let start = self.offset_in_input(text)?.checked_sub(existing.len())?;
+            if !input[start..].starts_with(existing.as_bytes()) {
+                return None;
+            }
+            start
+        } else {
+            return None;
+        };
+        let joined = u32::try_from(existing.len().checked_add(text.len())?).ok()?;
+        Some(self.input.subtendril(u32::try_from(start).ok()?, joined))
+    }
+
+    /// Where `text` starts in the input, if it is a slice of it.
+    fn offset_in_input(&self, text: &str) -> Option<usize> {
+        let offset = (text.as_ptr() as usize).checked_sub(self.input.as_ptr() as usize)?;
+        (offset < self.input.len()).then_some(offset)
+    }
+
     /// Push a new node into the document.
     fn push_node(&self, data: NodeData) -> NodeId {
         self.document.borrow_mut().push_node(data)
@@ -140,7 +179,10 @@ impl Sink {
                     ..
                 } = &mut self.document.borrow_mut()[id]
                 {
-                    existing.push_tendril(&text);
+                    match self.input_slice_after(existing, &text) {
+                        Some(joined) => *existing = joined,
+                        None => existing.push_tendril(&text),
+                    }
                     return;
                 }
                 self.push_text(text)
