@@ -163,8 +163,12 @@ impl<'i> Sink<'i> {
                 document.index_by_classes(&attr.value, node_id);
             }
         }
+        let mut element = Box::new(ElementData::new(name, attributes));
+        // html5ever grows the attribute list from 4 slots by doubling, and `class` is moved out
+        // of it, so most elements keep unused slots for as long as the document lives
+        element.attributes.attributes.shrink_to_fit();
         let pushed = document.push_node(NodeData::Element {
-            element: Box::new(ElementData::new(name, attributes)),
+            element,
             inlining_ignored,
         });
         debug_assert_eq!(pushed, node_id);
