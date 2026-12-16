@@ -269,6 +269,18 @@ fn important_with_space_at_the_end() {
     )
 }
 
+#[test_case(":root { --c: blue } h1 { color: var(--c)!IMPORTANT }", r#"<h1 style="color: blue !important;">T</h1>"#; "uppercase")]
+#[test_case(":root { --c: blue } h1 { color: var(--c)!important }", r#"<h1 style="color: blue !important;">T</h1>"#; "no space")]
+fn important_spelling_with_resolved_variables(style: &str, expected: &str) {
+    let html = html!(style, "<h1>T</h1>");
+    let inlined = CssInliner::options()
+        .resolve_css_variables(true)
+        .build()
+        .inline(&html)
+        .unwrap();
+    assert_eq!(inlined, html!(expected));
+}
+
 #[test]
 fn important_no_rule_exists() {
     // `!important` rules should be added with the flag preserved
@@ -317,20 +329,20 @@ fn important_inline_wins_over_stylesheet_important() {
     );
 }
 
-#[test_case("p{color:red !IMPORTANT} p{color:blue}", "<p>x</p>", r#"<p style="color: red !IMPORTANT;">x</p>"#; "uppercase")]
-#[test_case("p{color:red !Important} p{color:blue}", "<p>x</p>", r#"<p style="color: red !Important;">x</p>"#; "mixed case")]
-#[test_case("p{color:red ! important} p{color:blue}", "<p>x</p>", r#"<p style="color: red ! important;">x</p>"#; "space after bang")]
-#[test_case("p{color:red !/**/important} p{color:blue}", "<p>x</p>", r#"<p style="color: red !/**/important;">x</p>"#; "comment after bang")]
-#[test_case("p{color:red !important /* c */} p{color:blue}", "<p>x</p>", r#"<p style="color: red !important /* c */;">x</p>"#; "trailing comment")]
+#[test_case("p{color:red !IMPORTANT} p{color:blue}", "<p>x</p>", r#"<p style="color: red !important;">x</p>"#; "uppercase")]
+#[test_case("p{color:red !Important} p{color:blue}", "<p>x</p>", r#"<p style="color: red !important;">x</p>"#; "mixed case")]
+#[test_case("p{color:red ! important} p{color:blue}", "<p>x</p>", r#"<p style="color: red !important;">x</p>"#; "space after bang")]
+#[test_case("p{color:red !/**/important} p{color:blue}", "<p>x</p>", r#"<p style="color: red !important;">x</p>"#; "comment after bang")]
+#[test_case("p{color:red !important /* c */} p{color:blue}", "<p>x</p>", r#"<p style="color: red !important;">x</p>"#; "trailing comment")]
 #[test_case("p{color:red !important} p{color:blue}", "<p>x</p>", r#"<p style="color: red !important;">x</p>"#; "lowercase")]
-#[test_case("p{color:blue !important} p{color:red !IMPORTANT}", "<p>x</p>", r#"<p style="color: red !IMPORTANT;">x</p>"#; "both important later wins")]
+#[test_case("p{color:blue !important} p{color:red !IMPORTANT}", "<p>x</p>", r#"<p style="color: red !important;">x</p>"#; "both important later wins")]
 #[test_case("p{font-family:important} p{font-family:serif}", "<p>x</p>", r#"<p style="font-family: serif;">x</p>"#; "ident without bang")]
 #[test_case("p{color:red !important blue} p{color:blue}", "<p>x</p>", r#"<p style="color: blue;">x</p>"#; "bang not last")]
-#[test_case("p{color:blue !important}", r#"<p style="color:red !IMPORTANT">x</p>"#, r#"<p style="color: red !IMPORTANT">x</p>"#; "inline uppercase beats stylesheet important")]
+#[test_case("p{color:blue !important}", r#"<p style="color:red !IMPORTANT">x</p>"#, r#"<p style="color: red !important">x</p>"#; "inline uppercase beats stylesheet important")]
 #[test_case("p{color:blue ! Important}", r#"<p style="color:red !important">x</p>"#, r#"<p style="color: red !important">x</p>"#; "inline beats stylesheet spaced important")]
 #[test_case("p{color:blue !IMPORTANT}", r#"<p style="color:red">x</p>"#, r#"<p style="color: blue !important">x</p>"#; "stylesheet uppercase beats inline")]
 #[test_case("p{color:blue !/**/important /**/}", r#"<p style="color:red">x</p>"#, r#"<p style="color: blue !important">x</p>"#; "stylesheet comments beats inline")]
-#[test_case("p{color:blue}", r#"<p style="color:red !Important">x</p>"#, r#"<p style="color: red !Important">x</p>"#; "inline mixed case beats stylesheet")]
+#[test_case("p{color:blue}", r#"<p style="color:red !Important">x</p>"#, r#"<p style="color: red !important">x</p>"#; "inline mixed case beats stylesheet")]
 #[test_case("p{font-family:important}", r#"<p style="font-family:serif">x</p>"#, r#"<p style="font-family: serif">x</p>"#; "stylesheet ident without bang loses to inline")]
 #[test_case("div { color: r0 !important } div { COLOR: r1 !important }", r#"<div style="color: i">x</div>"#, r#"<div style="COLOR: r1 !important">x</div>"#; "property case both important later wins")]
 #[test_case("p{color:a} p{COLOR:b}", "<p>x</p>", r#"<p style="COLOR: b;">x</p>"#; "property case later rule wins")]
@@ -341,12 +353,14 @@ fn important_inline_wins_over_stylesheet_important() {
 #[test_case("p{color:blue !important}", r#"<p style="COLOR:red !important">x</p>"#, r#"<p style="COLOR: red !important">x</p>"#; "property case inline important beats stylesheet important")]
 #[test_case("p{--Foo:a} p{--foo:b}", "<p>x</p>", r#"<p style="--Foo: a;--foo: b;">x</p>"#; "custom property case is distinct")]
 #[test_case("p{--Foo:a}", r#"<p style="--foo:b">x</p>"#, r#"<p style="--Foo: a;--foo: b">x</p>"#; "custom property case is distinct from inline")]
+#[test_case("h1 { color: blue!important }", "<h1>T</h1>", r#"<h1 style="color: blue !important;">T</h1>"#; "no space before bang")]
+#[test_case("h1 { color: blue !important }", r#"<h1 style="margin: 0!IMPORTANT">T</h1>"#, r#"<h1 style="color: blue !important;margin: 0 !important">T</h1>"#; "inline lowercased and spaced")]
 fn important_spelling(style: &str, body: &str, expected: &str) {
     assert_inlined!(style = style, body = body, expected = expected);
 }
 
-#[test_case("img{width:100px !IMPORTANT}", r#"<img width="100" style="width: 100px !IMPORTANT;">"#; "uppercase")]
-#[test_case("img{width:100px ! important}", r#"<img width="100" style="width: 100px ! important;">"#; "space after bang")]
+#[test_case("img{width:100px !IMPORTANT}", r#"<img width="100" style="width: 100px !important;">"#; "uppercase")]
+#[test_case("img{width:100px ! important}", r#"<img width="100" style="width: 100px !important;">"#; "space after bang")]
 fn apply_width_important_spelling(style: &str, expected: &str) {
     let inliner = CssInliner::options().apply_width_attributes(true).build();
     let inlined = inliner.inline(&html!(style, "<img>")).unwrap();

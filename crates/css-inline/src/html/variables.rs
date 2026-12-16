@@ -866,13 +866,21 @@ impl VariableScope for CustomProperties {
             write_declaration(writer, name, value, minify_css)?;
             return Ok(true);
         };
+        let (value, important) = match parser::strip_important(value) {
+            Some(value) => (value, true),
+            None => (value, false),
+        };
         let separator: &[u8] = if minify_css { b":" } else { b": " };
-        self.write_substituted(
+        let written = self.write_substituted(
             writer,
             &[prefix, name.as_bytes(), separator],
             value.as_bytes(),
             first,
-        )
+        )?;
+        if written && important {
+            writer.write_all(b" !important")?;
+        }
+        Ok(written)
     }
 
     fn write_merged<W: Write>(

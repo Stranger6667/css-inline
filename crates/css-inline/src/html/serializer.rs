@@ -922,9 +922,16 @@ pub(super) fn write_declaration<Wr: Write>(
     write_declaration_value(writer, value)
 }
 
+/// Write a declaration value with its `!important` flag as ` !important`: some email clients drop
+/// a declaration without the space, and a `style` attribute with an uppercase flag.
 #[inline]
 fn write_declaration_value<Wr: Write>(writer: &mut Wr, value: &str) -> Result<(), InlineError> {
-    write_value_bytes(writer, value.trim().as_bytes())
+    let Some(value) = parser::strip_important(value) else {
+        return write_value_bytes(writer, value.trim().as_bytes());
+    };
+    write_value_bytes(writer, value.trim().as_bytes())?;
+    writer.write_all(b" !important")?;
+    Ok(())
 }
 
 /// Write a declaration value for a double-quoted `style` attribute.

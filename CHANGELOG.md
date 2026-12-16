@@ -37,6 +37,7 @@
 - A leading blank line lost from `<pre>`, `<textarea>` and `<listing>` content.
 - Class selectors with escaped whitespace, such as `.a\ b`, matching `class="a b"` in documents under 1 KB.
 - Relative `file://` paths, such as `file://styles/my%20dir/`, not percent-decoded.
+- `!important` written without a space before it or not in lowercase, such as `red!important` or `!IMPORTANT`, which some email clients ignore.
 
 ### Performance
 
