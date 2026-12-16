@@ -3,7 +3,7 @@ use super::serializer::{write_declaration, write_value_bytes};
 use crate::{parser, InlineError};
 use hashbrown::HashTable;
 use memchr::{memchr, memchr3, memchr_iter};
-use rustc_hash::FxHasher;
+use rustc_hash::{FxHashMap, FxHasher};
 use std::{
     hash::{Hash, Hasher},
     io::Write,
@@ -45,14 +45,15 @@ pub(crate) trait VariableScope {
 }
 
 /// How the serializer treats custom properties.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub(crate) enum CssVariables {
     /// Leave definitions and `var()` as they are.
     Keep,
     /// Drop definitions; nothing refers to them.
     Drop,
-    /// Drop definitions and substitute `var()` references.
-    Resolve,
+    /// Drop definitions and substitute `var()` references, with the properties registered by
+    /// `@property` in source order.
+    Resolve(Vec<parser::RegisteredProperty>),
 }
 
 pub(crate) struct NoVariables;
@@ -209,6 +210,8 @@ pub(crate) struct CustomProperties {
     cache: HashTable<CacheEntry>,
     /// Bytes of `transitions` and `cache`.
     cache_data: Vec<u8>,
+    /// Properties registered with `inherits: false`, with the entry of their initial value.
+    not_inherited: FxHashMap<Box<[u8]>, Option<usize>>,
 }
 
 /// A definition `name: value` on top of the generation `parent`.
@@ -390,13 +393,39 @@ impl CustomProperties {
         });
     }
 
-    /// The innermost definition of the name a `var()` refers to.
+    /// Define the initial values of registered properties for the whole document.
+    pub(crate) fn register(&mut self, properties: &[parser::RegisteredProperty]) {
+        // A later registration of the same name replaces the earlier one.
+        let mut registered: FxHashMap<&str, &parser::RegisteredProperty> = FxHashMap::default();
+        for property in properties {
+            registered.insert(&property.name, property);
+        }
+        for property in properties {
+            if !std::ptr::eq(registered[property.name.as_str()], property) {
+                continue;
+            }
+            let entry = property.initial_value.as_ref().map(|value| {
+                self.push(property.name.as_bytes(), value.as_bytes());
+                self.entries.len() - 1
+            });
+            if !property.inherits {
+                self.not_inherited
+                    .insert(Box::from(property.name.as_bytes()), entry);
+            }
+        }
+        self.finish_definitions();
+    }
+
+    /// The definition a `var()` refers to: the innermost one, or the initial value of a property
+    /// that is not inherited and has no definition on the current element.
     fn lookup(&mut self, var: &VarRef) -> Option<usize> {
         let Self {
             entries,
             data,
             index,
             scratch,
+            frames,
+            not_inherited,
             ..
         } = self;
         let mut name: &[u8] = &data[var.name.clone()?];
@@ -405,11 +434,22 @@ impl CustomProperties {
             unescape(name, scratch);
             name = scratch;
         }
-        index
+        let found = index
             .find(hash_name(name), |&idx| {
                 data[entries[idx].name.clone()] == *name
             })
-            .copied()
+            .copied();
+        if not_inherited.is_empty() {
+            return found;
+        }
+        let Some(&initial) = not_inherited.get(name) else {
+            return found;
+        };
+        let frame_start = frames.last().map_or(0, |frame| frame.0);
+        match found {
+            Some(idx) if idx >= frame_start => Some(idx),
+            _ => initial,
+        }
     }
 
     fn resolve_entry(&mut self, idx: usize) {
@@ -799,6 +839,11 @@ impl VariableScope for CustomProperties {
     fn enter(&mut self) {
         self.frames
             .push((self.entries.len(), self.data.len(), self.generation));
+        if !self.not_inherited.is_empty() {
+            // Values substituted on the parent may refer to definitions this element does not
+            // inherit, so they are not reused here.
+            self.advance_generation(b"", b"", true);
+        }
     }
 
     fn exit(&mut self) {

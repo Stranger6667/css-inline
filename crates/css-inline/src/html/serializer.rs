@@ -203,11 +203,13 @@ pub(crate) fn serialize_to<'a, W: Write>(
             );
             sink.serialize(&mut ser)
         }
-        CssVariables::Resolve => {
+        CssVariables::Resolve(registered) => {
+            let mut variables = CustomProperties::default();
+            variables.register(&registered);
             let mut ser = HtmlSerializer::new(
                 writer,
                 styles,
-                CustomProperties::default(),
+                variables,
                 rewrite_urls_against,
                 keep_important,
             );

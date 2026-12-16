@@ -40,6 +40,7 @@
 - Crash on HTML with elements nested a few thousand levels deep.
 - A leading blank line lost from `<pre>`, `<textarea>` and `<listing>` content.
 - Class selectors with escaped whitespace, such as `.a\ b`, matching `class="a b"` in documents under 1 KB.
+- Declarations dropped by `resolve_css_variables` when they refer to properties registered with `@property`, such as Tailwind v4 shadows and rings.
 - Relative `file://` paths, such as `file://styles/my%20dir/`, not percent-decoded.
 - `!important` written without a space before it or not in lowercase, such as `red!important` or `!IMPORTANT`, which some email clients ignore.
 
