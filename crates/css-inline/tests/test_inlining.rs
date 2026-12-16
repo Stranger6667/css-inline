@@ -4263,6 +4263,39 @@ fn malformed_html(body: &str, expected: &str) {
     assert_eq!(inlined, html!(expected));
 }
 
+const NESTING_DEPTH: usize = 2_000;
+
+fn nested(inner: &str) -> String {
+    format!(
+        "{}{inner}{}",
+        "<div>".repeat(NESTING_DEPTH),
+        "</div>".repeat(NESTING_DEPTH)
+    )
+}
+
+#[test_case(CssInliner::options(); "default")]
+#[test_case(CssInliner::options().resolve_css_variables(true); "resolve css variables")]
+#[test_case(CssInliner::options().keep_style_tags(true).remove_inlined_selectors(true).remove_unused_at_rules(true); "remove inlined selectors")]
+fn deeply_nested_elements(options: InlineOptions<'_>) {
+    let inlined = options
+        .build()
+        .inline(&html!(
+            "div > div p { color: red } :root { --c: red }",
+            nested("<p>x</p>")
+        ))
+        .expect("Inlining failed");
+    assert!(inlined.contains(&nested(r#"<p style="color: red;">x</p>"#)));
+}
+
+#[test]
+fn deeply_nested_fragment() {
+    let inlined = CssInliner::options()
+        .build()
+        .inline_fragment(&nested("<p>x</p>"), "p { color: red }")
+        .expect("Inlining failed");
+    assert_eq!(inlined, nested(r#"<p style="color: red;">x</p>"#));
+}
+
 #[test]
 fn svg_prefixed_attributes() {
     let inlined = CssInliner::default()
