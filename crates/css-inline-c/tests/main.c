@@ -90,6 +90,8 @@ static void test_every_option_settable(void) {
   assert(css_inliner_options_set_minify_css(options, false) == CSS_RESULT_OK);
   assert(css_inliner_options_set_remove_inlined_selectors(options, false) ==
          CSS_RESULT_OK);
+  assert(css_inliner_options_set_css_to_attributes(options, false) ==
+         CSS_RESULT_OK);
   assert(css_inliner_options_set_apply_width_attributes(options, false) ==
          CSS_RESULT_OK);
   assert(css_inliner_options_set_apply_height_attributes(options, false) ==
@@ -347,6 +349,16 @@ static void test_keep_important(void) {
   css_inliner_options_free(options);
 }
 
+static void test_css_to_attributes(void) {
+  char html[] = "<html><head><style>table { margin: 0 auto } td { background-color: #ff0000 }</style></head><body><table><tr><td>a</td></tr></table></body></html>";
+  CssInlinerOptions *options = css_inliner_options_new();
+  assert(css_inliner_options_set_css_to_attributes(options, true) == CSS_RESULT_OK);
+  char output[MAX_SIZE];
+  assert(css_inline_to(options, html, output, sizeof(output)) == CSS_RESULT_OK);
+  assert(strcmp(output, "<html><head></head><body><table align=\"center\" style=\"margin: 0 auto;\"><tbody><tr><td bgcolor=\"#ff0000\" style=\"background-color: #ff0000;\">a</td></tr></tbody></table></body></html>") == 0);
+  css_inliner_options_free(options);
+}
+
 static void test_resolve_css_variables(void) {
   char html[] = "<html><head><style>:root{--c:red} h1{color:var(--c)}</style></head><body><h1>Test</h1></body></html>";
   CssInlinerOptions *options = css_inliner_options_new();
@@ -539,6 +551,7 @@ int main(void) {
   test_keep_classes();
   test_keep_ids();
   test_keep_important();
+  test_css_to_attributes();
   test_resolve_css_variables();
   test_media_type();
   test_template_syntax();

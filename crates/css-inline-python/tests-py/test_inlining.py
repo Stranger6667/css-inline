@@ -459,6 +459,33 @@ def test_remove_important_inliner():
     assert result == '<html><head></head><body><h1 style="color: blue;">T</h1></body></html>'
 
 
+CSS_TO_ATTRIBUTES_HTML = (
+    "<html><head><style>table { margin: 0 auto } td { background-color: #ff0000 }</style></head>"
+    "<body><table><tr><td>a</td></tr></table></body></html>"
+)
+
+
+def test_css_to_attributes():
+    result = css_inline.inline(CSS_TO_ATTRIBUTES_HTML, css_to_attributes=True)
+    assert result == (
+        '<html><head></head><body><table align="center" style="margin: 0 auto;"><tbody><tr>'
+        '<td bgcolor="#ff0000" style="background-color: #ff0000;">a</td></tr></tbody></table></body></html>'
+    )
+
+
+@pytest.mark.parametrize(
+    ("option", "attribute"),
+    [("apply_width_attributes", "width"), ("apply_height_attributes", "height")],
+)
+def test_dimension_attributes_deprecated(option, attribute):
+    html = "<html><head><style>img { width: 100px; height: 50px; }</style></head><body><img></body></html>"
+    with pytest.warns(DeprecationWarning, match="css_to_attributes"):
+        result = css_inline.inline(html, **{option: True})
+    assert f'{attribute}="' in result
+    with pytest.warns(DeprecationWarning, match="css_to_attributes"):
+        css_inline.CSSInliner(**{option: True})
+
+
 ABSOLUTE_URLS_HTML = '<html><head></head><body><a href="page.html"><img src="/logo.png"></a></body></html>'
 ABSOLUTE_URLS_EXPECTED = (
     '<html><head></head><body><a href="https://example.com/mail/page.html">'

@@ -10,6 +10,8 @@
 - `--template-syntax` and `--template-delimiters` CLI options to keep template code as written.
 - `keep_important` option to remove `!important` from declarations inlined from stylesheets.
 - `--keep-important` CLI option to remove `!important` from declarations inlined from stylesheets.
+- `css_to_attributes` option to add HTML attributes that repeat inlined CSS, such as `bgcolor` and `align`, for email clients that ignore it.
+- `--css-to-attributes` CLI option to add HTML attributes that repeat inlined CSS.
 
 ### Changed
 
@@ -25,6 +27,11 @@
 - **BREAKING**: `css_inline::error` module path. Use `css_inline::InlineError`.
 - **BREAKING**: deprecated `CSSInliner` alias. Use `CssInliner`.
 - **BREAKING**: the `css-inline` binary and the `cli` feature from the `css-inline` crate. Install the binary with `cargo install css-inline-cli`.
+
+### Deprecated
+
+- `InlineOptions::apply_width_attributes` and `InlineOptions::apply_height_attributes` in favor of `InlineOptions::css_to_attributes`.
+- `--apply-width-attributes` and `--apply-height-attributes` CLI options in favor of `--css-to-attributes`.
 
 ### Fixed
 

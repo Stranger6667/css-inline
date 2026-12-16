@@ -141,6 +141,16 @@ pub mod tests {
     }
 
     #[test]
+    fn css_to_attributes() {
+        css_inline()
+            .arg("--css-to-attributes")
+            .write_stdin(r##"<html><head><style>table { margin: 0 auto } td { background-color: #ff0000 }</style></head><body><table><tr><td>a</td></tr></table></body></html>"##)
+            .assert()
+            .success()
+            .stdout(r##"<html><head></head><body><table align="center" style="margin: 0 auto;"><tbody><tr><td bgcolor="#ff0000" style="background-color: #ff0000;">a</td></tr></tbody></table></body></html>"##);
+    }
+
+    #[test]
     fn default_output_filename_prefix() {
         css_inline()
             .arg("tests/variables.html")

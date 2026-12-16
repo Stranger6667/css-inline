@@ -15,6 +15,22 @@ use memchr::{memchr, memchr2, memchr3, memchr3_iter, memmem};
 use smallvec::{smallvec, SmallVec};
 use std::io::Write;
 
+/// Which HTML attributes are added to repeat CSS for email clients that ignore it.
+#[derive(Clone, Copy, Default)]
+#[allow(clippy::struct_excessive_bools)]
+pub(crate) struct AttributeConversions {
+    pub(crate) width: bool,
+    pub(crate) height: bool,
+    /// `bgcolor`, `align`, `valign`, `cellspacing` and `border`.
+    pub(crate) other: bool,
+}
+
+impl AttributeConversions {
+    fn any(self) -> bool {
+        self.width || self.height || self.other
+    }
+}
+
 /// Check if an element supports width/height HTML attributes.
 #[inline]
 fn supports_dimension_attrs(name: &LocalName) -> bool {
@@ -137,10 +153,7 @@ fn find_inline_style_value<'a>(style: &'a str, property: &str) -> Option<&'a str
 
 /// Pick the cascade-effective value between an inline `style` declaration and a stylesheet rule.
 /// Precedence (high to low): inline `!important`, stylesheet `!important`, inline, stylesheet.
-fn effective_dimension<'a>(
-    inline: Option<&'a str>,
-    stylesheet: Option<&'a str>,
-) -> Option<&'a str> {
+fn effective_value<'a>(inline: Option<&'a str>, stylesheet: Option<&'a str>) -> Option<&'a str> {
     let important = |v: &str| parser::strip_important(v).is_some();
     if inline.is_some_and(important) {
         inline
@@ -149,6 +162,69 @@ fn effective_dimension<'a>(
     } else {
         inline.or(stylesheet)
     }
+}
+
+/// A CSS value without `!important` and surrounding whitespace.
+fn plain_value(value: &str) -> &str {
+    let value = value.trim();
+    parser::strip_important(value).unwrap_or(value).trim()
+}
+
+/// The `bgcolor` for a `background-color`: a hex color, with `#abc` written as `#aabbcc` as some
+/// clients misread the short form, or a color name.
+fn color_attribute(value: &str) -> Option<String> {
+    let value = plain_value(value);
+    if let Some(hex) = value.strip_prefix('#') {
+        if !hex.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+            return None;
+        }
+        return match hex.len() {
+            3 => {
+                let mut color = String::with_capacity(7);
+                color.push('#');
+                for digit in hex.chars() {
+                    color.push(digit);
+                    color.push(digit);
+                }
+                Some(color)
+            }
+            6 => Some(value.to_string()),
+            _ => None,
+        };
+    }
+    let is_keyword = [
+        "transparent",
+        "currentcolor",
+        "inherit",
+        "initial",
+        "unset",
+        "revert",
+    ]
+    .iter()
+    .any(|keyword| value.eq_ignore_ascii_case(keyword));
+    (!value.is_empty() && !is_keyword && value.bytes().all(|byte| byte.is_ascii_alphabetic()))
+        .then(|| value.to_ascii_lowercase())
+}
+
+/// The keyword from `allowed` that `value` is.
+fn keyword<'k>(value: &str, allowed: &[&'k str]) -> Option<&'k str> {
+    let value = plain_value(value);
+    allowed
+        .iter()
+        .copied()
+        .find(|keyword| value.eq_ignore_ascii_case(keyword))
+}
+
+/// Whether a `margin` shorthand sets both horizontal margins to `auto`.
+fn centers_horizontally(margin: &str) -> bool {
+    let values: SmallVec<[&str; 4]> = plain_value(margin).split_ascii_whitespace().collect();
+    let (right, left) = match values.as_slice() {
+        [all] => (*all, *all),
+        [_, horizontal] | [_, horizontal, _] => (*horizontal, *horizontal),
+        [_, right, _, left] => (*right, *left),
+        _ => return false,
+    };
+    right.eq_ignore_ascii_case("auto") && left.eq_ignore_ascii_case("auto")
 }
 
 #[allow(clippy::too_many_arguments, clippy::fn_params_excessive_bools)]
@@ -161,8 +237,7 @@ pub(crate) fn serialize_to<'a, W: Write>(
     minify_css: bool,
     at_rules: Option<&String>,
     mode: InliningMode,
-    apply_width_attributes: bool,
-    apply_height_attributes: bool,
+    attributes: AttributeConversions,
     keep_classes: bool,
     keep_ids: bool,
     keep_important: bool,
@@ -177,8 +252,7 @@ pub(crate) fn serialize_to<'a, W: Write>(
         minify_css,
         at_rules,
         mode,
-        apply_width_attributes,
-        apply_height_attributes,
+        attributes,
         keep_classes,
         keep_ids,
     );
@@ -231,8 +305,7 @@ struct Sink<'a> {
     minify_css: bool,
     at_rules: Option<&'a String>,
     inlining_mode: InliningMode,
-    apply_width_attributes: bool,
-    apply_height_attributes: bool,
+    attributes: AttributeConversions,
     keep_classes: bool,
     keep_ids: bool,
 }
@@ -247,8 +320,7 @@ impl<'a> Sink<'a> {
         minify_css: bool,
         at_rules: Option<&'a String>,
         inlining_mode: InliningMode,
-        apply_width_attributes: bool,
-        apply_height_attributes: bool,
+        attributes: AttributeConversions,
         keep_classes: bool,
         keep_ids: bool,
     ) -> Sink<'a> {
@@ -260,8 +332,7 @@ impl<'a> Sink<'a> {
             minify_css,
             at_rules,
             inlining_mode,
-            apply_width_attributes,
-            apply_height_attributes,
+            attributes,
             keep_classes,
             keep_ids,
         }
@@ -338,8 +409,7 @@ impl<'a> Sink<'a> {
                     &element.attributes,
                     style_node_id,
                     self.minify_css,
-                    self.apply_width_attributes,
-                    self.apply_height_attributes,
+                    self.attributes,
                     self.keep_classes,
                     self.keep_ids,
                     self.document.templates.as_ref(),
@@ -577,6 +647,86 @@ impl<'a, W: Write, V: VariableScope> HtmlSerializer<'a, W, V> {
         self.write_attributes(rest)
     }
 
+    /// Write the HTML attributes other than `width` and `height` that repeat the CSS of an
+    /// element, unless the element already has them.
+    fn write_converted_attributes(
+        &mut self,
+        name: &LocalName,
+        attrs: &Attributes,
+        hidden: HiddenAttributes,
+        style_attr: Option<&str>,
+        styles: Option<ElementStyles<'_>>,
+    ) -> Result<(), InlineError> {
+        let value = |property: &str| {
+            effective_value(
+                style_attr.and_then(|style| find_inline_style_value(style, property)),
+                styles.and_then(|styles| find_style_value(styles, property)),
+            )
+        };
+        let is_cell = matches!(
+            *name,
+            local_name!("tr") | local_name!("td") | local_name!("th")
+        );
+        let is_table = *name == local_name!("table");
+        let is_image = *name == local_name!("img");
+        if (is_table || is_cell) && !hidden.bgcolor && !attrs.contains(local_name!("bgcolor")) {
+            if let Some(color) = value("background-color").and_then(color_attribute) {
+                self.write_attribute(b"bgcolor", color.as_bytes())?;
+            }
+        }
+        if !hidden.align && !attrs.contains(local_name!("align")) {
+            let align = if is_table || is_image {
+                value("float")
+                    .and_then(|float| keyword(float, &["left", "right"]))
+                    .or_else(|| {
+                        value("margin")
+                            .is_some_and(centers_horizontally)
+                            .then_some("center")
+                    })
+            } else if is_cell || matches!(*name, local_name!("p") | local_name!("div")) {
+                value("text-align")
+                    .and_then(|align| keyword(align, &["left", "right", "center", "justify"]))
+            } else {
+                None
+            };
+            if let Some(align) = align {
+                self.write_attribute(b"align", align.as_bytes())?;
+            }
+        }
+        if is_cell && !hidden.valign && !attrs.contains(local_name!("valign")) {
+            if let Some(valign) = value("vertical-align")
+                .and_then(|align| keyword(align, &["top", "middle", "bottom", "baseline"]))
+            {
+                self.write_attribute(b"valign", valign.as_bytes())?;
+            }
+        }
+        if is_table && !hidden.cellspacing && !attrs.contains(local_name!("cellspacing")) {
+            if let Some(DimensionValue::Numeric(spacing)) =
+                value("border-spacing").and_then(|spacing| extract_dimension_value(spacing, false))
+            {
+                self.write_attribute(b"cellspacing", spacing.as_bytes())?;
+            }
+        }
+        if (is_table || is_image)
+            && !hidden.border
+            && !attrs.contains(local_name!("border"))
+            && value("border").is_some_and(|border| keyword(border, &["none", "0"]).is_some())
+        {
+            self.write_attribute(b"border", b"0")?;
+        }
+        Ok(())
+    }
+
+    /// Write ` name="value"` for a value that needs no escaping.
+    fn write_attribute(&mut self, name: &[u8], value: &[u8]) -> Result<(), InlineError> {
+        self.writer.write_all(b" ")?;
+        self.writer.write_all(name)?;
+        self.writer.write_all(b"=\"")?;
+        self.writer.write_all(value)?;
+        self.writer.write_all(b"\"")?;
+        Ok(())
+    }
+
     fn write_attributes(&mut self, text: &str) -> Result<(), InlineError> {
         write_attribute_value(&mut self.writer, text, self.escape_markup)
     }
@@ -592,8 +742,7 @@ impl<'a, W: Write, V: VariableScope> HtmlSerializer<'a, W, V> {
         attrs: &Attributes,
         style_node_id: Option<NodeId>,
         minify_css: bool,
-        apply_width_attributes: bool,
-        apply_height_attributes: bool,
+        attributes: AttributeConversions,
         keep_classes: bool,
         keep_ids: bool,
         templates: Option<&Templates>,
@@ -653,20 +802,19 @@ impl<'a, W: Write, V: VariableScope> HtmlSerializer<'a, W, V> {
             }
         }
 
-        // Extract and write width/height HTML attributes before styles is consumed
-        if let Some(ref html_name) = html_name {
+        // Extract and write the HTML attributes that repeat CSS before styles is consumed.
+        // Values are cascade-effective across the inline `style` and stylesheet; template code as
+        // the `style` value holds its declarations.
+        if let Some(html_name) = html_name.as_ref().filter(|_| attributes.any()) {
+            let style_attr = attrs.get(local_name!("style")).map(|value| {
+                templates
+                    .and_then(|templates| templates.block(value))
+                    .map_or(value, |code| unquote(code).1)
+            });
             if supports_dimension_attrs(html_name) {
                 let allow_percent = is_table_element(html_name);
-                // Resolve the cascade-effective value across the inline `style` and stylesheet.
-                // Template code as the `style` value holds its declarations
-                let style_attr = attrs.get(local_name!("style")).map(|value| {
-                    templates
-                        .and_then(|templates| templates.block(value))
-                        .map_or(value, |code| unquote(code).1)
-                });
-                if apply_width_attributes && !hidden.width && !attrs.contains(local_name!("width"))
-                {
-                    if let Some(dim) = effective_dimension(
+                if attributes.width && !hidden.width && !attrs.contains(local_name!("width")) {
+                    if let Some(dim) = effective_value(
                         style_attr.and_then(|s| find_inline_style_value(s, "width")),
                         styles.and_then(|s| find_style_value(s, "width")),
                     )
@@ -677,11 +825,8 @@ impl<'a, W: Write, V: VariableScope> HtmlSerializer<'a, W, V> {
                         self.writer.write_all(b"\"")?;
                     }
                 }
-                if apply_height_attributes
-                    && !hidden.height
-                    && !attrs.contains(local_name!("height"))
-                {
-                    if let Some(dim) = effective_dimension(
+                if attributes.height && !hidden.height && !attrs.contains(local_name!("height")) {
+                    if let Some(dim) = effective_value(
                         style_attr.and_then(|s| find_inline_style_value(s, "height")),
                         styles.and_then(|s| find_style_value(s, "height")),
                     )
@@ -692,6 +837,9 @@ impl<'a, W: Write, V: VariableScope> HtmlSerializer<'a, W, V> {
                         self.writer.write_all(b"\"")?;
                     }
                 }
+            }
+            if attributes.other {
+                self.write_converted_attributes(html_name, attrs, hidden, style_attr, styles)?;
             }
         }
 
@@ -1625,7 +1773,7 @@ mod tests {
     use crate::html::{CssVariables, DocumentStyleMap, InliningMode};
     use test_case::test_case;
 
-    use super::Document;
+    use super::{AttributeConversions, Document};
 
     fn serialize_body(body: &str) -> String {
         let html = format!("<html><head></head><body>{body}</body></html>");
@@ -1639,8 +1787,7 @@ mod tests {
             false,
             None,
             InliningMode::Document,
-            false,
-            false,
+            AttributeConversions::default(),
             true,
             true,
             true,
@@ -1725,8 +1872,7 @@ mod tests {
             false,
             None,
             InliningMode::Document,
-            false,
-            false,
+            AttributeConversions::default(),
             true,
             true,
             true,
@@ -1753,8 +1899,7 @@ mod tests {
             false,
             None,
             InliningMode::Document,
-            false,
-            false,
+            AttributeConversions::default(),
             true,
             true,
             true,
@@ -1781,8 +1926,7 @@ mod tests {
             false,
             None,
             InliningMode::Document,
-            false,
-            false,
+            AttributeConversions::default(),
             true,
             true,
             true,
@@ -1809,8 +1953,7 @@ mod tests {
             false,
             None,
             InliningMode::Document,
-            false,
-            false,
+            AttributeConversions::default(),
             true,
             true,
             true,
@@ -1840,8 +1983,7 @@ mod tests {
             false,
             None,
             InliningMode::Document,
-            false,
-            false,
+            AttributeConversions::default(),
             true,
             true,
             true,
@@ -1868,8 +2010,7 @@ mod tests {
             false,
             None,
             InliningMode::Document,
-            false,
-            false,
+            AttributeConversions::default(),
             true,
             true,
             true,
@@ -1898,8 +2039,7 @@ mod tests {
                 "@media (max-width: 600px) { h1 { font-size: 18px; } }",
             )),
             InliningMode::Document,
-            false,
-            false,
+            AttributeConversions::default(),
             true,
             true,
             true,

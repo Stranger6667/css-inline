@@ -6,6 +6,11 @@
 
 - `css_inliner_options_add_template_syntax()` and `css_inliner_options_add_template_delimiters()` to keep template code, such as `{% for %}` around table rows or `<% if a < b %>`, as written for HTML that a template engine renders after inlining.
 - `css_inliner_options_set_keep_important()` to remove `!important` from declarations inlined from stylesheets.
+- `css_inliner_options_set_css_to_attributes()` to add HTML attributes that repeat inlined CSS, such as `bgcolor` and `align`, for email clients that ignore it.
+
+### Deprecated
+
+- `css_inliner_options_set_apply_width_attributes()` and `css_inliner_options_set_apply_height_attributes()` in favor of `css_inliner_options_set_css_to_attributes()`.
 
 ### Fixed
 

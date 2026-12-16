@@ -61,6 +61,7 @@ pub struct CssInlinerOptions {
     preallocate_node_capacity: usize,
     minify_css: bool,
     remove_inlined_selectors: bool,
+    css_to_attributes: bool,
     apply_width_attributes: bool,
     apply_height_attributes: bool,
     resolve_css_variables: bool,
@@ -74,6 +75,7 @@ pub struct CssInlinerOptions {
 }
 
 impl CssInlinerOptions {
+    #[allow(deprecated)]
     fn inline_options(&self) -> InlineOptions<'static> {
         InlineOptions::default()
             .inline_style_tags(self.inline_style_tags)
@@ -87,6 +89,7 @@ impl CssInlinerOptions {
             .extra_css(self.extra_css.clone().map(Cow::Owned))
             .preallocate_node_capacity(self.preallocate_node_capacity)
             .remove_inlined_selectors(self.remove_inlined_selectors)
+            .css_to_attributes(self.css_to_attributes)
             .apply_width_attributes(self.apply_width_attributes)
             .apply_height_attributes(self.apply_height_attributes)
             .resolve_css_variables(self.resolve_css_variables)
@@ -117,6 +120,7 @@ pub extern "C" fn css_inliner_options_new() -> *mut CssInlinerOptions {
         preallocate_node_capacity: 32,
         minify_css: false,
         remove_inlined_selectors: false,
+        css_to_attributes: false,
         apply_width_attributes: false,
         apply_height_attributes: false,
         resolve_css_variables: false,
@@ -303,7 +307,20 @@ pub unsafe extern "C" fn css_inliner_options_set_remove_inlined_selectors(
     set_option!(options, remove_inlined_selectors, value)
 }
 
+/// @brief Add HTML attributes that repeat inlined CSS, such as `bgcolor` and `align`, for email
+/// clients that ignore it.
+/// @return CSS_RESULT_NULL_OPTIONS if @p options is NULL.
+#[allow(clippy::missing_safety_doc)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn css_inliner_options_set_css_to_attributes(
+    options: *mut CssInlinerOptions,
+    value: bool,
+) -> CssResult {
+    set_option!(options, css_to_attributes, value)
+}
+
 /// @brief Apply `width` HTML attributes from CSS `width` properties on supported elements.
+/// @deprecated Use css_inliner_options_set_css_to_attributes().
 /// @return CSS_RESULT_NULL_OPTIONS if @p options is NULL.
 #[allow(clippy::missing_safety_doc)]
 #[unsafe(no_mangle)]
@@ -315,6 +332,7 @@ pub unsafe extern "C" fn css_inliner_options_set_apply_width_attributes(
 }
 
 /// @brief Apply `height` HTML attributes from CSS `height` properties on supported elements.
+/// @deprecated Use css_inliner_options_set_css_to_attributes().
 /// @return CSS_RESULT_NULL_OPTIONS if @p options is NULL.
 #[allow(clippy::missing_safety_doc)]
 #[unsafe(no_mangle)]

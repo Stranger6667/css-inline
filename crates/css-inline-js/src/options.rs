@@ -85,6 +85,7 @@ const OPTION_NAMES: &[&str] = &[
     "extraCss",
     "preallocateNodeCapacity",
     "removeInlinedSelectors",
+    "cssToAttributes",
     "applyWidthAttributes",
     "applyHeightAttributes",
     "resolveCssVariables",
@@ -151,15 +152,22 @@ pub struct Options {
     pub preallocate_node_capacity: Option<u32>,
     /// Remove selectors that were successfully inlined from inline `<style>` blocks.
     pub remove_inlined_selectors: Option<bool>,
+    /// Add HTML attributes that repeat inlined CSS, such as `bgcolor` and `align`, for email
+    /// clients that ignore it.
+    pub css_to_attributes: Option<bool>,
     /// Apply `width` HTML attributes from CSS `width` properties on supported elements.
     ///
     /// This is useful for email compatibility with clients like Outlook that ignore CSS width.
     /// Supported elements: `table`, `td`, `th`, `img`.
+    ///
+    /// @deprecated Use `cssToAttributes`
     pub apply_width_attributes: Option<bool>,
     /// Apply `height` HTML attributes from CSS `height` properties on supported elements.
     ///
     /// This is useful for email compatibility with clients like Outlook that ignore CSS height.
     /// Supported elements: `table`, `td`, `th`, `img`.
+    ///
+    /// @deprecated Use `cssToAttributes`
     pub apply_height_attributes: Option<bool>,
     /// Substitute `var()` references with the values of the custom properties they refer to
     /// and drop the `--*` declarations from the inlined styles.
@@ -306,6 +314,7 @@ impl TryFrom<Options> for css_inline::InlineOptions<'_> {
                 Arc::new(css_inline::DefaultStylesheetResolver::new())
             }
         };
+        #[allow(deprecated)]
         let mut options = css_inline::InlineOptions::default()
             .inline_style_tags(value.inline_style_tags.unwrap_or(true))
             .keep_style_tags(value.keep_style_tags.unwrap_or(false))
@@ -318,6 +327,7 @@ impl TryFrom<Options> for css_inline::InlineOptions<'_> {
             .preallocate_node_capacity(preallocate_node_capacity)
             .resolver(resolver)
             .remove_inlined_selectors(value.remove_inlined_selectors.unwrap_or(false))
+            .css_to_attributes(value.css_to_attributes.unwrap_or(false))
             .apply_width_attributes(value.apply_width_attributes.unwrap_or(false))
             .apply_height_attributes(value.apply_height_attributes.unwrap_or(false))
             .resolve_css_variables(value.resolve_css_variables.unwrap_or(false))

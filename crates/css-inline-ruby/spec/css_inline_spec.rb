@@ -241,8 +241,8 @@ h2 { color: red; }
 
   %w[
     inline_style_tags keep_style_tags keep_link_tags keep_at_rules minify_css load_remote_stylesheets
-    remove_inlined_selectors apply_width_attributes apply_height_attributes resolve_css_variables
-    keep_classes remove_unused_at_rules keep_ids keep_important
+    remove_inlined_selectors css_to_attributes apply_width_attributes apply_height_attributes
+    resolve_css_variables keep_classes remove_unused_at_rules keep_ids keep_important
   ].each do |name|
     it "Errors on a non-boolean #{name}" do
       expect { CSSInline::CSSInliner.new(name.to_sym => "no") }.to raise_error(TypeError, "`#{name}` must be true, false or nil")
@@ -334,6 +334,19 @@ h2 { color: red; }
     inliner = CSSInline::CSSInliner.new(keep_important: false)
     result = inliner.inline(html)
     expect(result).to eq('<html><head></head><body><h1 style="color: blue;">T</h1></body></html>')
+  end
+
+  it 'Adds HTML attributes that repeat inlined CSS' do
+    html = '<html><head><style>table { margin: 0 auto } td { background-color: #ff0000 }</style></head><body><table><tr><td>a</td></tr></table></body></html>'
+    inliner = CSSInline::CSSInliner.new(css_to_attributes: true)
+    result = inliner.inline(html)
+    expect(result).to eq('<html><head></head><body><table align="center" style="margin: 0 auto;"><tbody><tr><td bgcolor="#ff0000" style="background-color: #ff0000;">a</td></tr></tbody></table></body></html>')
+  end
+
+  %w[apply_width_attributes apply_height_attributes].each do |name|
+    it "Warns that #{name} is deprecated" do
+      expect { CSSInline::CSSInliner.new(name.to_sym => true) }.to output(/`#{name}` is deprecated, use `css_to_attributes`/).to_stderr
+    end
   end
 
   it 'Removes unused rules from kept at-rules' do

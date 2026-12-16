@@ -6,6 +6,11 @@
 
 - `template_syntax` and `template_delimiters` options to keep template code, such as `{% for %}` around table rows or `<% if a < b %>`, as written for HTML that a template engine renders after inlining.
 - `keep_important` option to remove `!important` from declarations inlined from stylesheets.
+- `css_to_attributes` option to add HTML attributes that repeat inlined CSS, such as `bgcolor` and `align`, for email clients that ignore it.
+
+### Deprecated
+
+- `apply_width_attributes` and `apply_height_attributes` in favor of `css_to_attributes`.
 
 ### Fixed
 

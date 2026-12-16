@@ -362,7 +362,7 @@ fn important_spelling(style: &str, body: &str, expected: &str) {
 #[test_case("img{width:100px !IMPORTANT}", r#"<img width="100" style="width: 100px !important;">"#; "uppercase")]
 #[test_case("img{width:100px ! important}", r#"<img width="100" style="width: 100px !important;">"#; "space after bang")]
 fn apply_width_important_spelling(style: &str, expected: &str) {
-    let inliner = CssInliner::options().apply_width_attributes(true).build();
+    let inliner = CssInliner::options().css_to_attributes(true).build();
     let inlined = inliner.inline(&html!(style, "<img>")).unwrap();
     assert_eq!(inlined, html!(expected));
 }
@@ -1621,7 +1621,7 @@ fn test_disable_cache() {
         .cache(None)
         .build();
     let debug = format!("{inliner:?}");
-    assert_eq!(debug, "CssInliner { options: InlineOptions { inline_style_tags: true, keep_style_tags: false, keep_link_tags: false, base_url: None, load_remote_stylesheets: true, cache: None, extra_css: None, preallocate_node_capacity: 32, remove_inlined_selectors: false, remove_unused_at_rules: false, apply_width_attributes: false, apply_height_attributes: false, resolve_css_variables: false, media_type: None, keep_classes: true, keep_ids: true, keep_important: true, rewrite_urls_against: None, template_syntax: [], .. } }");
+    assert_eq!(debug, "CssInliner { options: InlineOptions { inline_style_tags: true, keep_style_tags: false, keep_link_tags: false, base_url: None, load_remote_stylesheets: true, cache: None, extra_css: None, preallocate_node_capacity: 32, remove_inlined_selectors: false, remove_unused_at_rules: false, css_to_attributes: false, apply_width_attributes: false, apply_height_attributes: false, resolve_css_variables: false, media_type: None, keep_classes: true, keep_ids: true, keep_important: true, rewrite_urls_against: None, template_syntax: [], .. } }");
 }
 
 #[derive(Debug)]
@@ -3032,11 +3032,111 @@ fn remove_inlined_selectors_invalid_identifier_with_indexes() {
     assert!(!result.contains(r#"style="color: red;""#));
 }
 
-// Tests for apply_width_attributes and apply_height_attributes
+#[test_case("td { background-color: #ff0000 }", "<table><tr><td>a</td></tr></table>", r##"<td bgcolor="#ff0000" style="background-color: #ff0000;">"##; "background color")]
+#[test_case("td { background-color: #f00 !important }", "<table><tr><td>a</td></tr></table>", r##"<td bgcolor="#ff0000" style="background-color: #f00 !important;">"##; "short hex color")]
+#[test_case("table { background-color: White }", "<table><tr><td>a</td></tr></table>", r#"<table bgcolor="white" style="background-color: White;">"#; "named color")]
+#[test_case("tr { text-align: CENTER }", "<table><tr><td>a</td></tr></table>", r#"<tr align="center" style="text-align: CENTER;">"#; "text align on row")]
+#[test_case("p { text-align: justify }", "<p>a</p>", r#"<p align="justify" style="text-align: justify;">"#; "text align on paragraph")]
+#[test_case("th { vertical-align: top }", "<table><tr><th>a</th></tr></table>", r#"<th valign="top" style="vertical-align: top;">"#; "vertical align")]
+#[test_case("img { float: right }", r#"<img src="a.png">"#, r#"<img align="right" src="a.png" style="float: right;">"#; "float on image")]
+#[test_case("table { margin: 0 auto }", "<table><tr><td>a</td></tr></table>", r#"<table align="center" style="margin: 0 auto;">"#; "centered table")]
+#[test_case("img { margin: auto }", r#"<img src="a.png">"#, r#"<img align="center" src="a.png" style="margin: auto;">"#; "centered image")]
+#[test_case("table { margin: 10px auto 0 }", "<table><tr><td>a</td></tr></table>", r#"<table align="center" style="margin: 10px auto 0;">"#; "centered table with three margins")]
+#[test_case("table { float: left; margin: 0 auto }", "<table><tr><td>a</td></tr></table>", r#"<table align="left" style="float: left;margin: 0 auto;">"#; "float wins over centering")]
+#[test_case("table { border-spacing: 4px }", "<table><tr><td>a</td></tr></table>", r#"<table cellspacing="4" style="border-spacing: 4px;">"#; "border spacing")]
+#[test_case("img { border: none }", r#"<img src="a.png">"#, r#"<img border="0" src="a.png" style="border: none;">"#; "no border on image")]
+#[test_case("table { border: 0 }", "<table><tr><td>a</td></tr></table>", r#"<table border="0" style="border: 0;">"#; "zero border on table")]
+#[test_case("img { width: 100px; height: 50px }", r#"<img src="a.png">"#, r#"<img width="100" height="50" src="a.png" style="width: 100px;height: 50px;">"#; "width and height")]
+fn css_to_attributes(css: &str, body: &str, expected: &str) {
+    let inliner = CssInliner::options().css_to_attributes(true).build();
+    let result = inliner.inline_fragment(body, css).unwrap();
+    assert!(result.contains(expected), "{result}");
+}
+
+#[test_case("td { background-color: rgb(255, 0, 0) }", "<table><tr><td>a</td></tr></table>"; "rgb color")]
+#[test_case("td { background-color: transparent }", "<table><tr><td>a</td></tr></table>"; "transparent")]
+#[test_case("td { background-color: var(--c) }", "<table><tr><td>a</td></tr></table>"; "variable color")]
+#[test_case("td { background-color: #ff00 }", "<table><tr><td>a</td></tr></table>"; "invalid hex color")]
+#[test_case("td { background-color: #ggg }", "<table><tr><td>a</td></tr></table>"; "non-hex digits")]
+#[test_case("table { margin: 0 auto 0 auto 0 }", "<table><tr><td>a</td></tr></table>"; "too many margins")]
+#[test_case("p { background-color: #ff0000 }", "<p>a</p>"; "background color on paragraph")]
+#[test_case("td { text-align: start }", "<table><tr><td>a</td></tr></table>"; "text align keyword without attribute")]
+#[test_case("table { text-align: center }", "<table><tr><td>a</td></tr></table>"; "text align on table")]
+#[test_case("p { vertical-align: top }", "<p>a</p>"; "vertical align on paragraph")]
+#[test_case("img { float: none }", r#"<img src="a.png">"#; "no float")]
+#[test_case("p { margin: 0 auto }", "<p>a</p>"; "centered paragraph")]
+#[test_case("table { margin: 0 auto 0 10px }", "<table><tr><td>a</td></tr></table>"; "auto on one side")]
+#[test_case("table { border-spacing: 4px 2px }", "<table><tr><td>a</td></tr></table>"; "two border spacings")]
+#[test_case("table { border: 1px solid red }", "<table><tr><td>a</td></tr></table>"; "visible border")]
+fn css_to_attributes_skipped(css: &str, body: &str) {
+    let inliner = CssInliner::options().css_to_attributes(true).build();
+    let result = inliner.inline_fragment(body, css).unwrap();
+    for attribute in [
+        " bgcolor=",
+        " align=",
+        " valign=",
+        " cellspacing=",
+        " border=",
+    ] {
+        assert!(!result.contains(attribute), "{result}");
+    }
+}
+
+#[test_case(r##"<table bgcolor="#000000"><tr><td>a</td></tr></table>"##, "table { background-color: #ffffff }", r##"<table bgcolor="#000000" style="background-color: #ffffff;">"##; "background color")]
+#[test_case(r#"<table align="left"><tr><td>a</td></tr></table>"#, "table { margin: 0 auto }", r#"<table align="left" style="margin: 0 auto;">"#; "alignment")]
+fn css_to_attributes_keeps_existing_attributes(body: &str, css: &str, expected: &str) {
+    let inliner = CssInliner::options().css_to_attributes(true).build();
+    let result = inliner.inline_fragment(body, css).unwrap();
+    assert!(result.contains(expected), "{result}");
+}
+
+#[test]
+fn css_to_attributes_from_style_attribute() {
+    let inliner = CssInliner::options().css_to_attributes(true).build();
+    let result = inliner
+        .inline_fragment(
+            r#"<table style="margin: 0 auto"><tr><td style="vertical-align: middle">a</td></tr></table>"#,
+            "",
+        )
+        .unwrap();
+    assert_eq!(
+        result,
+        r#"<table align="center" style="margin: 0 auto"><tbody><tr><td valign="middle" style="vertical-align: middle">a</td></tr></tbody></table>"#
+    );
+}
+
+#[test]
+fn css_to_attributes_disabled_by_default() {
+    let result = css_inline::inline_fragment(
+        "<table><tr><td>a</td></tr></table>",
+        "table { margin: 0 auto } td { background-color: #ff0000 }",
+    )
+    .unwrap();
+    assert!(!result.contains(" align="), "{result}");
+    assert!(!result.contains(" bgcolor="), "{result}");
+}
+
+#[test]
+#[allow(deprecated)]
+fn deprecated_dimension_options_add_only_their_attribute() {
+    let inliner = CssInliner::options().apply_width_attributes(true).build();
+    let result = inliner
+        .inline_fragment(
+            r#"<table><tr><td>a</td></tr></table>"#,
+            "table { width: 100px; height: 50px; margin: 0 auto }",
+        )
+        .unwrap();
+    assert_eq!(
+        result,
+        r#"<table width="100" style="width: 100px;height: 50px;margin: 0 auto;"><tbody><tr><td>a</td></tr></tbody></table>"#
+    );
+}
+
+// Tests for `width` and `height` attributes
 
 #[test]
 fn apply_width_attribute_img() {
-    let inliner = CssInliner::options().apply_width_attributes(true).build();
+    let inliner = CssInliner::options().css_to_attributes(true).build();
     let html = r#"<html><head><style>img { width: 100px; }</style></head><body><img src="test.jpg"></body></html>"#;
     let result = inliner.inline(html).unwrap();
     assert!(result.contains(r#"width="100""#));
@@ -3045,7 +3145,7 @@ fn apply_width_attribute_img() {
 
 #[test]
 fn apply_height_attribute_img() {
-    let inliner = CssInliner::options().apply_height_attributes(true).build();
+    let inliner = CssInliner::options().css_to_attributes(true).build();
     let html = r#"<html><head><style>img { height: 50px; }</style></head><body><img src="test.jpg"></body></html>"#;
     let result = inliner.inline(html).unwrap();
     assert!(result.contains(r#"height="50""#));
@@ -3057,10 +3157,7 @@ fn apply_height_attribute_img() {
 #[test_case("table{HEIGHT:40px}", r#"height="40""#; "uppercase height")]
 #[test_case("table{Height:40px}", r#"height="40""#; "mixed case height")]
 fn apply_dimension_attributes_case_insensitive_property(css: &str, expected: &str) {
-    let inliner = CssInliner::options()
-        .apply_width_attributes(true)
-        .apply_height_attributes(true)
-        .build();
+    let inliner = CssInliner::options().css_to_attributes(true).build();
     let html =
         format!("<html><head><style>{css}</style></head><body><table></table></body></html>");
     let result = inliner.inline(&html).unwrap();
@@ -3069,10 +3166,7 @@ fn apply_dimension_attributes_case_insensitive_property(css: &str, expected: &st
 
 #[test]
 fn apply_both_dimension_attributes_img() {
-    let inliner = CssInliner::options()
-        .apply_width_attributes(true)
-        .apply_height_attributes(true)
-        .build();
+    let inliner = CssInliner::options().css_to_attributes(true).build();
     let html = r#"<html><head><style>img { width: 200px; height: 100px; }</style></head><body><img src="test.jpg"></body></html>"#;
     let result = inliner.inline(html).unwrap();
     assert!(result.contains(r#"width="200""#));
@@ -3082,7 +3176,7 @@ fn apply_both_dimension_attributes_img() {
 #[test]
 fn apply_width_percent_table() {
     // Tables support percentages
-    let inliner = CssInliner::options().apply_width_attributes(true).build();
+    let inliner = CssInliner::options().css_to_attributes(true).build();
     let html = r#"<html><head><style>table { width: 100%; }</style></head><body><table></table></body></html>"#;
     let result = inliner.inline(html).unwrap();
     assert!(result.contains(r#"width="100%""#));
@@ -3091,7 +3185,7 @@ fn apply_width_percent_table() {
 #[test]
 fn apply_width_percent_td() {
     // TD supports percentages
-    let inliner = CssInliner::options().apply_width_attributes(true).build();
+    let inliner = CssInliner::options().css_to_attributes(true).build();
     let html = r#"<html><head><style>td { width: 50%; }</style></head><body><table><tr><td></td></tr></table></body></html>"#;
     let result = inliner.inline(html).unwrap();
     assert!(result.contains(r#"width="50%""#));
@@ -3100,7 +3194,7 @@ fn apply_width_percent_td() {
 #[test]
 fn apply_width_percent_th() {
     // TH supports percentages
-    let inliner = CssInliner::options().apply_width_attributes(true).build();
+    let inliner = CssInliner::options().css_to_attributes(true).build();
     let html = r#"<html><head><style>th { width: 25%; }</style></head><body><table><tr><th></th></tr></table></body></html>"#;
     let result = inliner.inline(html).unwrap();
     assert!(result.contains(r#"width="25%""#));
@@ -3109,7 +3203,7 @@ fn apply_width_percent_th() {
 #[test]
 fn apply_width_percent_img_ignored() {
     // IMG does NOT support percentages - should not add attribute
-    let inliner = CssInliner::options().apply_width_attributes(true).build();
+    let inliner = CssInliner::options().css_to_attributes(true).build();
     let html = r#"<html><head><style>img { width: 100%; }</style></head><body><img src="test.jpg"></body></html>"#;
     let result = inliner.inline(html).unwrap();
     assert!(!result.contains(r#" width=""#));
@@ -3120,7 +3214,7 @@ fn apply_width_percent_img_ignored() {
 #[test]
 fn skip_existing_width_attribute() {
     // Don't override existing HTML attributes
-    let inliner = CssInliner::options().apply_width_attributes(true).build();
+    let inliner = CssInliner::options().css_to_attributes(true).build();
     let html = r#"<html><head><style>img { width: 100px; }</style></head><body><img width="200"></body></html>"#;
     let result = inliner.inline(html).unwrap();
     assert!(result.contains(r#"width="200""#));
@@ -3130,7 +3224,7 @@ fn skip_existing_width_attribute() {
 #[test]
 fn skip_existing_height_attribute() {
     // Don't override existing HTML attributes
-    let inliner = CssInliner::options().apply_height_attributes(true).build();
+    let inliner = CssInliner::options().css_to_attributes(true).build();
     let html = r#"<html><head><style>img { height: 100px; }</style></head><body><img height="200"></body></html>"#;
     let result = inliner.inline(html).unwrap();
     assert!(result.contains(r#"height="200""#));
@@ -3140,7 +3234,7 @@ fn skip_existing_height_attribute() {
 #[test]
 fn ignore_complex_css_values() {
     // calc(), em, rem, etc. are not converted
-    let inliner = CssInliner::options().apply_width_attributes(true).build();
+    let inliner = CssInliner::options().css_to_attributes(true).build();
 
     // calc() - not supported
     let html = r#"<html><head><style>img { width: calc(100% - 20px); }</style></head><body><img></body></html>"#;
@@ -3182,10 +3276,7 @@ fn ignore_complex_css_values() {
 #[test_case("img { height: 100PX; }", "", r#"height="100""#; "height uppercase unit")]
 #[test_case("img { height: 100Px; }", "", r#"height="100""#; "height mixed case unit")]
 fn apply_dimension_value(stylesheet: &str, inline_style: &str, expected: &str) {
-    let inliner = CssInliner::options()
-        .apply_width_attributes(true)
-        .apply_height_attributes(true)
-        .build();
+    let inliner = CssInliner::options().css_to_attributes(true).build();
     let html = format!(
         r#"<html><head><style>{stylesheet}</style></head><body><img style="{inline_style}"></body></html>"#
     );
@@ -3196,7 +3287,7 @@ fn apply_dimension_value(stylesheet: &str, inline_style: &str, expected: &str) {
 #[test]
 fn apply_unitless_width() {
     // Unitless values should work (treated as pixels)
-    let inliner = CssInliner::options().apply_width_attributes(true).build();
+    let inliner = CssInliner::options().css_to_attributes(true).build();
     let html = r#"<html><head><style>img { width: 100; }</style></head><body><img></body></html>"#;
     let result = inliner.inline(html).unwrap();
     assert!(result.contains(r#"width="100""#));
@@ -3215,10 +3306,7 @@ fn dimension_attributes_disabled_by_default() {
 #[test]
 fn dimension_attributes_on_unsupported_elements() {
     // Only table, td, th, img support dimension attributes
-    let inliner = CssInliner::options()
-        .apply_width_attributes(true)
-        .apply_height_attributes(true)
-        .build();
+    let inliner = CssInliner::options().css_to_attributes(true).build();
     let html = r#"<html><head><style>div { width: 100px; height: 50px; }</style></head><body><div></div></body></html>"#;
     let result = inliner.inline(html).unwrap();
     assert!(!result.contains(r#" width=""#));
@@ -3228,7 +3316,7 @@ fn dimension_attributes_on_unsupported_elements() {
 #[test]
 fn dimension_attributes_decimal_values() {
     // Decimal values should work
-    let inliner = CssInliner::options().apply_width_attributes(true).build();
+    let inliner = CssInliner::options().css_to_attributes(true).build();
     let html =
         r#"<html><head><style>img { width: 100.5px; }</style></head><body><img></body></html>"#;
     let result = inliner.inline(html).unwrap();
@@ -3238,7 +3326,7 @@ fn dimension_attributes_decimal_values() {
 #[test]
 fn dimension_attributes_negative_values() {
     // Negative values are passed through (let the browser handle validity)
-    let inliner = CssInliner::options().apply_width_attributes(true).build();
+    let inliner = CssInliner::options().css_to_attributes(true).build();
     let html =
         r#"<html><head><style>img { width: -10px; }</style></head><body><img></body></html>"#;
     let result = inliner.inline(html).unwrap();
@@ -3248,10 +3336,7 @@ fn dimension_attributes_negative_values() {
 #[test]
 fn outlook_compatibility_example() {
     // Test simulating Outlook-compatible email HTML
-    let inliner = CssInliner::options()
-        .apply_width_attributes(true)
-        .apply_height_attributes(true)
-        .build();
+    let inliner = CssInliner::options().css_to_attributes(true).build();
     let html = r#"<html><head><style>
         img { width: 600px; height: 400px; }
         table { width: 100%; }
@@ -3273,10 +3358,7 @@ fn outlook_compatibility_example() {
 #[test]
 fn apply_dimensions_all_supported_elements() {
     // Verify all supported elements (table, td, th, img) work together
-    let inliner = CssInliner::options()
-        .apply_width_attributes(true)
-        .apply_height_attributes(true)
-        .build();
+    let inliner = CssInliner::options().css_to_attributes(true).build();
     let html = r#"<html><head><style>
         table { width: 600px; height: 400px; }
         td { width: 200px; height: 100px; }
@@ -3303,10 +3385,7 @@ fn apply_dimensions_all_supported_elements() {
 #[test]
 fn apply_zero_width_height() {
     // Zero values should be applied
-    let inliner = CssInliner::options()
-        .apply_width_attributes(true)
-        .apply_height_attributes(true)
-        .build();
+    let inliner = CssInliner::options().css_to_attributes(true).build();
     let html = r#"<html><head><style>img { width: 0px; height: 0; }</style></head><body><img></body></html>"#;
     let result = inliner.inline(html).unwrap();
     assert!(result.contains(r#"width="0""#));
@@ -3316,7 +3395,7 @@ fn apply_zero_width_height() {
 #[test]
 fn apply_width_with_important() {
     // !important declarations are converted to attributes (with !important stripped from the attribute value)
-    let inliner = CssInliner::options().apply_width_attributes(true).build();
+    let inliner = CssInliner::options().css_to_attributes(true).build();
     let html = r#"<html><head><style>img { width: 100px !important; }</style></head><body><img></body></html>"#;
     let result = inliner.inline(html).unwrap();
     // Width attribute is added with the numeric value (no !important)
@@ -3328,7 +3407,7 @@ fn apply_width_with_important() {
 #[test]
 fn apply_width_percent_with_important() {
     // !important percentage values for table elements
-    let inliner = CssInliner::options().apply_width_attributes(true).build();
+    let inliner = CssInliner::options().css_to_attributes(true).build();
     let html = r#"<html><head><style>table { width: 50% !important; }</style></head><body><table></table></body></html>"#;
     let result = inliner.inline(html).unwrap();
     // Width attribute is added with the percentage value (no !important)
@@ -3340,7 +3419,7 @@ fn apply_width_percent_with_important() {
 #[test]
 fn apply_width_specificity() {
     // More specific selector should win
-    let inliner = CssInliner::options().apply_width_attributes(true).build();
+    let inliner = CssInliner::options().css_to_attributes(true).build();
     let html = r#"<html><head><style>
         img { width: 50px; }
         img.large { width: 200px; }
@@ -3355,7 +3434,7 @@ fn apply_width_specificity() {
 fn apply_width_from_inline_style() {
     // Inline `style` wins over stylesheet rules (CSS cascade), and the dimension attribute
     // reflects that effective value.
-    let inliner = CssInliner::options().apply_width_attributes(true).build();
+    let inliner = CssInliner::options().css_to_attributes(true).build();
     let html = r#"<html><head><style>img { width: 50px; }</style></head><body><img style="width: 100px;"></body></html>"#;
     let result = inliner.inline(html).unwrap();
     // Effective (inline) value is used for the attribute
@@ -3367,10 +3446,7 @@ fn apply_width_from_inline_style() {
 fn apply_dimension_from_inline_style_only() {
     // Dimensions present only in the element's inline `style` attribute (no stylesheet rule)
     // still produce width/height attributes. See GH-725.
-    let inliner = CssInliner::options()
-        .apply_width_attributes(true)
-        .apply_height_attributes(true)
-        .build();
+    let inliner = CssInliner::options().css_to_attributes(true).build();
     let html =
         r#"<html><body><img src="t.jpg" style="width: 600px; height: 400px;"></body></html>"#;
     let result = inliner.inline(html).unwrap();
@@ -3382,7 +3458,7 @@ fn apply_dimension_from_inline_style_only() {
 fn apply_width_stylesheet_important_beats_inline() {
     // Cascade: stylesheet `!important` beats a normal inline declaration, so the
     // attribute reflects the stylesheet value (not the inline one).
-    let inliner = CssInliner::options().apply_width_attributes(true).build();
+    let inliner = CssInliner::options().css_to_attributes(true).build();
     let html = r#"<html><head><style>img { width: 50px !important; }</style></head><body><img style="width: 100px;"></body></html>"#;
     let result = inliner.inline(html).unwrap();
     assert!(result.contains(r#"width="50""#));
@@ -3391,7 +3467,7 @@ fn apply_width_stylesheet_important_beats_inline() {
 #[test]
 fn apply_width_inline_important_beats_stylesheet_important() {
     // Inline `!important` wins over stylesheet `!important`.
-    let inliner = CssInliner::options().apply_width_attributes(true).build();
+    let inliner = CssInliner::options().css_to_attributes(true).build();
     let html = r#"<html><head><style>img { width: 50px !important; }</style></head><body><img style="width: 100px !important;"></body></html>"#;
     let result = inliner.inline(html).unwrap();
     assert!(result.contains(r#"width="100""#));
@@ -3400,7 +3476,7 @@ fn apply_width_inline_important_beats_stylesheet_important() {
 #[test]
 fn ignore_shorthand_dimensions() {
     // Ensure we don't accidentally process shorthands like `border-width`
-    let inliner = CssInliner::options().apply_width_attributes(true).build();
+    let inliner = CssInliner::options().css_to_attributes(true).build();
     let html =
         r#"<html><head><style>img { border-width: 5px; }</style></head><body><img></body></html>"#;
     let result = inliner.inline(html).unwrap();
@@ -5110,9 +5186,31 @@ fn template_code_fragment() {
 fn template_code_dimension_attributes(minify_css: bool, body: &str, expected: &str) {
     let html = html!("td{width:50px}", body);
     let inlined = templates()
-        .apply_width_attributes(true)
-        .apply_height_attributes(true)
+        .css_to_attributes(true)
         .minify_css(minify_css)
+        .build()
+        .inline(&html)
+        .unwrap();
+    assert_eq!(inlined, html!(expected));
+}
+
+#[test_case(
+    r##"<table><tr><td {% if dark %}bgcolor="#000000"{% endif %}>1</td></tr></table>"##,
+    r##"<table><tbody><tr><td align="center" valign="top" {% if dark %}bgcolor="#000000"{% endif %} style="background-color: #ffffff;vertical-align: top;text-align: center;">1</td></tr></tbody></table>"##;
+    "background color between template code"
+)]
+#[test_case(
+    r#"<table><tr><td {% if left %}align="left"{% endif %}>1</td></tr></table>"#,
+    r##"<table><tbody><tr><td bgcolor="#ffffff" valign="top" {% if left %}align="left"{% endif %} style="background-color: #ffffff;vertical-align: top;text-align: center;">1</td></tr></tbody></table>"##;
+    "alignment between template code"
+)]
+fn template_code_converted_attributes(body: &str, expected: &str) {
+    let html = html!(
+        "td{background-color:#ffffff;vertical-align:top;text-align:center}",
+        body
+    );
+    let inlined = templates()
+        .css_to_attributes(true)
         .build()
         .inline(&html)
         .unwrap();

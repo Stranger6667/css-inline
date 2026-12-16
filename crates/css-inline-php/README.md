@@ -231,8 +231,7 @@ Reuse one instance across calls: it parses `extraCss` once and shares its styles
 - `extraCss`. Extra CSS to inline. Default: `null`
 - `preallocateNodeCapacity`. **Advanced**. Number of HTML nodes to preallocate during parsing. Set it near your document's node count to avoid reallocations. Default: `32`
 - `removeInlinedSelectors`. Remove selectors from `<style>` blocks once inlined. Default: `false`
-- `applyWidthAttributes`. Add `width` HTML attributes from CSS `width` properties on `table`, `td`, `th` and `img`. Default: `false`
-- `applyHeightAttributes`. Add `height` HTML attributes from CSS `height` properties on `table`, `td`, `th` and `img`. Default: `false`
+- `cssToAttributes`. Add HTML attributes that repeat inlined CSS, such as `bgcolor` and `align`, for email clients that ignore it. Default: `false`
 - `resolveCssVariables`. Replace `var()` references with the values of the custom properties they refer to and drop the `--*` declarations. Default: `false`
 - `mediaType`. Inline rules from `@media` blocks whose query lists this media type or `all`, e.g. `@media print` or `@media screen, print` for `print`. Queries with media features, such as `print and (min-width: 600px)`, never apply. An inlined block is not kept as an at-rule. Ignored when `keepAtRules` is enabled and `inlineStyleTags` is disabled. `style` and `link` tags follow the same rule for their `media` attribute, matched against `screen` when this option is unset. Default: `null`
 - `keepClasses`. Keep `class` attributes in the output. When disabled, class selectors in kept `<style>` blocks and at-rules match nothing. Default: `true`
@@ -372,8 +371,8 @@ CssInline\inlineFragment($html, $css);
 | `!important` removed from inlined styles                                  | No equivalent: `!important` is always kept                                                    |
 | `HtmlNormalizer`                                                          | `CssInline\inline` adds missing `html`, `head` and `body` tags, not a doctype                 |
 | `CssVariableEvaluator::evaluateVariables()`                               | `resolveCssVariables: true`                                                                   |
-| `CssToAttributeConverter`: `width`, `height`                              | `applyWidthAttributes: true`, `applyHeightAttributes: true` (`table`, `td`, `th`, `img` only) |
-| `CssToAttributeConverter`: `bgcolor`, `align`, `cellspacing`, `border`    | No equivalent                                                                                 |
+| `CssToAttributeConverter`: `width`, `height`                              | `cssToAttributes: true` (`table`, `td`, `th`, `img` only)                                     |
+| `CssToAttributeConverter`: `bgcolor`, `align`, `cellspacing`, `border`    | `cssToAttributes: true` (`bgcolor` from `background-color` only)                              |
 | `HtmlPruner::removeElementsWithDisplayNone()`                             | No equivalent                                                                                 |
 | `HtmlPruner::removeRedundantClassesAfterCssInlined()`                     | `keepClasses: false` removes every `class` attribute                                          |
 

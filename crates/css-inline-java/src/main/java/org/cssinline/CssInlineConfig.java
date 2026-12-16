@@ -41,6 +41,9 @@ public final class CssInlineConfig {
 	/** Remove selectors that were successfully inlined from inline style blocks. */
 	private final boolean removeInlinedSelectors;
 
+	/** Add HTML attributes that repeat inlined CSS for email clients that ignore it. */
+	private final boolean cssToAttributes;
+
 	/** Apply width HTML attributes from CSS width properties on supported elements. */
 	private final boolean applyWidthAttributes;
 
@@ -70,7 +73,8 @@ public final class CssInlineConfig {
 	private CssInlineConfig(boolean inlineStyleTags, boolean keepStyleTags, boolean keepLinkTags,
 			boolean keepAtRules, boolean minifyCss, boolean loadRemoteStylesheets, String baseUrl, String extraCss,
 			int cacheSize, int preallocateNodeCapacity, boolean removeInlinedSelectors,
-			boolean applyWidthAttributes, boolean applyHeightAttributes, boolean resolveCssVariables,
+			boolean cssToAttributes, boolean applyWidthAttributes, boolean applyHeightAttributes,
+			boolean resolveCssVariables,
 			String mediaType, boolean keepClasses, boolean removeUnusedAtRules, boolean keepIds, boolean keepImportant,
 			String rewriteUrlsAgainst, String[] templateSyntax, String[] templateDelimiters) {
 		this.inlineStyleTags = inlineStyleTags;
@@ -84,6 +88,7 @@ public final class CssInlineConfig {
 		this.cacheSize = cacheSize;
 		this.preallocateNodeCapacity = preallocateNodeCapacity;
 		this.removeInlinedSelectors = removeInlinedSelectors;
+		this.cssToAttributes = cssToAttributes;
 		this.applyWidthAttributes = applyWidthAttributes;
 		this.applyHeightAttributes = applyHeightAttributes;
 		this.resolveCssVariables = resolveCssVariables;
@@ -114,6 +119,7 @@ public final class CssInlineConfig {
 				+ ", cacheSize=" + cacheSize
 				+ ", preallocateNodeCapacity=" + preallocateNodeCapacity
 				+ ", removeInlinedSelectors=" + removeInlinedSelectors
+				+ ", cssToAttributes=" + cssToAttributes
 				+ ", applyWidthAttributes=" + applyWidthAttributes
 				+ ", applyHeightAttributes=" + applyHeightAttributes
 				+ ", resolveCssVariables=" + resolveCssVariables
@@ -142,6 +148,7 @@ public final class CssInlineConfig {
 		private int cacheSize = 0;
 		private int preallocateNodeCapacity = 32;
 		private boolean removeInlinedSelectors = false;
+		private boolean cssToAttributes = false;
 		private boolean applyWidthAttributes = false;
 		private boolean applyHeightAttributes = false;
 		private boolean resolveCssVariables = false;
@@ -299,13 +306,27 @@ public final class CssInlineConfig {
 		}
 
 		/**
+		 * Add HTML attributes that repeat inlined CSS, such as bgcolor and align, for email clients that
+		 * ignore it.
+		 *
+		 * @param b true to add the attributes, false to skip them
+		 * @return this builder instance for method chaining
+		 */
+		public Builder setCssToAttributes(boolean b) {
+			this.cssToAttributes = b;
+			return this;
+		}
+
+		/**
 		 * Apply width HTML attributes from CSS width properties on supported elements.
 		 * This is useful for email compatibility with clients like Outlook that ignore CSS width.
 		 * Supported elements: table, td, th, img.
 		 *
 		 * @param b true to apply width attributes, false to skip them
 		 * @return this builder instance for method chaining
+		 * @deprecated Use {@link #setCssToAttributes(boolean)}
 		 */
+		@Deprecated
 		public Builder setApplyWidthAttributes(boolean b) {
 			this.applyWidthAttributes = b;
 			return this;
@@ -318,7 +339,9 @@ public final class CssInlineConfig {
 		 *
 		 * @param b true to apply height attributes, false to skip them
 		 * @return this builder instance for method chaining
+		 * @deprecated Use {@link #setCssToAttributes(boolean)}
 		 */
+		@Deprecated
 		public Builder setApplyHeightAttributes(boolean b) {
 			this.applyHeightAttributes = b;
 			return this;
@@ -442,7 +465,7 @@ public final class CssInlineConfig {
 		 */
 		public CssInlineConfig build() {
 			return new CssInlineConfig(inlineStyleTags, keepStyleTags, keepLinkTags, keepAtRules, minifyCss, loadRemoteStylesheets, baseUrl,
-					extraCss, cacheSize, preallocateNodeCapacity, removeInlinedSelectors, applyWidthAttributes, applyHeightAttributes,
+					extraCss, cacheSize, preallocateNodeCapacity, removeInlinedSelectors, cssToAttributes, applyWidthAttributes, applyHeightAttributes,
 					resolveCssVariables, mediaType, keepClasses, removeUnusedAtRules, keepIds, keepImportant, rewriteUrlsAgainst,
 					templateSyntax.toArray(new String[0]), templateDelimiters.toArray(new String[0]));
 		}

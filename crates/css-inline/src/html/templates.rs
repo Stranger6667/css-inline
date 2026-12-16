@@ -282,39 +282,67 @@ struct Block {
 
 /// Attributes that the parser does not see because they sit inside kept template code.
 #[derive(Clone, Copy, Default, Debug)]
+#[allow(clippy::struct_excessive_bools)]
 pub(crate) struct HiddenAttributes {
     pub(crate) style: bool,
     pub(crate) width: bool,
     pub(crate) height: bool,
+    pub(crate) bgcolor: bool,
+    pub(crate) align: bool,
+    pub(crate) valign: bool,
+    pub(crate) cellspacing: bool,
+    pub(crate) border: bool,
 }
 
 impl HiddenAttributes {
     /// Whether the serializer may write an attribute with this name itself.
     fn is_generated(name: &[u8]) -> bool {
-        [b"style".as_slice(), b"width", b"height"]
-            .iter()
-            .any(|generated| name.eq_ignore_ascii_case(generated))
+        HiddenAttributes::default().flag(name).is_some()
+    }
+
+    /// The flag of a name the serializer may write itself.
+    fn flag(&mut self, name: &[u8]) -> Option<&mut bool> {
+        [
+            (b"style".as_slice(), &mut self.style),
+            (b"width", &mut self.width),
+            (b"height", &mut self.height),
+            (b"bgcolor", &mut self.bgcolor),
+            (b"align", &mut self.align),
+            (b"valign", &mut self.valign),
+            (b"cellspacing", &mut self.cellspacing),
+            (b"border", &mut self.border),
+        ]
+        .into_iter()
+        .find(|(generated, _)| name.eq_ignore_ascii_case(generated))
+        .map(|(_, flag)| flag)
     }
 
     fn add(&mut self, name: &[u8]) {
-        if name.eq_ignore_ascii_case(b"style") {
-            self.style = true;
-        } else if name.eq_ignore_ascii_case(b"width") {
-            self.width = true;
-        } else {
-            // Only generated names are added
-            self.height = true;
+        if let Some(flag) = self.flag(name) {
+            *flag = true;
         }
     }
 
     fn any(self) -> bool {
-        self.style || self.width || self.height
+        self.style
+            || self.width
+            || self.height
+            || self.bgcolor
+            || self.align
+            || self.valign
+            || self.cellspacing
+            || self.border
     }
 
     pub(crate) fn merge(&mut self, other: HiddenAttributes) {
         self.style |= other.style;
         self.width |= other.width;
         self.height |= other.height;
+        self.bgcolor |= other.bgcolor;
+        self.align |= other.align;
+        self.valign |= other.valign;
+        self.cellspacing |= other.cellspacing;
+        self.border |= other.border;
     }
 }
 

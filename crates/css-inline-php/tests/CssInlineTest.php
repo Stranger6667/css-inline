@@ -426,6 +426,21 @@ class CssInlineTest extends TestCase
         $this->assertStringContainsString('height="50"', $result);
     }
 
+    public function testCssToAttributes(): void
+    {
+        $inliner = new CssInliner(
+            cssToAttributes: true,
+        );
+
+        $html = '<html><head><style>table { margin: 0 auto } td { background-color: #ff0000 }</style></head><body><table><tr><td>a</td></tr></table></body></html>';
+        $result = $inliner->inline($html);
+
+        $this->assertEquals(
+            '<html><head></head><body><table align="center" style="margin: 0 auto;"><tbody><tr><td bgcolor="#ff0000" style="background-color: #ff0000;">a</td></tr></tbody></table></body></html>',
+            $result
+        );
+    }
+
     public function testMediaType(): void
     {
         $inliner = new CssInliner(

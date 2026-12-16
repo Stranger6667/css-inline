@@ -72,10 +72,17 @@ export interface InlineOptions {
   /** Remove selectors that were successfully inlined from inline `<style>` blocks. */
   removeInlinedSelectors?: boolean
   /**
+   * Add HTML attributes that repeat inlined CSS, such as `bgcolor` and `align`, for email
+   * clients that ignore it.
+   */
+  cssToAttributes?: boolean
+  /**
    * Apply `width` HTML attributes from CSS `width` properties on supported elements.
    *
    * This is useful for email compatibility with clients like Outlook that ignore CSS width.
    * Supported elements: `table`, `td`, `th`, `img`.
+   *
+   * @deprecated Use `cssToAttributes`
    */
   applyWidthAttributes?: boolean
   /**
@@ -83,6 +90,8 @@ export interface InlineOptions {
    *
    * This is useful for email compatibility with clients like Outlook that ignore CSS height.
    * Supported elements: `table`, `td`, `th`, `img`.
+   *
+   * @deprecated Use `cssToAttributes`
    */
   applyHeightAttributes?: boolean
   /**
