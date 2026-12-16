@@ -492,15 +492,13 @@ impl CssBuffer {
 }
 
 /// Rewrite the `<style>` blocks to what remains after inlining; whether any of them keeps content.
-fn apply_selector_cleanup<'i>(
+/// Style rules that were not inlined, rendered per chunk and keyed by their offset in the
+/// combined CSS.
+fn rule_leftovers<'i>(
     state: &SelectorCleanupState<'i>,
-    document: &mut Document<'_>,
-    requested_keep_style_tags: bool,
+    source: &'i str,
     declarations: &[parser::Declaration<'i>],
-    kept: &KeptCss<'_, 'i>,
-    spans: &[Span<'i>],
-) -> bool {
-    let source = kept.source;
+) -> Vec<Vec<(usize, String)>> {
     let source_start = source.as_ptr() as usize;
     let mut chunk_remainders: Vec<Vec<RuleRemainder<'i>>> =
         (0..state.chunks.len()).map(|_| Vec::new()).collect();
@@ -528,19 +526,34 @@ fn apply_selector_cleanup<'i>(
             .selectors
             .push(trimmed);
     }
+    chunk_remainders
+        .iter()
+        .map(|remainders| {
+            remainders
+                .iter()
+                .map(|remainder| {
+                    let mut text = String::new();
+                    append_rule(&mut text, remainder, declarations);
+                    (remainder.offset, text)
+                })
+                .collect()
+        })
+        .collect()
+}
 
+fn apply_selector_cleanup<'i>(
+    state: &SelectorCleanupState<'i>,
+    leftovers: Vec<Vec<(usize, String)>>,
+    document: &mut Document<'_>,
+    requested_keep_style_tags: bool,
+    kept: &KeptCss<'_, 'i>,
+    spans: &[Span<'i>],
+) -> bool {
     let mut keeps_content = false;
-    for (idx, chunk) in state.chunks.iter().enumerate() {
+    for (chunk, items) in state.chunks.iter().zip(leftovers) {
         let Some(node_id) = chunk.style_node else {
             continue;
         };
-        // Remainders and `@`-rules, keyed by their offset so the block keeps source order.
-        let mut items: Vec<(usize, String)> = Vec::with_capacity(chunk_remainders[idx].len());
-        for remainder in &chunk_remainders[idx] {
-            let mut text = String::new();
-            append_rule(&mut text, remainder, declarations);
-            items.push((remainder.offset, text));
-        }
         let rules = kept.render(spans, &chunk.range, 0, items, "\n");
         if rules.is_empty() {
             handle_empty_remainder(document, chunk, requested_keep_style_tags);
@@ -1532,7 +1545,24 @@ impl<'a> CssInliner<'a> {
                 self.options.keep_style_tags && !track_selector_cleanup,
                 rewritten,
             );
-            if self.options.keep_at_rules {
+            let mut leftovers = selector_cleanup_state
+                .as_ref()
+                .map(|state| rule_leftovers(state, &raw_styles, &declarations))
+                .unwrap_or_default();
+            // Stylesheets without a `<style>` tag of their own keep their leftovers in the new one.
+            let detached: Vec<(usize, String)> = selector_cleanup_state
+                .as_ref()
+                .map(|state| {
+                    state
+                        .chunks
+                        .iter()
+                        .zip(&mut leftovers)
+                        .filter(|(chunk, _)| chunk.style_node.is_none())
+                        .flat_map(|(_, items)| std::mem::take(items))
+                        .collect()
+                })
+                .unwrap_or_default();
+            if self.options.keep_at_rules || track_selector_cleanup {
                 // `<style>` `@`-rules stay in their blocks when the blocks are kept or rewritten;
                 // only the rest (remote stylesheets, `extra_css`) goes to the new `<style>`, with
                 // the layer order declared before it.
@@ -1542,26 +1572,22 @@ impl<'a> CssInliner<'a> {
                     0
                 };
                 let has_at_rules = at_rules_from == 0
+                    || !detached.is_empty()
                     || spans.iter().any(|span| {
                         !matches!(span, Span::LayerBlock { .. }) && span.start() >= at_rules_from
                     });
                 if has_at_rules {
-                    let rules = kept.render(
-                        &spans,
-                        &(0..raw_styles.len()),
-                        at_rules_from,
-                        Vec::new(),
-                        " ",
-                    );
+                    let rules =
+                        kept.render(&spans, &(0..raw_styles.len()), at_rules_from, detached, " ");
                     at_rules = (!rules.is_empty()).then(|| format!("{} ", rules.join(" ")));
                 }
             }
             if let Some(state) = selector_cleanup_state.as_ref() {
                 keep_style_tags |= apply_selector_cleanup(
                     state,
+                    leftovers,
                     &mut document,
                     self.options.keep_style_tags,
-                    &declarations,
                     &kept,
                     &spans,
                 );
