@@ -46,10 +46,12 @@ pub(crate) fn parse_with_options<'i>(
     match mode {
         InliningMode::Document => html5ever::parse_document(sink, options).one(input),
         InliningMode::Fragment => {
+            // A `<template>` context accepts every element a fragment may start with, such as
+            // `<tr>` or `<td>`, which other contexts drop.
             let mut document = html5ever::parse_fragment(
                 sink,
                 options,
-                QualName::new(None, ns!(html), local_name!("")),
+                QualName::new(None, ns!(html), local_name!("template")),
                 vec![],
                 false,
             )
@@ -58,8 +60,8 @@ pub(crate) fn parse_with_options<'i>(
             let context_element_id = NodeId::new(
                 document_id
                     .get()
-                    // The first one is a node representing the "" element passed above, then the
-                    // second one is the "html" element.
+                    // The first one is a node representing the context element passed above, then
+                    // the second one is the "html" element.
                     .checked_add(2)
                     .expect("Document id is too small to overflow"),
             );

@@ -38,6 +38,7 @@
 - Wrong elements styled by `:has()` and `:nth-child(... of S)` selectors when a stylesheet has several of them.
 - Error reporters printing the I/O or network error message twice.
 - Crash on HTML with elements nested a few thousand levels deep.
+- Table rows and cells at the top of a fragment, such as `<tr><td>a</td></tr>`, losing their tags in `inline_fragment`.
 - A leading blank line lost from `<pre>`, `<textarea>` and `<listing>` content.
 - Class selectors with escaped whitespace, such as `.a\ b`, matching `class="a b"` in documents under 1 KB.
 - Declarations dropped by `resolve_css_variables` when they refer to properties registered with `@property`, such as Tailwind v4 shadows and rings.
