@@ -1244,6 +1244,7 @@ impl<'h> Scanner<'h> {
                             kept |= rewritten
                                 || code.contains(&quote)
                                 || memchr3(b'&', b'"', b'\r', code).is_some()
+                                || memchr2(b'<', b'>', code).is_some()
                                 || memmem::find(code, "\u{A0}".as_bytes()).is_some();
                             pos = end;
                         }

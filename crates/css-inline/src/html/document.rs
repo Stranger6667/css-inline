@@ -86,6 +86,8 @@ pub(crate) struct Document<'i> {
     ancestor_demand: Cell<usize>,
     /// Template code the parser saw as placeholders.
     pub(crate) templates: Option<Templates>,
+    /// Template syntax is set: template code is protected, so attribute values can be escaped.
+    pub(crate) escape_markup: bool,
 }
 
 impl fmt::Debug for Document<'_> {
@@ -115,7 +117,10 @@ impl<'i> Document<'i> {
         mode: InliningMode,
         templates: Option<&TemplateDelimiters>,
     ) -> Document<'i> {
-        parser::parse_with_options(html, preallocate_node_capacity, mode, templates)
+        let mut document =
+            parser::parse_with_options(html, preallocate_node_capacity, mode, templates);
+        document.escape_markup = templates.is_some();
+        document
     }
 
     pub(super) fn with_capacity(input: &'i str, capacity: usize) -> Self {
@@ -141,6 +146,7 @@ impl<'i> Document<'i> {
             ancestor_names: OnceCell::new(),
             ancestor_demand: Cell::new(0),
             templates: None,
+            escape_markup: false,
         }
     }
 
