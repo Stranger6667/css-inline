@@ -871,6 +871,113 @@ impl<'i> cssparser::QualifiedRuleParser<'i> for CSSDeclarationListParser {
     type Error = ();
 }
 
+/// A custom property registered with `@property`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct RegisteredProperty {
+    pub(crate) name: String,
+    /// `None` for the universal syntax `"*"` without `initial-value`.
+    pub(crate) initial_value: Option<String>,
+    pub(crate) inherits: bool,
+}
+
+/// Collect the valid top-level `@property` rules of `css` into `out`, in source order.
+pub(crate) fn registered_properties(css: &str, out: &mut Vec<RegisteredProperty>) {
+    let mentions_property = memchr::memchr_iter(b'@', css.as_bytes()).any(|idx| {
+        css.as_bytes()
+            .get(idx.saturating_add(1)..idx.saturating_add(9))
+            .is_some_and(|name| name.eq_ignore_ascii_case(b"property"))
+    });
+    if !mentions_property {
+        return;
+    }
+    let mut parser = cssparser::Parser::new(css);
+    let mut registrations = PropertyRuleParser(out);
+    for _ in cssparser::StyleSheetParser::new(&mut parser, &mut registrations) {}
+}
+
+struct PropertyRuleParser<'o>(&'o mut Vec<RegisteredProperty>);
+
+impl<'i> cssparser::AtRuleParser<'i> for PropertyRuleParser<'_> {
+    type Prelude = String;
+    type AtRule = ();
+    type Error = ();
+
+    fn parse_prelude(
+        &mut self,
+        name: cssparser::CowRcStr<'i>,
+        input: &mut cssparser::Parser<'i>,
+    ) -> Result<Self::Prelude, cssparser::ParseError<Self::Error>> {
+        if !name.eq_ignore_ascii_case("property") {
+            return Err(cssparser::ParseError::custom(()));
+        }
+        let property = input.expect_ident()?.to_string();
+        input.expect_exhausted()?;
+        Ok(property)
+    }
+
+    fn parse_block(
+        &mut self,
+        name: Self::Prelude,
+        _: &ParserState,
+        input: &mut cssparser::Parser<'i>,
+    ) -> Result<Self::AtRule, cssparser::ParseError<Self::Error>> {
+        let mut syntax = None;
+        let mut inherits = None;
+        let mut initial_value = None;
+        let mut declarations = CSSDeclarationListParser;
+        for (descriptor, value) in
+            cssparser::RuleBodyParser::new(input, &mut declarations).flatten()
+        {
+            let value = value.trim();
+            if descriptor.eq_ignore_ascii_case("syntax") {
+                syntax = value
+                    .strip_prefix('"')
+                    .and_then(|value| value.strip_suffix('"'))
+                    .or_else(|| {
+                        value
+                            .strip_prefix('\'')
+                            .and_then(|value| value.strip_suffix('\''))
+                    })
+                    .map(str::trim);
+            } else if descriptor.eq_ignore_ascii_case("inherits") {
+                inherits = if value.eq_ignore_ascii_case("true") {
+                    Some(true)
+                } else if value.eq_ignore_ascii_case("false") {
+                    Some(false)
+                } else {
+                    None
+                };
+            } else if descriptor.eq_ignore_ascii_case("initial-value") {
+                initial_value = Some(value);
+            }
+        }
+        let (Some(syntax), Some(inherits)) = (syntax, inherits) else {
+            return Err(cssparser::ParseError::custom(()));
+        };
+        // The initial value is required unless the syntax is universal, and it cannot depend on
+        // other properties.
+        match initial_value {
+            None if syntax != "*" => return Err(cssparser::ParseError::custom(())),
+            Some(value) if contains_var(value.as_bytes()) => {
+                return Err(cssparser::ParseError::custom(()));
+            }
+            _ => {}
+        }
+        self.0.push(RegisteredProperty {
+            name,
+            initial_value: initial_value.map(str::to_string),
+            inherits,
+        });
+        Ok(())
+    }
+}
+
+impl cssparser::QualifiedRuleParser<'_> for PropertyRuleParser<'_> {
+    type Prelude = ();
+    type QualifiedRule = ();
+    type Error = ();
+}
+
 fn parse_declarations_into<'i>(
     input: &mut cssparser::Parser<'i>,
     declarations: &mut Vec<Declaration<'i>>,

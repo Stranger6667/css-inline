@@ -1628,7 +1628,23 @@ impl<'a> CssInliner<'a> {
                 || parsed_extra_css.is_some_and(|parsed| parsed.has_variables)
                 || document.has_var_in_style_attributes()
             {
-                CssVariables::Resolve
+                let mut registered = Vec::new();
+                for text in &in_place_styles {
+                    parser::registered_properties(text.as_str(html), &mut registered);
+                }
+                let mut stylesheet_start = 0;
+                for &end in &stylesheet_ends {
+                    parser::registered_properties(
+                        &raw_styles[stylesheet_start..end],
+                        &mut registered,
+                    );
+                    stylesheet_start = end;
+                }
+                if let Some(extra_css) = self.options.extra_css.as_ref().filter(|_| !copy_extra_css)
+                {
+                    parser::registered_properties(extra_css, &mut registered);
+                }
+                CssVariables::Resolve(registered)
             } else {
                 CssVariables::Drop
             },

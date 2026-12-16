@@ -318,6 +318,107 @@ fn tailwind_theme_layer() {
     );
 }
 
+#[test_case(
+    r#"@property --tw-ring { syntax: "*"; inherits: false; initial-value: 0 0 #0000; } .s { --tw-shadow: 0 1px red; box-shadow: var(--tw-ring), var(--tw-shadow) }"#,
+    r#"<p class="s">x</p>"#,
+    r#"<p class="s" style="box-shadow: 0 0 #0000, 0 1px red;">x</p>"#;
+    "initial value"
+)]
+#[test_case(
+    r#"@property --o { syntax: "<number>"; inherits: false; initial-value: 1; } p { --o: 0.5 } p { opacity: var(--o) }"#,
+    "<p>x</p>",
+    r#"<p style="opacity: 0.5;">x</p>"#;
+    "defined value wins"
+)]
+#[test_case(
+    r#"@property --o { syntax: "<number>"; inherits: false; initial-value: 1; } div { --o: 0.5 } p { opacity: var(--o) }"#,
+    "<div><p>x</p></div>",
+    r#"<div><p style="opacity: 1;">x</p></div>"#;
+    "not inherited"
+)]
+#[test_case(
+    r#"@property --o { syntax: "<number>"; inherits: false; initial-value: 1; } div { --o: 0.5 } p { opacity: var(--o) }"#,
+    "<div><p>x</p></div><p>y</p>",
+    r#"<div><p style="opacity: 1;">x</p></div><p style="opacity: 1;">y</p>"#;
+    "not inherited, then outside"
+)]
+#[test_case(
+    r#"@property --o { syntax: "<number>"; inherits: false; initial-value: 1; } div { --o: 0.5; opacity: var(--o) } p { opacity: var(--o) }"#,
+    "<div><p>x</p></div>",
+    r#"<div style="opacity: 0.5;"><p style="opacity: 1;">x</p></div>"#;
+    "same value on parent and child"
+)]
+#[test_case(
+    r#"@property --c { syntax: "<color>"; inherits: true; initial-value: red; } div { --c: blue } p { color: var(--c) }"#,
+    "<div><p>x</p></div><p>y</p>",
+    r#"<div><p style="color: blue;">x</p></div><p style="color: red;">y</p>"#;
+    "inherited"
+)]
+#[test_case(
+    r#"@property --c { syntax: "*"; inherits: false; } p { color: var(--c, green) }"#,
+    "<p>x</p>",
+    r#"<p style="color: green;">x</p>"#;
+    "universal syntax without initial value"
+)]
+#[test_case(
+    r#"@property --c { syntax: "<color>"; initial-value: red; } p { color: var(--c, green) }"#,
+    "<p>x</p>",
+    r#"<p style="color: green;">x</p>"#;
+    "without inherits descriptor"
+)]
+#[test_case(
+    r#"@property --c { syntax: "<color>"; inherits: false; initial-value: red; } @property --c { syntax: "<color>"; inherits: false; initial-value: blue; } p { color: var(--c) }"#,
+    "<p>x</p>",
+    r#"<p style="color: blue;">x</p>"#;
+    "last registration wins"
+)]
+#[test_case(
+    r#"@property --c { syntax: '<color>'; inherits: false; initial-value: red; } p { color: var(--c, green) }"#,
+    "<p>x</p>",
+    r#"<p style="color: red;">x</p>"#;
+    "syntax in single quotes"
+)]
+#[test_case(
+    r#"@property --c { syntax: "<color>"; inherits: false; initial-value: red; foo: bar; } p { color: var(--c, green) }"#,
+    "<p>x</p>",
+    r#"<p style="color: red;">x</p>"#;
+    "unknown descriptor"
+)]
+#[test_case(
+    r#"@property --c { syntax: "<color>"; inherits: false; initial-value: red; } @other --d { syntax: "<color>"; inherits: false; initial-value: red; } p { color: var(--c, green); background: var(--d, green) }"#,
+    "<p>x</p>",
+    r#"<p style="color: red;background: green;">x</p>"#;
+    "other at-rule with the same descriptors"
+)]
+#[test_case(
+    r#"@property --c { syntax: "<color>"; inherits: maybe; initial-value: red; } p { color: var(--c, green) }"#,
+    "<p>x</p>",
+    r#"<p style="color: green;">x</p>"#;
+    "invalid inherits descriptor"
+)]
+#[test_case(
+    r#"@property --c { syntax: "<color>"; inherits: false; initial-value: var(--d, blue); } p { color: var(--c, green) }"#,
+    "<p>x</p>",
+    r#"<p style="color: green;">x</p>"#;
+    "initial value with a variable"
+)]
+fn registered_property(style: &str, body: &str, expected: &str) {
+    assert_eq!(resolve(&html!(style, body)), html!(expected));
+}
+
+#[test]
+fn registered_property_from_extra_css() {
+    let inlined = CssInliner::options()
+        .resolve_css_variables(true)
+        .extra_css(Some(
+            r#"@property --c { syntax: "*"; inherits: false; initial-value: red; }"#.into(),
+        ))
+        .build()
+        .inline(&html!("p{color:var(--c)}", "<p>x</p>"))
+        .expect("Inlining failed");
+    assert_eq!(inlined, html!(r#"<p style="color: red;">x</p>"#));
+}
+
 #[test]
 fn shorthand_with_partial_variable() {
     assert_resolved!(
