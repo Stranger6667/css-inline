@@ -495,6 +495,40 @@ fn quotes_inside_css_strings(style: &str, expected: &str) {
     );
 }
 
+#[test_case(r#"h1 { content: "a<b>c" }"#, r#"<h1 style="content: 'a&lt;b&gt;c';">x</h1>"#; "angle brackets")]
+#[test_case(r#"h1 { content: "&amp;" }"#, r#"<h1 style="content: '&amp;amp;';">x</h1>"#; "ampersand")]
+#[test_case(r#"h1 { content: "a\"<" }"#, r#"<h1 style="content: 'a&quot;&lt;';">x</h1>"#; "with escaped double quote")]
+#[test_case(r#"h1 { --c: "<"; content: var(--c) }"#, r#"<h1 style="content: '&lt;';">x</h1>"#; "resolved variable")]
+#[test_case(r#"h1 { content: "a\<b" }"#, r#"<h1 style="content: 'a\&lt;b';">x</h1>"#; "escaped angle bracket")]
+fn markup_characters_in_inlined_values_with_template_syntax(style: &str, expected: &str) {
+    let inliner = CssInliner::options()
+        .template_syntax([TemplateSyntax::Erb])
+        .resolve_css_variables(true)
+        .build();
+    let html = format!("<html><head><style>{style}</style></head><body><h1>x</h1></body></html>");
+    assert_eq!(
+        inliner.inline(&html).unwrap(),
+        format!("<html><head></head><body>{expected}</body></html>")
+    );
+}
+
+#[test_case(r#"<p title="a&lt;b&gt;c">x</p>"#, r#"<p title="a&lt;b&gt;c" style="color: red;">x</p>"#; "other attribute")]
+#[test_case(r#"<p style="content: &quot;&lt;b&gt;&quot;">x</p>"#, r#"<p style="color: red;content: '&lt;b&gt;'">x</p>"#; "merged style attribute")]
+#[test_case(r#"<p style="content: '&amp;lt;'">x</p>"#, r#"<p style="color: red;content: '&amp;lt;'">x</p>"#; "merged style attribute ampersand")]
+#[test_case(r#"<p title="a <%= x > 1 %>">x</p>"#, r#"<p title="a <%= x > 1 %>" style="color: red;">x</p>"#; "template code")]
+#[test_case(r#"<p style="width: <%= a && b %>px">x</p>"#, r#"<p style="color: red;width: <%= a && b %>px">x</p>"#; "template code in merged style attribute")]
+fn markup_characters_in_attributes_with_template_syntax(body: &str, expected: &str) {
+    let inliner = CssInliner::options()
+        .template_syntax([TemplateSyntax::Erb])
+        .build();
+    let html =
+        format!("<html><head><style>p {{ color: red }}</style></head><body>{body}</body></html>");
+    assert_eq!(
+        inliner.inline(&html).unwrap(),
+        format!("<html><head></head><body>{expected}</body></html>")
+    );
+}
+
 #[test]
 fn href_attribute_unchanged() {
     // All HTML attributes should be serialized as is

@@ -1,5 +1,5 @@
 //! Custom property (`--*`) resolution: `var()` substitution following CSS Variables Level 1.
-use super::serializer::{write_declaration, write_value_bytes};
+use super::serializer::{write_declaration, write_value_bytes, StyleFormat};
 use crate::{parser, InlineError};
 use hashbrown::HashTable;
 use memchr::{memchr, memchr3, memchr_iter};
@@ -32,7 +32,7 @@ pub(crate) trait VariableScope {
         prefix: &[u8],
         name: &str,
         value: &str,
-        minify_css: bool,
+        format: StyleFormat,
     ) -> Result<bool, InlineError>;
     /// Same as [`VariableScope::write_declaration`] for a `name<sep>value` declaration.
     fn write_merged<W: Write>(
@@ -76,12 +76,12 @@ impl VariableScope for NoVariables {
         prefix: &[u8],
         name: &str,
         value: &str,
-        minify_css: bool,
+        format: StyleFormat,
     ) -> Result<bool, InlineError> {
         if !prefix.is_empty() {
             writer.write_all(prefix)?;
         }
-        write_declaration(writer, name, value, minify_css)?;
+        write_declaration(writer, name, value, format)?;
         Ok(true)
     }
     #[inline]
@@ -122,12 +122,12 @@ impl VariableScope for DropDefinitions {
         prefix: &[u8],
         name: &str,
         value: &str,
-        minify_css: bool,
+        format: StyleFormat,
     ) -> Result<bool, InlineError> {
         if name.starts_with("--") {
             return Ok(false);
         }
-        NoVariables.write_declaration(writer, prefix, name, value, minify_css)
+        NoVariables.write_declaration(writer, prefix, name, value, format)
     }
     #[inline]
     fn write_merged<W: Write>(
@@ -637,6 +637,7 @@ impl CustomProperties {
         head: &[&[u8]],
         value: &[u8],
         first: usize,
+        escape_markup: bool,
     ) -> Result<bool, InlineError> {
         let generation = self.generation;
         let mut hasher = FxHasher::default();
@@ -654,7 +655,7 @@ impl CustomProperties {
             for part in head {
                 writer.write_all(part)?;
             }
-            write_value_bytes(writer, &cache_data[result])?;
+            write_value_bytes(writer, &cache_data[result], escape_markup)?;
             return Ok(true);
         }
         let trimmed = value.trim_ascii();
@@ -670,7 +671,7 @@ impl CustomProperties {
             for part in head {
                 writer.write_all(part)?;
             }
-            write_value_bytes(writer, &self.data[output..])?;
+            write_value_bytes(writer, &self.data[output..], escape_markup)?;
         }
         let value_start = self.cache_data.len();
         self.cache_data.extend_from_slice(value);
@@ -856,26 +857,27 @@ impl VariableScope for CustomProperties {
         prefix: &[u8],
         name: &str,
         value: &str,
-        minify_css: bool,
+        format: StyleFormat,
     ) -> Result<bool, InlineError> {
         if name.starts_with("--") {
             return Ok(false);
         }
         let Some(first) = find_var_function(value.as_bytes()) else {
             writer.write_all(prefix)?;
-            write_declaration(writer, name, value, minify_css)?;
+            write_declaration(writer, name, value, format)?;
             return Ok(true);
         };
         let (value, important) = match parser::strip_important(value) {
             Some(value) => (value, true),
             None => (value, false),
         };
-        let separator: &[u8] = if minify_css { b":" } else { b": " };
+        let separator: &[u8] = if format.minify { b":" } else { b": " };
         let written = self.write_substituted(
             writer,
             &[prefix, name.as_bytes(), separator],
             value.as_bytes(),
             first,
+            format.escape_markup,
         )?;
         if written && important {
             writer.write_all(b" !important")?;
@@ -904,6 +906,7 @@ impl VariableScope for CustomProperties {
             writer.write_all(declaration)?;
             return Ok(true);
         };
-        self.write_substituted(writer, &[prefix, head], value, first)
+        // Merged declarations are already escaped.
+        self.write_substituted(writer, &[prefix, head], value, first, false)
     }
 }
