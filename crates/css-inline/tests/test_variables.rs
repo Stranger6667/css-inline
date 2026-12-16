@@ -1,7 +1,7 @@
 #[macro_use]
 mod utils;
 
-use css_inline::CssInliner;
+use css_inline::{CssInliner, TemplateSyntax};
 use test_case::test_case;
 
 fn resolve(html: &str) -> String {
@@ -404,6 +404,20 @@ fn tailwind_theme_layer() {
 )]
 fn registered_property(style: &str, body: &str, expected: &str) {
     assert_eq!(resolve(&html!(style, body)), html!(expected));
+}
+
+#[test]
+fn registered_property_after_template_code() {
+    let inlined = CssInliner::options()
+        .resolve_css_variables(true)
+        .template_syntax([TemplateSyntax::Jinja])
+        .build()
+        .inline(r#"<html><head><title>{{ title }}</title><style>@property --c { syntax: "*"; inherits: false; initial-value: red; } p{color:var(--c)}</style></head><body><p>x</p></body></html>"#)
+        .expect("Inlining failed");
+    assert_eq!(
+        inlined,
+        r#"<html><head><title>{{ title }}</title></head><body><p style="color: red;">x</p></body></html>"#
+    );
 }
 
 #[test]

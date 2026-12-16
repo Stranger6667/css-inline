@@ -517,6 +517,8 @@ fn markup_characters_in_inlined_values_with_template_syntax(style: &str, expecte
 #[test_case(r#"<p style="content: '&amp;lt;'">x</p>"#, r#"<p style="color: red;content: '&amp;lt;'">x</p>"#; "merged style attribute ampersand")]
 #[test_case(r#"<p title="a <%= x > 1 %>">x</p>"#, r#"<p title="a <%= x > 1 %>" style="color: red;">x</p>"#; "template code")]
 #[test_case(r#"<p style="width: <%= a && b %>px">x</p>"#, r#"<p style="color: red;width: <%= a && b %>px">x</p>"#; "template code in merged style attribute")]
+#[test_case("<p title='a\"b'>x</p>", r#"<p title="a&quot;b" style="color: red;">x</p>"#; "double quote")]
+#[test_case("<p title=\"a\u{a0}b\">x</p>", r#"<p title="a&nbsp;b" style="color: red;">x</p>"#; "non-breaking space")]
 fn markup_characters_in_attributes_with_template_syntax(body: &str, expected: &str) {
     let inliner = CssInliner::options()
         .template_syntax([TemplateSyntax::Erb])
