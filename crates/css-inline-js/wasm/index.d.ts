@@ -13,7 +13,10 @@ export interface InlineOptions {
 	extraCss?: string;
 	preallocateNodeCapacity?: number;
 	removeInlinedSelectors?: boolean;
+	cssToAttributes?: boolean;
+	/** @deprecated Use cssToAttributes */
 	applyWidthAttributes?: boolean;
+	/** @deprecated Use cssToAttributes */
 	applyHeightAttributes?: boolean;
 	resolveCssVariables?: boolean;
 	mediaType?: string;

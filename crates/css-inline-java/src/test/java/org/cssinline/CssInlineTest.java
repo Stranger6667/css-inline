@@ -229,6 +229,17 @@ class CssInlineTest {
   }
 
   @Test
+  void cssToAttributes() {
+      String html = "<html><head><style>table { margin: 0 auto } td { background-color: #ff0000 }</style></head><body><table><tr><td>a</td></tr></table></body></html>";
+
+      CssInlineConfig cfg = new CssInlineConfig.Builder().setCssToAttributes(true).build();
+
+      String out = CssInline.inline(html, cfg);
+
+      assertEquals("<html><head></head><body><table align=\"center\" style=\"margin: 0 auto;\"><tbody><tr><td bgcolor=\"#ff0000\" style=\"background-color: #ff0000;\">a</td></tr></tbody></table></body></html>", out);
+  }
+
+  @Test
   void rewriteUrlsAgainst() {
       String html = "<html><head></head><body><a href=\"page.html\"><img src=\"/logo.png\"></a></body></html>";
 

@@ -144,6 +144,7 @@ impl CssInliner {
         extraCss = None,
         preallocateNodeCapacity = 32,
         removeInlinedSelectors = false,
+        cssToAttributes = false,
         applyWidthAttributes = false,
         applyHeightAttributes = false,
         resolveCssVariables = false,
@@ -170,6 +171,7 @@ impl CssInliner {
         preallocateNodeCapacity: i64,
         cache: Option<&StylesheetCache>,
         removeInlinedSelectors: bool,
+        cssToAttributes: bool,
         applyWidthAttributes: bool,
         applyHeightAttributes: bool,
         resolveCssVariables: bool,
@@ -206,7 +208,7 @@ impl CssInliner {
             None
         };
 
-        #[allow(clippy::cast_sign_loss)]
+        #[allow(clippy::cast_sign_loss, deprecated)]
         let options = css_inline::InlineOptions::default()
             .inline_style_tags(inlineStyleTags)
             .keep_style_tags(keepStyleTags)
@@ -219,6 +221,7 @@ impl CssInliner {
             .preallocate_node_capacity(preallocateNodeCapacity as usize)
             .cache(cache.map(|cache| css_inline::StylesheetCache::new(cache.size)))
             .remove_inlined_selectors(removeInlinedSelectors)
+            .css_to_attributes(cssToAttributes)
             .apply_width_attributes(applyWidthAttributes)
             .apply_height_attributes(applyHeightAttributes)
             .resolve_css_variables(resolveCssVariables)

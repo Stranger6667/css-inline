@@ -90,8 +90,7 @@ Pass options as the second argument to `inline` or the third to `inlineFragment`
 - `extraCss`. Extra CSS to inline. Default: `null`
 - `preallocateNodeCapacity`. **Advanced**. Number of HTML nodes to preallocate during parsing. Set it to your expected node count to avoid reallocations. Default: `32`
 - `removeInlinedSelectors`. Remove selectors that were inlined from `<style>` blocks. Default: `false`
-- `applyWidthAttributes`. Add `width` HTML attributes from CSS `width` properties on `table`, `td`, `th` and `img`. Default: `false`
-- `applyHeightAttributes`. Add `height` HTML attributes from CSS `height` properties on `table`, `td`, `th` and `img`. Default: `false`
+- `cssToAttributes`. Add HTML attributes that repeat inlined CSS, such as `bgcolor` and `align`, for email clients that ignore it. Default: `false`
 - `resolveCssVariables`. Replace `var()` references with the values of the custom properties they refer to and drop the `--*` declarations. Default: `false`
 - `mediaType`. Inline rules from `@media` blocks whose query lists this media type or `all`, e.g. `@media print` or `@media screen, print` for `print`. Queries with media features, such as `print and (min-width: 600px)`, never apply. An inlined block is not kept as an at-rule. Ignored when `keepAtRules` is enabled and `inlineStyleTags` is disabled. `style` and `link` tags follow the same rule for their `media` attribute, matched against `screen` when this option is unset. Default: `null`
 - `keepClasses`. Keep `class` attributes in the output. When disabled, class selectors in kept `<style>` blocks and at-rules match nothing. Default: `true`
@@ -265,8 +264,7 @@ import { inline, inlineFragment } from "@css-inline/css-inline";
 
 inline(html, {
   removeInlinedSelectors: true,
-  applyWidthAttributes: true,
-  applyHeightAttributes: true,
+  cssToAttributes: true,
   resolveCssVariables: true,
 });
 inlineFragment(html, css, { inlineStyleTags: false, keepStyleTags: true });
@@ -282,11 +280,11 @@ inlineFragment(html, css, { inlineStyleTags: false, keepStyleTags: true });
 | `removeInlinedSelectors: true`                                             | `removeInlinedSelectors: true`                                                 |
 | `preserveMediaQueries`, `preserveFontFaces`, `preserveKeyFrames` (default) | `keepAtRules: true`                                                            |
 | `preservePseudos` (default)                                                | `removeInlinedSelectors: true` keeps every rule it could not inline            |
-| `applyWidthAttributes`, `applyHeightAttributes` (default)                  | `applyWidthAttributes: true`, `applyHeightAttributes: true`                    |
+| `applyWidthAttributes`, `applyHeightAttributes` (default)                  | `cssToAttributes: true`                                                        |
 | `resolveCSSVariables` (default)                                            | `resolveCssVariables: true`                                                    |
 | `preserveImportant: true`                                                  | Not needed: `!important` is always kept                                        |
 | `preserveImportant: false` (default)                                       | No equivalent                                                                  |
-| `applyAttributesTableElements` (default): `bgcolor`, `align`, `valign`     | No equivalent                                                                  |
+| `applyAttributesTableElements` (default): `bgcolor`, `align`, `valign`     | `cssToAttributes: true`, without `background` and `align` on `table`           |
 | `juiceResources`, `juiceFile` with `webResources.relativeTo`               | `baseUrl: "file:///path/to/styles/"`; `inline` loads `link` stylesheets itself |
 | `juice.codeBlocks` (`{{ }}`, `<% %>`)                                      | No equivalent                                                                  |
 | `inlinePseudoElements`                                                     | No equivalent                                                                  |
@@ -323,9 +321,9 @@ const inlined = inline(html, { baseUrl: "file:///path/to/templates/" });
 | `removeStyleTags: false`     | `keepStyleTags: true`                                                      |
 | `removeLinkTags: false`      | `keepLinkTags: true`                                                       |
 | `preserveMediaQueries: true` | `keepAtRules: true`                                                        |
-| `applyWidthAttributes: true` | `applyWidthAttributes: true` (`table`, `td`, `th`, `img` only)             |
+| `applyWidthAttributes: true` | `cssToAttributes: true` (`table`, `td`, `th`, `img` only)                  |
 | `removeHtmlSelectors: true`  | `keepClasses: false, keepIds: false`                                       |
-| `applyTableAttributes: true` | No equivalent                                                              |
+| `applyTableAttributes: true` | `cssToAttributes: true`, without `nowrap` and the `0` table defaults       |
 | `codeBlocks`                 | No equivalent                                                              |
 | `<style data-embed>`         | No equivalent: `data-css-inline="keep"` keeps the tag but still inlines it |
 

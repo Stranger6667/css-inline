@@ -51,8 +51,8 @@ use std::{
 };
 
 use html::{
-    contains_var, CssVariables, Document, InliningMode, NodeData, NodeId, Precedence,
-    TemplateDelimiters,
+    contains_var, AttributeConversions, CssVariables, Document, InliningMode, NodeData, NodeId,
+    Precedence, TemplateDelimiters,
 };
 use parser::{LayerId, Layers, ParsedStylesheet, Rule, Span};
 #[cfg(feature = "async")]
@@ -136,6 +136,8 @@ pub struct InlineOptions<'a> {
     /// Remove rules that match no element from the conditional at-rules (`@media`, `@supports`,
     /// ...) kept in the output.
     remove_unused_at_rules: bool,
+    /// Add HTML attributes that repeat inlined CSS for email clients that ignore it.
+    css_to_attributes: bool,
     /// Apply `width` HTML attributes from CSS `width` properties on supported elements.
     ///
     /// This is useful for email compatibility with clients like Outlook that ignore CSS width.
@@ -193,6 +195,7 @@ impl std::fmt::Debug for InlineOptions<'_> {
             .field("preallocate_node_capacity", &self.preallocate_node_capacity)
             .field("remove_inlined_selectors", &self.remove_inlined_selectors)
             .field("remove_unused_at_rules", &self.remove_unused_at_rules)
+            .field("css_to_attributes", &self.css_to_attributes)
             .field("apply_width_attributes", &self.apply_width_attributes)
             .field("apply_height_attributes", &self.apply_height_attributes)
             .field("resolve_css_variables", &self.resolve_css_variables)
@@ -806,9 +809,28 @@ impl<'a> InlineOptions<'a> {
         self
     }
 
+    /// Add HTML attributes that repeat inlined CSS for email clients that ignore it, such as
+    /// classic Outlook:
+    ///
+    /// - `width` and `height` on `table`, `td`, `th` and `img`;
+    /// - `bgcolor` from `background-color` on `table`, `tr`, `td` and `th`;
+    /// - `align` from `text-align` on `tr`, `td`, `th`, `p` and `div`, and from `float` or
+    ///   `margin: 0 auto` on `table` and `img`;
+    /// - `valign` from `vertical-align` on `tr`, `td` and `th`;
+    /// - `cellspacing` from `border-spacing` on `table`;
+    /// - `border="0"` from `border: none` on `table` and `img`.
+    ///
+    /// Attributes already on an element are kept.
+    #[must_use]
+    pub fn css_to_attributes(mut self, enabled: bool) -> Self {
+        self.css_to_attributes = enabled;
+        self
+    }
+
     /// Add `width` HTML attributes from CSS `width` properties on `table`, `td`, `th` and `img`,
     /// for email clients that ignore CSS `width`.
     #[must_use]
+    #[deprecated(since = "0.29.0", note = "Use `css_to_attributes`")]
     pub fn apply_width_attributes(mut self, apply: bool) -> Self {
         self.apply_width_attributes = apply;
         self
@@ -817,6 +839,7 @@ impl<'a> InlineOptions<'a> {
     /// Add `height` HTML attributes from CSS `height` properties on `table`, `td`, `th` and `img`,
     /// for email clients that ignore CSS `height`.
     #[must_use]
+    #[deprecated(since = "0.29.0", note = "Use `css_to_attributes`")]
     pub fn apply_height_attributes(mut self, apply: bool) -> Self {
         self.apply_height_attributes = apply;
         self
@@ -924,6 +947,7 @@ impl Default for InlineOptions<'_> {
             resolver: Arc::new(DefaultStylesheetResolver::new()),
             remove_inlined_selectors: false,
             remove_unused_at_rules: false,
+            css_to_attributes: false,
             apply_width_attributes: false,
             apply_height_attributes: false,
             resolve_css_variables: false,
@@ -1615,8 +1639,11 @@ impl<'a> CssInliner<'a> {
             self.options.minify_css,
             at_rules.as_ref(),
             mode,
-            self.options.apply_width_attributes,
-            self.options.apply_height_attributes,
+            AttributeConversions {
+                width: self.options.css_to_attributes || self.options.apply_width_attributes,
+                height: self.options.css_to_attributes || self.options.apply_height_attributes,
+                other: self.options.css_to_attributes,
+            },
             self.options.keep_classes,
             self.options.keep_ids,
             self.options.keep_important,

@@ -164,8 +164,7 @@ Reuse one instance across calls: it parses `extra_css` once and shares its style
 - `extra_css`. Extra CSS to inline. Default: `None`
 - `preallocate_node_capacity`. **Advanced**. Number of HTML nodes to preallocate during parsing. Set it to your expected node count to avoid reallocations. Default: `32`
 - `remove_inlined_selectors`. Remove inlined selectors from `<style>` blocks. Default: `False`
-- `apply_width_attributes`. Add `width` HTML attributes from CSS `width` properties on supported elements (`table`, `td`, `th`, `img`). Default: `False`
-- `apply_height_attributes`. Add `height` HTML attributes from CSS `height` properties on supported elements (`table`, `td`, `th`, `img`). Default: `False`
+- `css_to_attributes`. Add HTML attributes that repeat inlined CSS, such as `bgcolor` and `align`, for email clients that ignore it. Default: `False`
 - `resolve_css_variables`. Replace `var()` references with the values of the custom properties they refer to and drop the `--*` declarations. Default: `False`
 - `media_type`. Inline rules from `@media` blocks whose query lists this media type or `all`, e.g. `@media print` or `@media screen, print` for `print`. Queries with media features, such as `print and (min-width: 600px)`, never apply. An inlined block is not kept as an at-rule. Ignored when `keep_at_rules` is enabled and `inline_style_tags` is disabled. `style` and `link` tags follow the same rule for their `media` attribute, matched against `screen` when this option is unset. Default: `None`
 - `keep_classes`. Keep `class` attributes in the output. When disabled, class selectors in kept `<style>` blocks and at-rules match nothing. Default: `True`
@@ -353,9 +352,9 @@ css_inline.CSSInliner(keep_style_tags=True, keep_classes=False).inline(html)
 | `base_path`                                                  | `base_url="file:///path/to/styles/"`                                                            |
 | `disable_link_rewrites`, `preserve_internal_links`           | Not needed: links are rewritten only with `rewrite_urls_against`, and `#` links never           |
 | `capitalize_float_margin`                                    | No equivalent                                                                                   |
-| `align_floating_images` (default)                            | No equivalent                                                                                   |
-| `width` / `height` attributes from CSS (default)             | `apply_width_attributes=True`, `apply_height_attributes=True` (`table`, `td`, `th`, `img` only) |
-| `bgcolor`, `align`, `valign` attributes from CSS (default)   | No equivalent                                                                                   |
+| `align_floating_images` (default)                            | `css_to_attributes=True`                                                                        |
+| `width` / `height` attributes from CSS (default)             | `css_to_attributes=True` (`table`, `td`, `th`, `img` only)                                      |
+| `bgcolor`, `align`, `valign` attributes from CSS (default)   | `css_to_attributes=True`                                                                        |
 | `remove_unset_properties` (default)                          | No equivalent                                                                                   |
 | `allow_insecure_ssl`                                         | No equivalent                                                                                   |
 | `pretty_print`                                               | No equivalent                                                                                   |

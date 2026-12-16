@@ -95,8 +95,9 @@ final class CssInliner
      * @param int $preallocateNodeCapacity Pre-allocate capacity for HTML nodes
      * @param StylesheetCache|null $cache Cache for external stylesheets
      * @param bool $removeInlinedSelectors Remove selectors that were successfully inlined from style blocks
-     * @param bool $applyWidthAttributes Add width HTML attributes from CSS width properties on supported elements
-     * @param bool $applyHeightAttributes Add height HTML attributes from CSS height properties on supported elements
+     * @param bool $cssToAttributes Add HTML attributes that repeat inlined CSS, such as bgcolor and align, for email clients that ignore it
+     * @param bool $applyWidthAttributes @deprecated Use $cssToAttributes. Add width HTML attributes from CSS width properties on supported elements
+     * @param bool $applyHeightAttributes @deprecated Use $cssToAttributes. Add height HTML attributes from CSS height properties on supported elements
      * @param bool $resolveCssVariables Replace var() references with the values of the custom properties they refer to and drop the --* declarations
      * @param string|null $mediaType Inline rules from @media blocks that apply to this media type
      * @param bool $keepClasses Keep class attributes in the output
@@ -119,6 +120,7 @@ final class CssInliner
         int $preallocateNodeCapacity = 32,
         ?StylesheetCache $cache = null,
         bool $removeInlinedSelectors = false,
+        bool $cssToAttributes = false,
         bool $applyWidthAttributes = false,
         bool $applyHeightAttributes = false,
         bool $resolveCssVariables = false,

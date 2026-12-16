@@ -168,6 +168,16 @@ test("remove important", (t) => {
   );
 });
 
+test("css to attributes", (t) => {
+  t.is(
+    inline(
+      "<html><head><style>table { margin: 0 auto } td { background-color: #ff0000 }</style></head><body><table><tr><td>a</td></tr></table></body></html>",
+      { cssToAttributes: true },
+    ),
+    '<html><head></head><body><table align="center" style="margin: 0 auto;"><tbody><tr><td bgcolor="#ff0000" style="background-color: #ff0000;">a</td></tr></tbody></table></body></html>',
+  );
+});
+
 const cssVariablesHtml =
   "<html><head><style>:root{--c:red} h1{color:var(--c)}</style></head><body><h1>Test</h1></body></html>";
 

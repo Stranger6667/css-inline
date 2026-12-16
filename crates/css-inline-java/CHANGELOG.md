@@ -6,6 +6,11 @@
 
 - `setTemplateSyntax` and `addTemplateDelimiters` to keep template code, such as `{% for %}` around table rows or `<% if a < b %>`, as written for HTML that a template engine renders after inlining.
 - `keepImportant` option to remove `!important` from declarations inlined from stylesheets.
+- `setCssToAttributes` to add HTML attributes that repeat inlined CSS, such as `bgcolor` and `align`, for email clients that ignore it.
+
+### Deprecated
+
+- `setApplyWidthAttributes` and `setApplyHeightAttributes` in favor of `setCssToAttributes`.
 
 ### Fixed
 

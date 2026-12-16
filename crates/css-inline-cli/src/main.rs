@@ -63,6 +63,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         minify_css: bool,
         remove_inlined_selectors: bool,
         remove_unused_at_rules: bool,
+        css_to_attributes: bool,
         apply_width_attributes: bool,
         apply_height_attributes: bool,
         resolve_css_variables: bool,
@@ -93,6 +94,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 minify_css: false,
                 remove_inlined_selectors: false,
                 remove_unused_at_rules: false,
+                css_to_attributes: false,
                 apply_width_attributes: false,
                 apply_height_attributes: false,
                 resolve_css_variables: false,
@@ -140,6 +142,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 Long("minify-css") => parsed.minify_css = true,
                 Long("remove-inlined-selectors") => parsed.remove_inlined_selectors = true,
                 Long("remove-unused-at-rules") => parsed.remove_unused_at_rules = true,
+                Long("css-to-attributes") => parsed.css_to_attributes = true,
                 Long("apply-width-attributes") => parsed.apply_width_attributes = true,
                 Long("apply-height-attributes") => parsed.apply_height_attributes = true,
                 Long("resolve-css-variables") => parsed.resolve_css_variables = true,
@@ -275,13 +278,17 @@ OPTIONS:
         Remove rules that match no element from the conditional at-rules (@media,
         @supports, ...) kept in the output.
 
+    --css-to-attributes
+        Add HTML attributes that repeat inlined CSS, such as "bgcolor" and "align", for email
+        clients that ignore it.
+
     --apply-width-attributes
-        Apply width HTML attributes from CSS width properties on supported elements
-        (table, td, th, img). Useful for email compatibility with clients like Outlook.
+        Deprecated: use `--css-to-attributes`. Apply width HTML attributes from CSS width
+        properties on supported elements (table, td, th, img).
 
     --apply-height-attributes
-        Apply height HTML attributes from CSS height properties on supported elements
-        (table, td, th, img). Useful for email compatibility with clients like Outlook.
+        Deprecated: use `--css-to-attributes`. Apply height HTML attributes from CSS height
+        properties on supported elements (table, td, th, img).
 
     --resolve-css-variables
         Substitute var() references with the values of the custom properties they refer to
@@ -376,6 +383,7 @@ OPTIONS:
             }
         };
         let new_inliner = |base_url: Option<Url>| {
+            #[allow(deprecated)]
             let mut options = InlineOptions::default()
                 .inline_style_tags(args.inline_style_tags)
                 .keep_style_tags(args.keep_style_tags)
@@ -387,6 +395,7 @@ OPTIONS:
                 .extra_css(extra_css.as_deref().map(Cow::Borrowed))
                 .remove_inlined_selectors(args.remove_inlined_selectors)
                 .remove_unused_at_rules(args.remove_unused_at_rules)
+                .css_to_attributes(args.css_to_attributes)
                 .apply_width_attributes(args.apply_width_attributes)
                 .apply_height_attributes(args.apply_height_attributes)
                 .resolve_css_variables(args.resolve_css_variables)

@@ -27,8 +27,8 @@
 )]
 use css_inline as rust_inline;
 use magnus::{
-    DataTypeFunctions, ExceptionClass, RHash, Ruby, Symbol, TryConvert, TypedData, Value, function,
-    method,
+    DataTypeFunctions, ExceptionClass, KwArgs, RHash, Ruby, Symbol, TryConvert, TypedData, Value,
+    function, method,
     prelude::*,
     r_hash::ForEach,
     scan_args::{Args, get_kwargs, scan_args},
@@ -76,6 +76,8 @@ struct Options {
     preallocate_node_capacity: Option<usize>,
     /// Remove selectors that were successfully inlined from inline `<style>` blocks.
     remove_inlined_selectors: Option<bool>,
+    /// Add HTML attributes that repeat inlined CSS for email clients that ignore it.
+    css_to_attributes: Option<bool>,
     /// Apply `width` HTML attributes from CSS `width` properties on supported elements.
     apply_width_attributes: Option<bool>,
     /// Apply `height` HTML attributes from CSS `height` properties on supported elements.
@@ -112,6 +114,7 @@ const OPTION_NAMES: &[&str] = &[
     "extra_css",
     "preallocate_node_capacity",
     "remove_inlined_selectors",
+    "css_to_attributes",
     "apply_width_attributes",
     "apply_height_attributes",
     "resolve_css_variables",
@@ -194,6 +197,7 @@ impl TryConvert for Options {
             preallocate_node_capacity: h
                 .aref::<_, Option<usize>>(ruby.to_symbol("preallocate_node_capacity"))?,
             remove_inlined_selectors: bool_option(&ruby, h, "remove_inlined_selectors")?,
+            css_to_attributes: bool_option(&ruby, h, "css_to_attributes")?,
             apply_width_attributes: bool_option(&ruby, h, "apply_width_attributes")?,
             apply_height_attributes: bool_option(&ruby, h, "apply_height_attributes")?,
             resolve_css_variables: bool_option(&ruby, h, "resolve_css_variables")?,
@@ -209,10 +213,33 @@ impl TryConvert for Options {
     }
 }
 
+/// Emit a warning through `Kernel#warn`, pointing at the caller.
+fn warn_deprecated(ruby: &Ruby, message: &str) -> RubyResult<()> {
+    let options = ruby.hash_new();
+    options.aset(ruby.to_symbol("uplevel"), 0)?;
+    ruby.module_kernel()
+        .funcall::<_, _, Value>("warn", (message, KwArgs(options)))?;
+    Ok(())
+}
+
 fn parse_options<Req>(
     args: &Args<Req, (), (), (), RHash, ()>,
 ) -> RubyResult<rust_inline::InlineOptions<'static>> {
     let kwargs: Options = Options::try_convert(args.keywords.as_value())?;
+    let ruby = Ruby::get_with(args.keywords);
+    if kwargs.apply_width_attributes == Some(true) {
+        warn_deprecated(
+            &ruby,
+            "`apply_width_attributes` is deprecated, use `css_to_attributes`",
+        )?;
+    }
+    if kwargs.apply_height_attributes == Some(true) {
+        warn_deprecated(
+            &ruby,
+            "`apply_height_attributes` is deprecated, use `css_to_attributes`",
+        )?;
+    }
+    #[allow(deprecated)]
     let options = rust_inline::InlineOptions::default()
         .inline_style_tags(kwargs.inline_style_tags.unwrap_or(true))
         .keep_style_tags(kwargs.keep_style_tags.unwrap_or(false))
@@ -229,6 +256,7 @@ fn parse_options<Req>(
         .extra_css(kwargs.extra_css.map(Cow::Owned))
         .preallocate_node_capacity(kwargs.preallocate_node_capacity.unwrap_or(32))
         .remove_inlined_selectors(kwargs.remove_inlined_selectors.unwrap_or(false))
+        .css_to_attributes(kwargs.css_to_attributes.unwrap_or(false))
         .apply_width_attributes(kwargs.apply_width_attributes.unwrap_or(false))
         .apply_height_attributes(kwargs.apply_height_attributes.unwrap_or(false))
         .resolve_css_variables(kwargs.resolve_css_variables.unwrap_or(false))

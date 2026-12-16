@@ -169,6 +169,7 @@ fn build_inliner(env: &mut Env, cfg: &JObject) -> Result<CssInliner<'static>, Er
     let cache_size = env.get_int_field(cfg, jni_str!("cacheSize"))?;
     let preallocate_node_capacity = env.get_int_field(cfg, jni_str!("preallocateNodeCapacity"))?;
     let remove_inlined_selectors = env.get_bool_field(cfg, jni_str!("removeInlinedSelectors"))?;
+    let css_to_attributes = env.get_bool_field(cfg, jni_str!("cssToAttributes"))?;
     let apply_width_attributes = env.get_bool_field(cfg, jni_str!("applyWidthAttributes"))?;
     let apply_height_attributes = env.get_bool_field(cfg, jni_str!("applyHeightAttributes"))?;
     let resolve_css_variables = env.get_bool_field(cfg, jni_str!("resolveCssVariables"))?;
@@ -183,6 +184,7 @@ fn build_inliner(env: &mut Env, cfg: &JObject) -> Result<CssInliner<'static>, Er
     let rewrite_urls_against = env.get_string_field_opt(cfg, jni_str!("rewriteUrlsAgainst"))?;
     let template_syntax = get_string_array_field(env, cfg, jni_str!("templateSyntax"))?;
     let template_delimiters = get_string_array_field(env, cfg, jni_str!("templateDelimiters"))?;
+    #[allow(deprecated)]
     let mut builder = CssInliner::options()
         .inline_style_tags(inline_style_tags)
         .keep_style_tags(keep_style_tags)
@@ -193,6 +195,7 @@ fn build_inliner(env: &mut Env, cfg: &JObject) -> Result<CssInliner<'static>, Er
         .extra_css(extra_css.map(Cow::Owned))
         .preallocate_node_capacity(preallocate_node_capacity as usize)
         .remove_inlined_selectors(remove_inlined_selectors)
+        .css_to_attributes(css_to_attributes)
         .apply_width_attributes(apply_width_attributes)
         .apply_height_attributes(apply_height_attributes)
         .resolve_css_variables(resolve_css_variables)
