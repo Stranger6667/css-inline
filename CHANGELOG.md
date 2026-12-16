@@ -28,6 +28,7 @@
 
 - Wrong value inlined when declarations of one property differ in letter case, such as `color` and `COLOR`.
 - An unclosed block, string or comment in one `<style>` tag or stylesheet hiding the CSS that follows it.
+- Rules that cannot be inlined, such as `:hover` or `@media`, lost from `extra_css` and `<link>` stylesheets with `remove_inlined_selectors`.
 - `width` and `height` attributes missing when the stylesheet writes the property name in uppercase, such as `WIDTH: 100px`.
 - Relative stylesheet paths starting with `http`, such as `httpdocs/main.css`, loaded over the network instead of from disk.
 - `width` and `height` attributes missing for `auto !important` and uppercase units, such as `100PX`.

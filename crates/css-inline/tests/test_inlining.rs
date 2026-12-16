@@ -2501,6 +2501,75 @@ fn keep_style_tags_and_remove_inlined_selectors_with_keep_at_rules_keeps_extra_c
     );
 }
 
+#[test_case(
+    false,
+    "p { color: blue } p:hover { color: red }",
+    "<style>p:hover { color: red; } </style>";
+    "pseudo class"
+)]
+#[test_case(
+    false,
+    "p { color: blue } @media (max-width: 600px) { p { color: red } }",
+    "<style>@media (max-width: 600px) { p { color: red } } </style>";
+    "media query"
+)]
+#[test_case(
+    true,
+    "p { color: blue } a:hover { color: red } @media (max-width: 600px) { p { color: red } }",
+    "<style>a:hover { color: red; } @media (max-width: 600px) { p { color: red } } </style>";
+    "with keep at rules"
+)]
+#[test_case(
+    false,
+    "p { color: blue }",
+    "";
+    "everything inlined"
+)]
+fn remove_inlined_selectors_keeps_extra_css_leftovers(
+    keep_at_rules: bool,
+    extra_css: &str,
+    expected_head: &str,
+) {
+    let inliner = CssInliner::options()
+        .remove_inlined_selectors(true)
+        .keep_at_rules(keep_at_rules)
+        .extra_css(extra_css)
+        .build();
+    assert_eq!(
+        inliner
+            .inline("<html><head></head><body><p>t</p></body></html>")
+            .unwrap(),
+        format!(
+            r#"<html><head>{expected_head}</head><body><p style="color: blue;">t</p></body></html>"#
+        )
+    );
+}
+
+#[derive(Debug)]
+struct FixedStylesheetResolver(&'static str);
+
+impl css_inline::StylesheetResolver for FixedStylesheetResolver {
+    fn retrieve(&self, _: &str) -> css_inline::Result<String> {
+        Ok(self.0.to_string())
+    }
+}
+
+#[test]
+fn remove_inlined_selectors_keeps_linked_stylesheet_leftovers() {
+    let inliner = CssInliner::options()
+        .remove_inlined_selectors(true)
+        .resolver(Arc::new(FixedStylesheetResolver(
+            "p { color: blue } p:hover { color: red }",
+        )))
+        .build();
+    assert_eq!(
+        inliner
+            .inline(r#"<html><head><link rel="stylesheet" href="https://example.com/a.css"></head><body><p>t</p></body></html>"#)
+            .unwrap(),
+        r#"<html><head><style>p:hover { color: red; } </style></head><body><p style="color: blue;">t</p></body></html>"#
+    );
+}
+
 #[test]
 fn remove_inlined_selectors_with_at_rules_in_fragment() {
     let inliner = CssInliner::options()
@@ -3335,8 +3404,7 @@ fn remove_inlined_selectors_keeps_at_rules_after_comments() {
 }
 
 #[test]
-fn remove_inlined_selectors_ignores_at_rules_outside_style_tags() {
-    // An `@`-rule from `extra_css` has no `<style>` block to stay in.
+fn remove_inlined_selectors_keeps_at_rules_outside_style_tags() {
     let inliner = CssInliner::options()
         .remove_inlined_selectors(true)
         .extra_css(Some(
@@ -3346,7 +3414,7 @@ fn remove_inlined_selectors_ignores_at_rules_outside_style_tags() {
     let html = r#"<html><head><style></style><style>h1 { color: blue; }</style></head><body><h1>Test</h1></body></html>"#;
     assert_eq!(
         inliner.inline(html).unwrap(),
-        r#"<html><head></head><body><h1 style="color: blue;">Test</h1></body></html>"#
+        r#"<html><head><style>@media (max-width: 600px) { h1 { font-size: 18px; } } </style></head><body><h1 style="color: blue;">Test</h1></body></html>"#
     );
 }
 
