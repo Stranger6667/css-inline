@@ -69,6 +69,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         media_type: Option<String>,
         keep_classes: bool,
         keep_ids: bool,
+        keep_important: bool,
         rewrite_urls_against: Option<String>,
         template_syntax: Vec<TemplateSyntax>,
     }
@@ -98,6 +99,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 media_type: None,
                 keep_classes: true,
                 keep_ids: true,
+                keep_important: true,
                 rewrite_urls_against: None,
                 template_syntax: Vec::new(),
             }
@@ -146,6 +148,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 Long("keep-ids") => {
                     parsed.keep_ids = parse_value(parser.value()?, "keep-ids")?;
+                }
+                Long("keep-important") => {
+                    parsed.keep_important = parse_value(parser.value()?, "keep-important")?;
                 }
                 Long("inline-style-tags") => {
                     parsed.inline_style_tags = parse_value(parser.value()?, "inline-style-tags")?;
@@ -290,6 +295,10 @@ OPTIONS:
         Whether to keep "id" attributes in the output. The default value is `true`. To remove
         them use `--keep-ids=false`.
 
+    --keep-important
+        Whether to keep "!important" in declarations inlined from stylesheets. The default value
+        is `true`. To remove it use `--keep-important=false`.
+
     --base-url
         Used for loading external stylesheets via relative URLs.
 
@@ -383,6 +392,7 @@ OPTIONS:
                 .resolve_css_variables(args.resolve_css_variables)
                 .keep_classes(args.keep_classes)
                 .keep_ids(args.keep_ids)
+                .keep_important(args.keep_important)
                 .rewrite_urls_against(rewrite_urls_against.clone())
                 .template_syntax(args.template_syntax.iter().cloned());
             {

@@ -102,6 +102,7 @@ final class CssInliner
      * @param bool $keepClasses Keep class attributes in the output
      * @param bool $removeUnusedAtRules Remove rules that match no element from the conditional at-rules (@media, @supports, ...) kept in the output
      * @param bool $keepIds Keep id attributes in the output
+     * @param bool $keepImportant Keep !important in declarations inlined from stylesheets
      * @param string|null $rewriteUrlsAgainst Rewrite relative URLs to absolute ones against this base
      * @param list<string>|null $templateSyntax Keep template code in these syntaxes as written: handlebars, jinja, erb, php, blade or freemarker
      * @param list<array{string, string}>|null $templateDelimiters Keep template code between these start and end delimiters as written
@@ -125,6 +126,7 @@ final class CssInliner
         bool $keepClasses = true,
         bool $removeUnusedAtRules = false,
         bool $keepIds = true,
+        bool $keepImportant = true,
         ?string $rewriteUrlsAgainst = null,
         ?array $templateSyntax = null,
         ?array $templateDelimiters = null,

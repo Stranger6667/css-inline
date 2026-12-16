@@ -102,6 +102,8 @@ static void test_every_option_settable(void) {
   assert(css_inliner_options_set_remove_unused_at_rules(options, false) ==
          CSS_RESULT_OK);
   assert(css_inliner_options_set_keep_ids(options, true) == CSS_RESULT_OK);
+  assert(css_inliner_options_set_keep_important(options, true) ==
+         CSS_RESULT_OK);
   assert(css_inliner_options_set_rewrite_urls_against(options, NULL) ==
          CSS_RESULT_OK);
   CssInliner *inliner = NULL;
@@ -116,6 +118,8 @@ static void test_every_option_settable(void) {
 
 static void test_setters_null_options(void) {
   assert(css_inliner_options_set_keep_ids(NULL, false) ==
+         CSS_RESULT_NULL_OPTIONS);
+  assert(css_inliner_options_set_keep_important(NULL, false) ==
          CSS_RESULT_NULL_OPTIONS);
   assert(css_inliner_options_set_preallocate_node_capacity(NULL, 8) ==
          CSS_RESULT_NULL_OPTIONS);
@@ -333,6 +337,16 @@ static void test_keep_ids(void) {
   css_inliner_options_free(options);
 }
 
+static void test_keep_important(void) {
+  char html[] = "<html><head><style>h1 { color: blue !important; }</style></head><body><h1>T</h1></body></html>";
+  CssInlinerOptions *options = css_inliner_options_new();
+  assert(css_inliner_options_set_keep_important(options, false) == CSS_RESULT_OK);
+  char output[MAX_SIZE];
+  assert(css_inline_to(options, html, output, sizeof(output)) == CSS_RESULT_OK);
+  assert(strcmp(output, "<html><head></head><body><h1 style=\"color: blue;\">T</h1></body></html>") == 0);
+  css_inliner_options_free(options);
+}
+
 static void test_resolve_css_variables(void) {
   char html[] = "<html><head><style>:root{--c:red} h1{color:var(--c)}</style></head><body><h1>Test</h1></body></html>";
   CssInlinerOptions *options = css_inliner_options_new();
@@ -524,6 +538,7 @@ int main(void) {
   test_remove_inlined_selectors();
   test_keep_classes();
   test_keep_ids();
+  test_keep_important();
   test_resolve_css_variables();
   test_media_type();
   test_template_syntax();

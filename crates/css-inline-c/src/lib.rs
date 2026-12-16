@@ -68,6 +68,7 @@ pub struct CssInlinerOptions {
     keep_classes: bool,
     remove_unused_at_rules: bool,
     keep_ids: bool,
+    keep_important: bool,
     rewrite_urls_against: Option<Url>,
     template_syntax: Vec<TemplateSyntax>,
 }
@@ -92,6 +93,7 @@ impl CssInlinerOptions {
             .keep_classes(self.keep_classes)
             .remove_unused_at_rules(self.remove_unused_at_rules)
             .keep_ids(self.keep_ids)
+            .keep_important(self.keep_important)
             .rewrite_urls_against(self.rewrite_urls_against.clone())
             .media_type(self.media_type.clone().map(Cow::Owned))
             .template_syntax(self.template_syntax.iter().cloned())
@@ -122,6 +124,7 @@ pub extern "C" fn css_inliner_options_new() -> *mut CssInlinerOptions {
         keep_classes: true,
         remove_unused_at_rules: false,
         keep_ids: true,
+        keep_important: true,
         rewrite_urls_against: None,
         template_syntax: Vec::new(),
     }))
@@ -381,6 +384,17 @@ pub unsafe extern "C" fn css_inliner_options_set_keep_ids(
     value: bool,
 ) -> CssResult {
     set_option!(options, keep_ids, value)
+}
+
+/// @brief Keep `!important` in declarations inlined from stylesheets.
+/// @return CSS_RESULT_NULL_OPTIONS if @p options is NULL.
+#[allow(clippy::missing_safety_doc)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn css_inliner_options_set_keep_important(
+    options: *mut CssInlinerOptions,
+    value: bool,
+) -> CssResult {
+    set_option!(options, keep_important, value)
 }
 
 /// @brief Rewrite relative URLs to absolute ones against this base. NULL clears it.

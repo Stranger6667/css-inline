@@ -8,6 +8,8 @@
 - `InlineError::missing_stylesheet` and `InlineError::network` constructors for custom stylesheet resolvers.
 - `template_syntax` option to keep template code, such as `{% for %}` around table rows or `<% if a < b %>`, as written for HTML that a template engine renders after inlining.
 - `--template-syntax` and `--template-delimiters` CLI options to keep template code as written.
+- `keep_important` option to remove `!important` from declarations inlined from stylesheets.
+- `--keep-important` CLI option to remove `!important` from declarations inlined from stylesheets.
 
 ### Changed
 

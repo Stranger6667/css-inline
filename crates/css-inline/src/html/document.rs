@@ -691,6 +691,7 @@ impl<'i> Document<'i> {
         apply_height_attributes: bool,
         keep_classes: bool,
         keep_ids: bool,
+        keep_important: bool,
         rewrite_urls_against: Option<&'a Url>,
         variables: CssVariables,
     ) -> Result<(), InlineError> {
@@ -707,6 +708,7 @@ impl<'i> Document<'i> {
             apply_height_attributes,
             keep_classes,
             keep_ids,
+            keep_important,
             rewrite_urls_against,
             variables,
         )
@@ -879,6 +881,7 @@ mod tests {
             InliningMode::Document,
             false,
             false,
+            true,
             true,
             true,
             None,

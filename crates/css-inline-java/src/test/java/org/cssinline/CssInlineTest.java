@@ -218,6 +218,17 @@ class CssInlineTest {
   }
 
   @Test
+  void removeImportant() {
+      String html = "<html><head><style>h1 { color: blue !important; }</style></head><body><h1>T</h1></body></html>";
+
+      CssInlineConfig cfg = new CssInlineConfig.Builder().setKeepImportant(false).build();
+
+      String out = CssInline.inline(html, cfg);
+
+      assertEquals("<html><head></head><body><h1 style=\"color: blue;\">T</h1></body></html>", out);
+  }
+
+  @Test
   void rewriteUrlsAgainst() {
       String html = "<html><head></head><body><a href=\"page.html\"><img src=\"/logo.png\"></a></body></html>";
 

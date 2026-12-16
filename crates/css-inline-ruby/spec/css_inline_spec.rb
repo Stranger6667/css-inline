@@ -242,7 +242,7 @@ h2 { color: red; }
   %w[
     inline_style_tags keep_style_tags keep_link_tags keep_at_rules minify_css load_remote_stylesheets
     remove_inlined_selectors apply_width_attributes apply_height_attributes resolve_css_variables
-    keep_classes remove_unused_at_rules keep_ids
+    keep_classes remove_unused_at_rules keep_ids keep_important
   ].each do |name|
     it "Errors on a non-boolean #{name}" do
       expect { CSSInline::CSSInliner.new(name.to_sym => "no") }.to raise_error(TypeError, "`#{name}` must be true, false or nil")
@@ -327,6 +327,13 @@ h2 { color: red; }
     inliner = CSSInline::CSSInliner.new(keep_ids: false)
     result = inliner.inline(html)
     expect(result).to eq('<html><head></head><body><h1 style="color: blue;">Test</h1></body></html>')
+  end
+
+  it 'Removes !important from inlined declarations' do
+    html = '<html><head><style>h1 { color: blue !important; }</style></head><body><h1>T</h1></body></html>'
+    inliner = CSSInline::CSSInliner.new(keep_important: false)
+    result = inliner.inline(html)
+    expect(result).to eq('<html><head></head><body><h1 style="color: blue;">T</h1></body></html>')
   end
 
   it 'Removes unused rules from kept at-rules' do

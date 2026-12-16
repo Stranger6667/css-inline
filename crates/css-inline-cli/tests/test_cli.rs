@@ -494,6 +494,16 @@ pub mod tests {
     }
 
     #[test]
+    fn keep_important() {
+        css_inline()
+            .write_stdin(r#"<html><head><style>h1 { color: blue !important; }</style></head><body><h1>T</h1></body></html>"#)
+            .arg("--keep-important=false")
+            .assert()
+            .success()
+            .stdout("<html><head></head><body><h1 style=\"color: blue;\">T</h1></body></html>");
+    }
+
+    #[test]
     fn rewrite_urls_against() {
         css_inline()
             .write_stdin(r#"<html><head></head><body><a href="page.html"><img src="/logo.png"></a></body></html>"#)

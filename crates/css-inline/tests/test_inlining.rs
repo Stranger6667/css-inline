@@ -1587,7 +1587,7 @@ fn test_disable_cache() {
         .cache(None)
         .build();
     let debug = format!("{inliner:?}");
-    assert_eq!(debug, "CssInliner { options: InlineOptions { inline_style_tags: true, keep_style_tags: false, keep_link_tags: false, base_url: None, load_remote_stylesheets: true, cache: None, extra_css: None, preallocate_node_capacity: 32, remove_inlined_selectors: false, remove_unused_at_rules: false, apply_width_attributes: false, apply_height_attributes: false, resolve_css_variables: false, media_type: None, keep_classes: true, keep_ids: true, rewrite_urls_against: None, template_syntax: [], .. } }");
+    assert_eq!(debug, "CssInliner { options: InlineOptions { inline_style_tags: true, keep_style_tags: false, keep_link_tags: false, base_url: None, load_remote_stylesheets: true, cache: None, extra_css: None, preallocate_node_capacity: 32, remove_inlined_selectors: false, remove_unused_at_rules: false, apply_width_attributes: false, apply_height_attributes: false, resolve_css_variables: false, media_type: None, keep_classes: true, keep_ids: true, keep_important: true, rewrite_urls_against: None, template_syntax: [], .. } }");
 }
 
 #[derive(Debug)]
@@ -2086,6 +2086,66 @@ fn keep_ids_fragment() {
         )
         .unwrap();
     assert_eq!(result, r#"<main><h1 style="color: blue;">Test</h1></main>"#);
+}
+
+#[test_case("h1 { color: blue !important }", "<h1>T</h1>", r#"<h1 style="color: blue;">T</h1>"#; "stylesheet")]
+#[test_case("h1 { color: blue !important }", r#"<h1 style="color: red">T</h1>"#, r#"<h1 style="color: blue">T</h1>"#; "stylesheet beats style attribute")]
+#[test_case("h1 { color: blue !important }", r#"<h1 style="margin: 0">T</h1>"#, r#"<h1 style="color: blue;margin: 0">T</h1>"#; "merged with style attribute")]
+#[test_case("h1 { color: blue }", r#"<h1 style="color: red !important">T</h1>"#, r#"<h1 style="color: red !important">T</h1>"#; "style attribute kept")]
+#[test_case("h1 { color: blue !important }", r#"<h1 style="color: red !important">T</h1>"#, r#"<h1 style="color: red !important">T</h1>"#; "style attribute beats stylesheet")]
+#[test_case("h1 { --c: blue; color: var(--c) !important }", "<h1>T</h1>", r#"<h1 style="--c: blue;color: var(--c);">T</h1>"#; "with var")]
+fn keep_important_disabled(style: &str, body: &str, expected: &str) {
+    let inliner = CssInliner::options().keep_important(false).build();
+    let inlined = inliner.inline(&html!(style, body)).unwrap();
+    assert_eq!(inlined, html!(expected));
+}
+
+#[test]
+fn keep_important_disabled_with_resolved_variables() {
+    let inliner = CssInliner::options()
+        .keep_important(false)
+        .resolve_css_variables(true)
+        .build();
+    let inlined = inliner
+        .inline(&html!(
+            ":root { --c: blue } h1 { color: var(--c) !important }",
+            "<h1>T</h1>"
+        ))
+        .unwrap();
+    assert_eq!(inlined, html!(r#"<h1 style="color: blue;">T</h1>"#));
+}
+
+#[test]
+fn keep_important_disabled_kept_rules() {
+    let inliner = CssInliner::options()
+        .keep_important(false)
+        .remove_inlined_selectors(true)
+        .keep_at_rules(true)
+        .build();
+    let inlined = inliner
+        .inline(&html!(
+            "h1 { color: blue !important } h1:hover { color: red !important } @media (max-width: 600px) { h1 { color: green !important } }",
+            "<h1>T</h1>"
+        ))
+        .unwrap();
+    assert!(
+        inlined.contains("h1:hover { color: red !important; }"),
+        "{inlined}"
+    );
+    assert!(inlined.contains("color: green !important"), "{inlined}");
+    assert!(
+        inlined.contains(r#"<h1 style="color: blue;">T</h1>"#),
+        "{inlined}"
+    );
+}
+
+#[test]
+fn keep_important_disabled_fragment() {
+    let inliner = CssInliner::options().keep_important(false).build();
+    let inlined = inliner
+        .inline_fragment("<h1>T</h1>", "h1 { color: blue !important }")
+        .unwrap();
+    assert_eq!(inlined, r#"<h1 style="color: blue;">T</h1>"#);
 }
 
 fn absolute_urls_inliner() -> CssInliner<'static> {

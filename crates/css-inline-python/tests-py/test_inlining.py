@@ -446,6 +446,19 @@ def test_remove_ids_inliner():
     assert result == '<html><head></head><body><h1 style="color: blue;">Test</h1></body></html>'
 
 
+def test_remove_important():
+    html = "<html><head><style>h1 { color: blue !important; }</style></head><body><h1>T</h1></body></html>"
+    result = css_inline.inline(html, keep_important=False)
+    assert result == '<html><head></head><body><h1 style="color: blue;">T</h1></body></html>'
+
+
+def test_remove_important_inliner():
+    inliner = css_inline.CSSInliner(keep_important=False)
+    html = "<html><head><style>h1 { color: blue !important; }</style></head><body><h1>T</h1></body></html>"
+    result = inliner.inline(html)
+    assert result == '<html><head></head><body><h1 style="color: blue;">T</h1></body></html>'
+
+
 ABSOLUTE_URLS_HTML = '<html><head></head><body><a href="page.html"><img src="/logo.png"></a></body></html>'
 ABSOLUTE_URLS_EXPECTED = (
     '<html><head></head><body><a href="https://example.com/mail/page.html">'

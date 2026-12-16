@@ -104,6 +104,8 @@ export interface InlineOptions {
   removeUnusedAtRules?: boolean
   /** Keep `id` attributes in the output. */
   keepIds?: boolean
+  /** Keep `!important` in declarations inlined from stylesheets. */
+  keepImportant?: boolean
   /** Rewrite relative URLs to absolute ones against this base. */
   rewriteUrlsAgainst?: string
   /**
