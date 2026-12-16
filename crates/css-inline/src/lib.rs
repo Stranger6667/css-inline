@@ -1253,9 +1253,12 @@ impl<'a> CssInliner<'a> {
         } else {
             Vec::new()
         };
+        // Text ranges point into the masked input when template code was masked
+        let masked_input = document.masked_input.clone();
+        let text_input: &str = masked_input.as_deref().unwrap_or(html);
         let in_place_size: usize = in_place_styles
             .iter()
-            .map(|text| text.as_str(html).len())
+            .map(|text| text.as_str(text_input).len())
             .sum();
         let mut size_estimate: usize =
             if self.options.inline_style_tags && in_place_styles.is_empty() {
@@ -1351,10 +1354,10 @@ impl<'a> CssInliner<'a> {
             media_type,
         );
         for text in &in_place_styles {
-            rule_parser.add_source(text.as_str(html));
+            rule_parser.add_source(text.as_str(text_input));
         }
         for text in &in_place_styles {
-            let mut parser = cssparser::Parser::new(text.as_str(html));
+            let mut parser = cssparser::Parser::new(text.as_str(text_input));
             let mut items = cssparser::StyleSheetParser::new(&mut parser, &mut rule_parser);
             parser::collect_rules(&mut items);
         }
@@ -1624,13 +1627,13 @@ impl<'a> CssInliner<'a> {
             } else if contains_var(raw_styles.as_bytes())
                 || in_place_styles
                     .iter()
-                    .any(|text| contains_var(text.as_str(html).as_bytes()))
+                    .any(|text| contains_var(text.as_str(text_input).as_bytes()))
                 || parsed_extra_css.is_some_and(|parsed| parsed.has_variables)
                 || document.has_var_in_style_attributes()
             {
                 let mut registered = Vec::new();
                 for text in &in_place_styles {
-                    parser::registered_properties(text.as_str(html), &mut registered);
+                    parser::registered_properties(text.as_str(text_input), &mut registered);
                 }
                 let mut stylesheet_start = 0;
                 for &end in &stylesheet_ends {

@@ -56,6 +56,8 @@ const INDEX_SIZE_THRESHOLD: usize = 1024;
 pub(crate) struct Document<'i> {
     /// The input HTML, which holds the text of text nodes the parser kept as written.
     pub(crate) input: &'i str,
+    /// The parser's input when template code was masked: text node ranges point into it.
+    pub(crate) masked_input: Option<StrTendril>,
     pub(crate) nodes: Vec<Node>,
     /// Ids of Element nodes & caches for their nth index selectors.
     pub(crate) elements: Vec<NodeId>,
@@ -146,6 +148,7 @@ impl<'i> Document<'i> {
             ancestor_names: OnceCell::new(),
             ancestor_demand: Cell::new(0),
             templates: None,
+            masked_input: None,
             escape_markup: false,
         }
     }
@@ -159,6 +162,12 @@ impl<'i> Document<'i> {
         }
     }
 
+    /// The text that `Text::Input` ranges point into.
+    #[inline]
+    pub(crate) fn text_input(&self) -> &str {
+        self.masked_input.as_deref().unwrap_or(self.input)
+    }
+
     /// Add a new `style` element node.
     pub(super) fn add_style(&mut self, node: NodeId) {
         self.styles.push(node);
@@ -167,7 +176,7 @@ impl<'i> Document<'i> {
     /// Iterator over blocks of CSS defined inside `style` tags.
     pub(crate) fn styles(&self) -> impl Iterator<Item = (NodeId, Cow<'_, str>)> + '_ {
         self.style_contents().map(|(node_id, css)| match css {
-            StyleContent::Text(text) => (node_id, Cow::Borrowed(text.as_str(self.input))),
+            StyleContent::Text(text) => (node_id, Cow::Borrowed(text.as_str(self.text_input()))),
             StyleContent::Joined(css) => (node_id, Cow::Owned(css)),
         })
     }
@@ -202,7 +211,7 @@ impl<'i> Document<'i> {
             let mut next = Some(first);
             while let Some(id) = next {
                 match &self[id].data {
-                    NodeData::Text { text } => css.push_str(text.as_str(self.input)),
+                    NodeData::Text { text } => css.push_str(text.as_str(self.text_input())),
                     NodeData::Template { text } => css.push_str(text),
                     _ => {}
                 }
