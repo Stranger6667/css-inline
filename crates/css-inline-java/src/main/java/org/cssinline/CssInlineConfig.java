@@ -58,6 +58,8 @@ public final class CssInlineConfig {
 	private final boolean removeUnusedAtRules;
 	/** Keep id attributes in the output. */
 	private final boolean keepIds;
+	/** Keep !important in declarations inlined from stylesheets. */
+	private final boolean keepImportant;
 	/** Rewrite relative URLs to absolute ones against this base. */
 	private final String rewriteUrlsAgainst;
 	/** Lowercase names of the template syntaxes whose code is kept as written. */
@@ -69,8 +71,8 @@ public final class CssInlineConfig {
 			boolean keepAtRules, boolean minifyCss, boolean loadRemoteStylesheets, String baseUrl, String extraCss,
 			int cacheSize, int preallocateNodeCapacity, boolean removeInlinedSelectors,
 			boolean applyWidthAttributes, boolean applyHeightAttributes, boolean resolveCssVariables,
-			String mediaType, boolean keepClasses, boolean removeUnusedAtRules, boolean keepIds, String rewriteUrlsAgainst,
-			String[] templateSyntax, String[] templateDelimiters) {
+			String mediaType, boolean keepClasses, boolean removeUnusedAtRules, boolean keepIds, boolean keepImportant,
+			String rewriteUrlsAgainst, String[] templateSyntax, String[] templateDelimiters) {
 		this.inlineStyleTags = inlineStyleTags;
 		this.keepStyleTags = keepStyleTags;
 		this.keepLinkTags = keepLinkTags;
@@ -89,6 +91,7 @@ public final class CssInlineConfig {
 		this.keepClasses = keepClasses;
 		this.removeUnusedAtRules = removeUnusedAtRules;
 		this.keepIds = keepIds;
+		this.keepImportant = keepImportant;
 		this.rewriteUrlsAgainst = rewriteUrlsAgainst;
 		this.templateSyntax = templateSyntax;
 		this.templateDelimiters = templateDelimiters;
@@ -118,6 +121,7 @@ public final class CssInlineConfig {
 				+ ", keepClasses=" + keepClasses
 				+ ", removeUnusedAtRules=" + removeUnusedAtRules
 				+ ", keepIds=" + keepIds
+				+ ", keepImportant=" + keepImportant
 				+ ", rewriteUrlsAgainst=" + rewriteUrlsAgainst
 				+ ", templateSyntax=" + Arrays.toString(templateSyntax)
 				+ ", templateDelimiters=" + Arrays.toString(templateDelimiters) + "}";
@@ -145,6 +149,7 @@ public final class CssInlineConfig {
 		private boolean keepClasses = true;
 		private boolean removeUnusedAtRules = false;
 		private boolean keepIds = true;
+		private boolean keepImportant = true;
 		private String rewriteUrlsAgainst = null;
 		private final List<String> templateSyntax = new ArrayList<>();
 		private final List<String> templateDelimiters = new ArrayList<>();
@@ -378,6 +383,18 @@ public final class CssInlineConfig {
 		}
 
 		/**
+		 * Keep !important in declarations inlined from stylesheets. !important written in a style attribute
+		 * and in kept style blocks stays either way.
+		 *
+		 * @param b true to keep !important, false to remove it
+		 * @return this builder instance for method chaining
+		 */
+		public Builder setKeepImportant(boolean b) {
+			this.keepImportant = b;
+			return this;
+		}
+
+		/**
 		 * Rewrite relative URLs in href, src, srcset, poster and background attributes and in CSS url()
 		 * values to absolute URLs against this base.
 		 *
@@ -426,7 +443,7 @@ public final class CssInlineConfig {
 		public CssInlineConfig build() {
 			return new CssInlineConfig(inlineStyleTags, keepStyleTags, keepLinkTags, keepAtRules, minifyCss, loadRemoteStylesheets, baseUrl,
 					extraCss, cacheSize, preallocateNodeCapacity, removeInlinedSelectors, applyWidthAttributes, applyHeightAttributes,
-					resolveCssVariables, mediaType, keepClasses, removeUnusedAtRules, keepIds, rewriteUrlsAgainst,
+					resolveCssVariables, mediaType, keepClasses, removeUnusedAtRules, keepIds, keepImportant, rewriteUrlsAgainst,
 					templateSyntax.toArray(new String[0]), templateDelimiters.toArray(new String[0]));
 		}
 	}

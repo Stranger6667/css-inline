@@ -20,6 +20,7 @@ export interface InlineOptions {
 	keepClasses?: boolean;
 	removeUnusedAtRules?: boolean;
 	keepIds?: boolean;
+	keepImportant?: boolean;
 	rewriteUrlsAgainst?: string;
 	templateSyntax?: string[];
 	templateDelimiters?: [string, string][];

@@ -92,6 +92,7 @@ const OPTION_NAMES: &[&str] = &[
     "keepClasses",
     "removeUnusedAtRules",
     "keepIds",
+    "keepImportant",
     "rewriteUrlsAgainst",
     "templateSyntax",
     "templateDelimiters",
@@ -175,6 +176,8 @@ pub struct Options {
     pub remove_unused_at_rules: Option<bool>,
     /// Keep `id` attributes in the output.
     pub keep_ids: Option<bool>,
+    /// Keep `!important` in declarations inlined from stylesheets.
+    pub keep_important: Option<bool>,
     /// Rewrite relative URLs to absolute ones against this base.
     pub rewrite_urls_against: Option<String>,
     /// Keep template code in these syntaxes as written: `handlebars`, `jinja`, `erb`, `php`,
@@ -321,6 +324,7 @@ impl TryFrom<Options> for css_inline::InlineOptions<'_> {
             .keep_classes(value.keep_classes.unwrap_or(true))
             .remove_unused_at_rules(value.remove_unused_at_rules.unwrap_or(false))
             .keep_ids(value.keep_ids.unwrap_or(true))
+            .keep_important(value.keep_important.unwrap_or(true))
             .rewrite_urls_against(parse_base_url(value.rewrite_urls_against)?);
         options = options
             .media_type(value.media_type.map(Cow::Owned))

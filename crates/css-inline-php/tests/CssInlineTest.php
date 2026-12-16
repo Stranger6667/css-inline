@@ -523,6 +523,21 @@ class CssInlineTest extends TestCase
         );
     }
 
+    public function testRemoveImportant(): void
+    {
+        $inliner = new CssInliner(
+            keepImportant: false,
+        );
+
+        $html = '<html><head><style>h1 { color: blue !important; }</style></head><body><h1>T</h1></body></html>';
+        $result = $inliner->inline($html);
+
+        $this->assertEquals(
+            '<html><head></head><body><h1 style="color: blue;">T</h1></body></html>',
+            $result
+        );
+    }
+
     public function testRemoveUnusedAtRules(): void
     {
         $inliner = new CssInliner(

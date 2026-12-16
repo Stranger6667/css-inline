@@ -166,6 +166,8 @@ pub struct InlineOptions<'a> {
     ///
     /// When disabled, id selectors in kept `<style>` blocks and at-rules match nothing.
     keep_ids: bool,
+    /// Keep `!important` in declarations inlined from stylesheets.
+    keep_important: bool,
     /// Rewrite relative URLs in `href`, `src`, `srcset`, `poster` and `background` attributes
     /// and in CSS `url()` values to absolute URLs against this base.
     rewrite_urls_against: Option<Url>,
@@ -197,6 +199,7 @@ impl std::fmt::Debug for InlineOptions<'_> {
             .field("media_type", &self.media_type)
             .field("keep_classes", &self.keep_classes)
             .field("keep_ids", &self.keep_ids)
+            .field("keep_important", &self.keep_important)
             .field("rewrite_urls_against", &self.rewrite_urls_against)
             .field("template_syntax", &self.template_syntax)
             .finish_non_exhaustive()
@@ -858,6 +861,13 @@ impl<'a> InlineOptions<'a> {
         self
     }
 
+    /// Keep `!important` in declarations inlined from stylesheets.
+    #[must_use]
+    pub fn keep_important(mut self, enabled: bool) -> Self {
+        self.keep_important = enabled;
+        self
+    }
+
     /// Rewrite relative URLs in `href`, `src`, `srcset`, `poster` and `background` attributes
     /// and in CSS `url()` values to absolute URLs against this base.
     ///
@@ -920,6 +930,7 @@ impl Default for InlineOptions<'_> {
             media_type: None,
             keep_classes: true,
             keep_ids: true,
+            keep_important: true,
             rewrite_urls_against: None,
             template_syntax: Vec::new(),
         }
@@ -1605,6 +1616,7 @@ impl<'a> CssInliner<'a> {
             self.options.apply_height_attributes,
             self.options.keep_classes,
             self.options.keep_ids,
+            self.options.keep_important,
             self.options.rewrite_urls_against.as_ref(),
             // Inlined values are slices of `raw_styles`; attributes are checked once decoded.
             if !self.options.resolve_css_variables {

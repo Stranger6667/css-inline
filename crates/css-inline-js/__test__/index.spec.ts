@@ -296,6 +296,16 @@ test("remove ids", (t) => {
   );
 });
 
+test("remove important", (t) => {
+  t.is(
+    inline(
+      "<html><head><style>h1 { color: blue !important; }</style></head><body><h1>T</h1></body></html>",
+      { keepImportant: false },
+    ),
+    '<html><head></head><body><h1 style="color: blue;">T</h1></body></html>',
+  );
+});
+
 const cssVariablesHtml =
   "<html><head><style>:root{--c:red} h1{color:var(--c)}</style></head><body><h1>Test</h1></body></html>";
 

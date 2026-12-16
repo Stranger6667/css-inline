@@ -165,6 +165,7 @@ pub(crate) fn serialize_to<'a, W: Write>(
     apply_height_attributes: bool,
     keep_classes: bool,
     keep_ids: bool,
+    keep_important: bool,
     rewrite_urls_against: Option<&'a Url>,
     variables: CssVariables,
 ) -> Result<(), InlineError> {
@@ -183,12 +184,23 @@ pub(crate) fn serialize_to<'a, W: Write>(
     );
     match variables {
         CssVariables::Keep => {
-            let mut ser = HtmlSerializer::new(writer, styles, NoVariables, rewrite_urls_against);
+            let mut ser = HtmlSerializer::new(
+                writer,
+                styles,
+                NoVariables,
+                rewrite_urls_against,
+                keep_important,
+            );
             sink.serialize(&mut ser)
         }
         CssVariables::Drop => {
-            let mut ser =
-                HtmlSerializer::new(writer, styles, DropDefinitions, rewrite_urls_against);
+            let mut ser = HtmlSerializer::new(
+                writer,
+                styles,
+                DropDefinitions,
+                rewrite_urls_against,
+                keep_important,
+            );
             sink.serialize(&mut ser)
         }
         CssVariables::Resolve => {
@@ -197,6 +209,7 @@ pub(crate) fn serialize_to<'a, W: Write>(
                 styles,
                 CustomProperties::default(),
                 rewrite_urls_against,
+                keep_important,
             );
             sink.serialize(&mut ser)
         }
@@ -387,6 +400,7 @@ struct HtmlSerializer<'a, Wr: Write, V: VariableScope> {
     variables: V,
     rewrite_urls_against: Option<&'a Url>,
     css_buffer: Vec<u8>,
+    keep_important: bool,
 }
 
 impl<'a, W: Write, V: VariableScope> HtmlSerializer<'a, W, V> {
@@ -395,6 +409,7 @@ impl<'a, W: Write, V: VariableScope> HtmlSerializer<'a, W, V> {
         styles: DocumentStyleMap<'a>,
         variables: V,
         rewrite_urls_against: Option<&'a Url>,
+        keep_important: bool,
     ) -> Self {
         let mut stack = Vec::with_capacity(8);
         stack.push(ElemInfo {
@@ -410,6 +425,7 @@ impl<'a, W: Write, V: VariableScope> HtmlSerializer<'a, W, V> {
             variables,
             rewrite_urls_against,
             css_buffer: Vec::new(),
+            keep_important,
         }
     }
 
@@ -702,6 +718,7 @@ impl<'a, W: Write, V: VariableScope> HtmlSerializer<'a, W, V> {
                         style_node_id.is_none(),
                         &mut self.style_buffer,
                         minify_css,
+                        self.keep_important,
                         &mut self.variables,
                     )?;
                     write_css_with_absolute_urls(&mut self.writer, &css, base, true)?;
@@ -714,6 +731,7 @@ impl<'a, W: Write, V: VariableScope> HtmlSerializer<'a, W, V> {
                         style_node_id.is_none(),
                         &mut self.style_buffer,
                         minify_css,
+                        self.keep_important,
                         &mut self.variables,
                     )?;
                 }
@@ -736,11 +754,23 @@ impl<'a, W: Write, V: VariableScope> HtmlSerializer<'a, W, V> {
         }
         if let Some(styles) = styles {
             if rewrite_urls_against.is_none() && template_style.is_none() {
-                write_style_attribute(&mut self.writer, styles, minify_css, &mut self.variables)?;
+                write_style_attribute(
+                    &mut self.writer,
+                    styles,
+                    minify_css,
+                    self.keep_important,
+                    &mut self.variables,
+                )?;
             } else {
                 let mut css = std::mem::take(&mut self.css_buffer);
                 css.clear();
-                write_style_attribute(&mut css, styles, minify_css, &mut self.variables)?;
+                write_style_attribute(
+                    &mut css,
+                    styles,
+                    minify_css,
+                    self.keep_important,
+                    &mut self.variables,
+                )?;
                 // The buffer holds the whole ` style="..."` attribute, or nothing.
                 if let Some(inlined) = css
                     .strip_prefix(b" style=\"")
@@ -1039,6 +1069,7 @@ fn write_attribute_value<Wr: Write>(writer: &mut Wr, text: &str) -> Result<(), I
 }
 
 /// Write the value of an existing `style` attribute, merged with the element's inlined styles.
+#[allow(clippy::too_many_arguments)]
 fn write_style_attribute_value<Wr: Write, V: VariableScope>(
     writer: &mut Wr,
     value: &StrTendril,
@@ -1046,6 +1077,7 @@ fn write_style_attribute_value<Wr: Write, V: VariableScope>(
     inlining_ignored: bool,
     style_buffer: &mut SmallVec<[Vec<u8>; 8]>,
     minify_css: bool,
+    keep_important: bool,
     variables: &mut V,
 ) -> Result<(), InlineError> {
     if let Some(new_styles) = styles {
@@ -1055,6 +1087,7 @@ fn write_style_attribute_value<Wr: Write, V: VariableScope>(
             new_styles,
             style_buffer,
             minify_css,
+            keep_important,
             variables,
         )
     } else if V::ENABLED
@@ -1081,6 +1114,7 @@ fn write_style_attribute_value<Wr: Write, V: VariableScope>(
                 ElementStyles::default(),
                 style_buffer,
                 minify_css,
+                keep_important,
                 variables,
             )
         }
@@ -1105,6 +1139,7 @@ fn write_style_attribute<Wr: Write, V: VariableScope>(
     writer: &mut Wr,
     styles: ElementStyles<'_>,
     minify_css: bool,
+    keep_important: bool,
     variables: &mut V,
 ) -> Result<(), InlineError> {
     for (property, value) in styles.iter() {
@@ -1120,6 +1155,11 @@ fn write_style_attribute<Wr: Write, V: VariableScope>(
             b";"
         } else {
             b""
+        };
+        let value = if keep_important {
+            value
+        } else {
+            parser::strip_important(value).unwrap_or(value)
         };
         if variables.write_declaration(writer, prefix, property, value, minify_css)? {
             opened = true;
@@ -1416,12 +1456,14 @@ fn is_css_name_byte(byte: u8) -> bool {
 /// Merge a new set of styles into an current one, considering the rules of CSS precedence.
 ///
 /// The merge process maintains the order of specificity and respects the `!important` rule in CSS.
+#[allow(clippy::too_many_lines)]
 fn merge_styles<Wr: Write, V: VariableScope>(
     writer: &mut Wr,
     current_style: &StrTendril,
     new_styles: ElementStyles<'_>,
     declarations_buffer: &mut SmallVec<[Vec<u8>; 8]>,
     minify_css: bool,
+    keep_important: bool,
     variables: &mut V,
 ) -> Result<(), InlineError> {
     // This function is designed with a focus on reusing existing allocations where possible
@@ -1491,7 +1533,9 @@ fn merge_styles<Wr: Write, V: VariableScope>(
                     buffer.truncate(property.len().saturating_add(sep.len()));
                     buffer[..property.len()].copy_from_slice(property.as_bytes());
                     write_declaration_value(buffer, value)?;
-                    buffer.extend_from_slice(b" !important");
+                    if keep_important {
+                        buffer.extend_from_slice(b" !important");
+                    }
                 }
             }
             // There's no existing rule with the same name, but the new rule is `!important`
@@ -1505,10 +1549,12 @@ fn merge_styles<Wr: Write, V: VariableScope>(
                 );
                 // `push_or_update!` increments `parsed_declarations_count`, so subtract 1
                 // to get the slot that was just written and append the `!important` suffix.
-                if let Some(buf) =
-                    declarations_buffer.get_mut(parsed_declarations_count.saturating_sub(1))
-                {
-                    buf.extend_from_slice(b" !important");
+                if keep_important {
+                    if let Some(buf) =
+                        declarations_buffer.get_mut(parsed_declarations_count.saturating_sub(1))
+                    {
+                        buf.extend_from_slice(b" !important");
+                    }
                 }
             }
             // There's no existing rule with the same name, and the new rule is not `!important`
@@ -1568,6 +1614,7 @@ mod tests {
             InliningMode::Document,
             false,
             false,
+            true,
             true,
             true,
             None,
@@ -1655,6 +1702,7 @@ mod tests {
             false,
             true,
             true,
+            true,
             None,
             CssVariables::Keep,
         )
@@ -1680,6 +1728,7 @@ mod tests {
             InliningMode::Document,
             false,
             false,
+            true,
             true,
             true,
             None,
@@ -1709,6 +1758,7 @@ mod tests {
             false,
             true,
             true,
+            true,
             None,
             CssVariables::Keep,
         )
@@ -1734,6 +1784,7 @@ mod tests {
             InliningMode::Document,
             false,
             false,
+            true,
             true,
             true,
             None,
@@ -1766,6 +1817,7 @@ mod tests {
             false,
             true,
             true,
+            true,
             None,
             CssVariables::Keep,
         )
@@ -1791,6 +1843,7 @@ mod tests {
             InliningMode::Document,
             false,
             false,
+            true,
             true,
             true,
             None,
@@ -1820,6 +1873,7 @@ mod tests {
             InliningMode::Document,
             false,
             false,
+            true,
             true,
             true,
             None,

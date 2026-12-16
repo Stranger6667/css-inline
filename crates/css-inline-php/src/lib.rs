@@ -151,6 +151,7 @@ impl CssInliner {
         keepClasses = true,
         removeUnusedAtRules = false,
         keepIds = true,
+        keepImportant = true,
         rewriteUrlsAgainst = None,
         templateSyntax = None,
         templateDelimiters = None,
@@ -176,6 +177,7 @@ impl CssInliner {
         keepClasses: bool,
         removeUnusedAtRules: bool,
         keepIds: bool,
+        keepImportant: bool,
         rewriteUrlsAgainst: Option<String>,
         templateSyntax: Option<Vec<String>>,
         templateDelimiters: Option<Vec<Vec<String>>>,
@@ -223,6 +225,7 @@ impl CssInliner {
             .keep_classes(keepClasses)
             .remove_unused_at_rules(removeUnusedAtRules)
             .keep_ids(keepIds)
+            .keep_important(keepImportant)
             .rewrite_urls_against(rewrite_urls_against)
             .media_type(mediaType.map(Cow::Owned))
             .template_syntax(template_syntax(templateSyntax, templateDelimiters)?);

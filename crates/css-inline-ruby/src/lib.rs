@@ -91,6 +91,8 @@ struct Options {
     remove_unused_at_rules: Option<bool>,
     /// Keep `id` attributes in the output.
     keep_ids: Option<bool>,
+    /// Keep `!important` in declarations inlined from stylesheets.
+    keep_important: Option<bool>,
     /// Rewrite relative URLs to absolute ones against this base.
     rewrite_urls_against: Option<String>,
     /// Template syntaxes whose code is kept as written.
@@ -117,6 +119,7 @@ const OPTION_NAMES: &[&str] = &[
     "keep_classes",
     "remove_unused_at_rules",
     "keep_ids",
+    "keep_important",
     "rewrite_urls_against",
     "template_syntax",
     "template_delimiters",
@@ -198,6 +201,7 @@ impl TryConvert for Options {
             keep_classes: bool_option(&ruby, h, "keep_classes")?,
             remove_unused_at_rules: bool_option(&ruby, h, "remove_unused_at_rules")?,
             keep_ids: bool_option(&ruby, h, "keep_ids")?,
+            keep_important: bool_option(&ruby, h, "keep_important")?,
             rewrite_urls_against: h
                 .aref::<_, Option<String>>(ruby.to_symbol("rewrite_urls_against"))?,
             template_syntax: template_syntax(&ruby, h)?,
@@ -231,6 +235,7 @@ fn parse_options<Req>(
         .keep_classes(kwargs.keep_classes.unwrap_or(true))
         .remove_unused_at_rules(kwargs.remove_unused_at_rules.unwrap_or(false))
         .keep_ids(kwargs.keep_ids.unwrap_or(true))
+        .keep_important(kwargs.keep_important.unwrap_or(true))
         .rewrite_urls_against(parse_base_url(kwargs.rewrite_urls_against)?)
         .media_type(kwargs.media_type.map(Cow::Owned))
         .template_syntax(kwargs.template_syntax);

@@ -5,6 +5,7 @@
 ### Added
 
 - `templateSyntax` and `templateDelimiters` options to keep template code, such as `<?php foreach ($rows as $row): ?>` around table rows or `<?php if ($a > 1): ?>`, as written for HTML that PHP or a template engine renders after inlining.
+- `keepImportant` option to remove `!important` from declarations inlined from stylesheets.
 
 ### Fixed
 
