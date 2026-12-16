@@ -1931,6 +1931,22 @@ fn class_names_same_in_small_and_large_documents(selector: &str, class: &str, ma
     assert_eq!(large.replace(&padding, ""), small);
 }
 
+#[test_case("ARTICLE", "article", true; "uppercase selector")]
+#[test_case("X-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "x-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", true; "long uppercase selector")]
+#[test_case("X-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "x-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab", false; "long uppercase selector of another element")]
+fn tag_names_same_in_small_and_large_documents(selector: &str, tag: &str, matches: bool) {
+    let html = |padding: &str| {
+        format!(
+            r#"<html><head><style>{selector} {{ color: red; }}</style></head><body>{padding}<{tag}>x</{tag}></body></html>"#
+        )
+    };
+    let small = inline(&html("")).unwrap();
+    let padding = format!("<!--{PADDING}-->");
+    let large = inline(&html(&padding)).unwrap();
+    assert_eq!(small.contains(r#"style="color: red;""#), matches);
+    assert_eq!(large.replace(&padding, ""), small);
+}
+
 #[test]
 fn indexed_pseudo_class_selector_large_document() {
     // Pseudo-class selectors should still work with indexing
