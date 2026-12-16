@@ -3396,6 +3396,18 @@ fn inline_fragment_structural_tags(input: &str, css: &str, expected: &str) {
     assert_eq!(inlined, expected);
 }
 
+#[test_case("<tr><td>a</td></tr>", r#"<tr style="color: blue;"><td style="color: red;">a</td></tr>"#; "row")]
+#[test_case("<tr><td>a</td></tr><tr><td>b</td></tr>", r#"<tr style="color: blue;"><td style="color: red;">a</td></tr><tr style="color: blue;"><td style="color: red;">b</td></tr>"#; "rows")]
+#[test_case("<td>a</td><td>b</td>", r#"<td style="color: red;">a</td><td style="color: red;">b</td>"#; "cells")]
+#[test_case("<tbody><tr><td>a</td></tr></tbody>", r#"<tbody><tr style="color: blue;"><td style="color: red;">a</td></tr></tbody>"#; "table body")]
+#[test_case("<style>td { font-weight: bold }</style><tr><td>a</td></tr>", r#"<tr style="color: blue;"><td style="font-weight: bold;color: red;">a</td></tr>"#; "style tag before row")]
+#[test_case("<p>a</p><table><tr><td>b</td></tr></table>", r#"<p>a</p><table><tbody><tr style="color: blue;"><td style="color: red;">b</td></tr></tbody></table>"#; "whole table")]
+fn inline_fragment_table_parts(input: &str, expected: &str) {
+    let inlined =
+        css_inline::inline_fragment(input, "td { color: red } tr { color: blue }").unwrap();
+    assert_eq!(inlined, expected);
+}
+
 #[test]
 fn remove_inlined_selectors_keeps_at_rules() {
     let inliner = CssInliner::options().remove_inlined_selectors(true).build();
