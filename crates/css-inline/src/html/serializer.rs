@@ -249,35 +249,15 @@ impl<'a> Sink<'a> {
         }
     }
     #[inline]
-    fn for_node(&self, node: NodeId) -> Sink<'a> {
-        Sink::new(
-            self.document,
-            node,
-            self.keep_style_tags,
-            self.keep_link_tags,
-            self.minify_css,
-            self.at_rules,
-            self.inlining_mode,
-            self.apply_width_attributes,
-            self.apply_height_attributes,
-            self.keep_classes,
-            self.keep_ids,
-        )
-    }
-    #[inline]
-    fn data(&self) -> &NodeData {
-        &self.document[self.node].data
-    }
-    #[inline]
-    fn should_skip_element(&self, element: &ElementData) -> bool {
+    fn should_skip_element(&self, node: NodeId, element: &ElementData) -> bool {
         if element.name.local == local_name!("style") {
             !self.keep_style_tags
                 && element.attributes.get_css_inline() != Some("keep")
-                && !self.document.is_kept_stylesheet(self.node)
+                && !self.document.is_kept_stylesheet(node)
         } else if element.name.local == local_name!("link")
             && element.attributes.get(local_name!("rel")) == Some("stylesheet")
         {
-            !self.keep_link_tags && !self.document.is_kept_stylesheet(self.node)
+            !self.keep_link_tags && !self.document.is_kept_stylesheet(node)
         } else if element.name.local == local_name!("html") {
             matches!(self.inlining_mode, InliningMode::Fragment)
         } else {
@@ -285,34 +265,55 @@ impl<'a> Sink<'a> {
         }
     }
 
-    fn serialize_children<W: Write, V: VariableScope>(
-        &self,
-        serializer: &mut HtmlSerializer<'_, W, V>,
-    ) -> Result<(), InlineError> {
-        for child in self.document.children(self.node) {
-            self.for_node(child).serialize(serializer)?;
-        }
-        Ok(())
-    }
-
+    /// Walk the tree with an explicit stack: deeply nested HTML would overflow the call stack.
     fn serialize<W: Write, V: VariableScope>(
         &self,
         serializer: &mut HtmlSerializer<'_, W, V>,
     ) -> Result<(), InlineError> {
-        match self.data() {
+        let mut open = Vec::new();
+        let mut next = Some(self.node);
+        loop {
+            let node = if let Some(node) = next {
+                if self.open(node, serializer)? {
+                    open.push(node);
+                    next = self.document[node].first_child;
+                    continue;
+                }
+                node
+            } else {
+                let Some(node) = open.pop() else {
+                    return Ok(());
+                };
+                if let NodeData::Element { element, .. } = &self.document[node].data {
+                    serializer.end_elem(&element.name)?;
+                }
+                node
+            };
+            next = if open.is_empty() {
+                None
+            } else {
+                self.document[node].next_sibling
+            };
+        }
+    }
+
+    /// Write the start of `node`, or all of it if it has no children to write.
+    /// Returns whether its children and end tag come next.
+    fn open<W: Write, V: VariableScope>(
+        &self,
+        node: NodeId,
+        serializer: &mut HtmlSerializer<'_, W, V>,
+    ) -> Result<bool, InlineError> {
+        match &self.document[node].data {
             NodeData::Element {
                 element,
                 inlining_ignored,
             } => {
-                if self.should_skip_element(element) {
-                    return Ok(());
+                if self.should_skip_element(node, element) {
+                    return Ok(false);
                 }
 
-                let style_node_id = if *inlining_ignored {
-                    None
-                } else {
-                    Some(self.node)
-                };
+                let style_node_id = if *inlining_ignored { None } else { Some(node) };
 
                 serializer.start_elem(
                     &element.name,
@@ -342,7 +343,7 @@ impl<'a> Sink<'a> {
                         local_name!("pre") | local_name!("textarea") | local_name!("listing")
                     )
                 {
-                    if let Some(NodeData::Text { text }) = self.document[self.node]
+                    if let Some(NodeData::Text { text }) = self.document[node]
                         .first_child
                         .map(|child| &self.document[child].data)
                     {
@@ -351,22 +352,20 @@ impl<'a> Sink<'a> {
                         }
                     }
                 }
-
-                self.serialize_children(serializer)?;
-
-                serializer.end_elem(&element.name)?;
-                Ok(())
+                Ok(true)
             }
-            NodeData::Document => self.serialize_children(serializer),
-            NodeData::Doctype { name } => serializer.write_doctype(name),
-            NodeData::Text { text } => serializer.write_text(
-                text.as_str(self.document.input),
-                self.document.templates.as_ref(),
-            ),
-            NodeData::Comment { text } => {
-                serializer.write_comment(text, self.document.templates.as_ref())
-            }
-            NodeData::Template { text } => serializer.write_raw(text),
+            NodeData::Document => Ok(true),
+            NodeData::Doctype { name } => serializer.write_doctype(name).map(|()| false),
+            NodeData::Text { text } => serializer
+                .write_text(
+                    text.as_str(self.document.input),
+                    self.document.templates.as_ref(),
+                )
+                .map(|()| false),
+            NodeData::Comment { text } => serializer
+                .write_comment(text, self.document.templates.as_ref())
+                .map(|()| false),
+            NodeData::Template { text } => serializer.write_raw(text).map(|()| false),
         }
     }
 }
