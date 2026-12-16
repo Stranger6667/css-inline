@@ -1,6 +1,7 @@
 //! Template code hidden from the HTML parser and written back as is.
 // Offsets never exceed the input length
 #![allow(clippy::arithmetic_side_effects)]
+use html5ever::tendril::StrTendril;
 use memchr::{
     memchr, memchr2, memchr2_iter, memchr3,
     memmem::{self, Finder},
@@ -255,7 +256,7 @@ impl Templates {
 
 /// Input with each template block replaced by a placeholder.
 pub(crate) struct Masked {
-    pub(crate) html: String,
+    pub(crate) html: StrTendril,
     pub(crate) templates: Templates,
 }
 
@@ -349,31 +350,33 @@ pub(crate) fn mask(html: &str, delimiters: &TemplateDelimiters) -> Option<Masked
         return None;
     }
     let prefix = unique_prefix(html)?;
-    let mut masked = String::with_capacity(html.len() + blocks.len() * 16);
+    // Built as the parser's input type, as converting a `String` copies it
+    let capacity = html.len().saturating_add(blocks.len().saturating_mul(16));
+    let mut masked = StrTendril::with_capacity(u32::try_from(capacity).unwrap_or(u32::MAX));
     let mut originals = Vec::with_capacity(blocks.len());
     let mut positions = Vec::with_capacity(blocks.len());
     let mut hidden = Vec::new();
     let mut last = 0;
     for (index, block) in blocks.iter().enumerate() {
-        masked.push_str(&html[last..block.range.start]);
+        masked.push_slice(&html[last..block.range.start]);
         match block.position {
             Position::Text => {
-                masked.push_str("<!--");
+                masked.push_slice("<!--");
                 push_placeholder(&mut masked, prefix, index);
-                masked.push_str("-->");
+                masked.push_slice("-->");
             }
             Position::PlainText => {
                 push_placeholder(&mut masked, prefix, index);
-                masked.push(prefix);
+                masked.push_char(prefix);
             }
             Position::Attribute => {
-                masked.push(' ');
+                masked.push_char(' ');
                 push_placeholder(&mut masked, prefix, index);
-                masked.push(' ');
+                masked.push_char(' ');
             }
             Position::Value => {
                 push_placeholder(&mut masked, prefix, index);
-                masked.push(' ');
+                masked.push_char(' ');
             }
         }
         originals.push(html[block.range.clone()].into());
@@ -383,7 +386,7 @@ pub(crate) fn mask(html: &str, delimiters: &TemplateDelimiters) -> Option<Masked
         }
         last = block.range.end;
     }
-    masked.push_str(&html[last..]);
+    masked.push_slice(&html[last..]);
     Some(Masked {
         html: masked,
         templates: Templates {
@@ -398,9 +401,9 @@ pub(crate) fn mask(html: &str, delimiters: &TemplateDelimiters) -> Option<Masked
     })
 }
 
-fn push_placeholder(out: &mut String, prefix: char, index: usize) {
+fn push_placeholder(out: &mut StrTendril, prefix: char, index: usize) {
     use std::fmt::Write;
-    out.push(prefix);
+    out.push_char(prefix);
     write!(out, "{index}").expect("Writing to a String never fails");
 }
 

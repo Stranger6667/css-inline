@@ -363,7 +363,7 @@ impl<'a> Sink<'a> {
                         .first_child
                         .map(|child| &self.document[child].data)
                     {
-                        if text.as_str(self.document.input).starts_with('\n') {
+                        if text.as_str(self.document.text_input()).starts_with('\n') {
                             serializer.write_newline()?;
                         }
                     }
@@ -374,7 +374,7 @@ impl<'a> Sink<'a> {
             NodeData::Doctype { name } => serializer.write_doctype(name).map(|()| false),
             NodeData::Text { text } => serializer
                 .write_text(
-                    text.as_str(self.document.input),
+                    text.as_str(self.document.text_input()),
                     self.document.templates.as_ref(),
                 )
                 .map(|()| false),
@@ -981,14 +981,27 @@ fn write_declaration_value<Wr: Write>(
 /// Strings are written single-quoted: a `'` inside a double-quoted string is escaped as `\'`,
 /// and a literal `"` becomes `&quot;`, so neither ends the string nor the attribute.
 #[inline]
-#[allow(clippy::arithmetic_side_effects)]
 pub(super) fn write_value_bytes<Wr: Write>(
     writer: &mut Wr,
     bytes: &[u8],
     escape_markup: bool,
 ) -> Result<(), InlineError> {
+    // One copy per mode, so the loop without template syntax has no markup checks
+    if escape_markup {
+        write_value_bytes_impl::<Wr, true>(writer, bytes)
+    } else {
+        write_value_bytes_impl::<Wr, false>(writer, bytes)
+    }
+}
+
+#[inline]
+#[allow(clippy::arithmetic_side_effects)]
+fn write_value_bytes_impl<Wr: Write, const ESCAPE_MARKUP: bool>(
+    writer: &mut Wr,
+    bytes: &[u8],
+) -> Result<(), InlineError> {
     if memchr(b'"', bytes).is_none()
-        && (!escape_markup || memchr3(b'&', b'<', b'>', bytes).is_none())
+        && (!ESCAPE_MARKUP || memchr3(b'&', b'<', b'>', bytes).is_none())
     {
         return writer.write_all(bytes).map_err(Into::into);
     }
@@ -1004,7 +1017,7 @@ pub(super) fn write_value_bytes<Wr: Write>(
                     writer.write_all(b"&quot;")?;
                 } else if escaped == b'\'' && quote == Some(b'"') {
                     writer.write_all(b"\\'")?;
-                } else if let Some(entity) = markup_entity(escaped).filter(|_| escape_markup) {
+                } else if let Some(entity) = markup_entity(escaped).filter(|_| ESCAPE_MARKUP) {
                     writer.write_all(b"\\")?;
                     writer.write_all(entity)?;
                 } else {
@@ -1024,7 +1037,7 @@ pub(super) fn write_value_bytes<Wr: Write>(
             }
             (b'\'', Some(_)) => Some(b"\\'"),
             (b'"', _) => Some(b"&quot;"),
-            (byte, _) if escape_markup => markup_entity(byte),
+            (byte, _) if ESCAPE_MARKUP => markup_entity(byte),
             _ => None,
         };
         if let Some(replacement) = replacement {
@@ -1075,10 +1088,38 @@ fn write_attribute_value<Wr: Write>(
     text: &str,
     escape_markup: bool,
 ) -> Result<(), InlineError> {
+    if escape_markup {
+        return write_attribute_value_escaping_markup(writer, text);
+    }
     let bytes = text.as_bytes();
-    if memchr3(b'&', b'"', 0xC2, bytes).is_none()
-        && (!escape_markup || memchr2(b'<', b'>', bytes).is_none())
-    {
+    let mut last_end = 0;
+
+    // Scan for '&' (0x26), '"' (0x22), and 0xC2 (first byte of \u{00A0})
+    for idx in memchr3_iter(b'&', b'"', 0xC2, bytes) {
+        let (escaped, width): (&[u8], usize) = match bytes[idx] {
+            b'&' => (b"&amp;", 1),
+            b'"' => (b"&quot;", 1),
+            // U+00A0 in UTF-8
+            0xC2 if bytes.get(idx + 1) == Some(&0xA0) => (b"&nbsp;", 2),
+            // False positive for 0xC2 not followed by 0xA0
+            _ => continue,
+        };
+        writer.write_all(&bytes[last_end..idx])?;
+        writer.write_all(escaped)?;
+        last_end = idx + width;
+    }
+    writer.write_all(&bytes[last_end..])?;
+    Ok(())
+}
+
+/// [`write_attribute_value`] that also escapes `<` and `>`.
+#[allow(clippy::arithmetic_side_effects)]
+fn write_attribute_value_escaping_markup<Wr: Write>(
+    writer: &mut Wr,
+    text: &str,
+) -> Result<(), InlineError> {
+    let bytes = text.as_bytes();
+    if memchr3(b'&', b'"', 0xC2, bytes).is_none() && memchr2(b'<', b'>', bytes).is_none() {
         return writer.write_all(bytes).map_err(Into::into);
     }
     let mut last_end = 0;
@@ -1089,8 +1130,8 @@ fn write_attribute_value<Wr: Write>(
             // U+00A0 in UTF-8
             0xC2 if bytes.get(idx + 1) == Some(&0xA0) => (b"&nbsp;", 2),
             byte => match markup_entity(byte) {
-                Some(entity) if escape_markup || byte == b'&' => (entity, 1),
-                _ => {
+                Some(entity) => (entity, 1),
+                None => {
                     idx += 1;
                     continue;
                 }

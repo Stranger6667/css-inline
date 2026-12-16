@@ -33,7 +33,7 @@ pub(crate) fn parse_with_options<'i>(
     // Template code is parsed as placeholders, so the parser cannot move or escape it
     let (input, templates) =
         match delimiters.and_then(|delimiters| templates::mask(html, delimiters)) {
-            Some(masked) => (StrTendril::from(masked.html), Some(masked.templates)),
+            Some(masked) => (masked.html, Some(masked.templates)),
             None => (StrTendril::from_slice(html), None),
         };
     let sink = Sink {
@@ -116,12 +116,7 @@ impl<'i> Sink<'i> {
 
     /// Bytes `start..start + len` of the parser's input.
     fn input_text(&self, start: u32, len: u32) -> Text {
-        // With template code masked, the parser's input differs from the document's input
-        if self.templates.is_some() {
-            Text::Owned(self.input.subtendril(start, len))
-        } else {
-            Text::Input { start, len }
-        }
+        Text::Input { start, len }
     }
 
     /// The text of a chunk, as an input range if the parser kept it as written.
@@ -247,6 +242,10 @@ impl<'i> TreeSink for Sink<'i> {
         let mut document = self.document.into_inner();
         // The node list outlives parsing, and its growth can leave half of it unused
         document.nodes.shrink_to_fit();
+        // With template code masked, text ranges point into the masked input
+        if self.templates.is_some() {
+            document.masked_input = Some(self.input);
+        }
         document.templates = self.templates;
         document
     }
