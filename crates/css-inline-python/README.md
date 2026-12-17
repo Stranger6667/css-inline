@@ -146,33 +146,35 @@ Pass options to the `CSSInliner` class:
 ```python
 import css_inline
 
-inliner = css_inline.CSSInliner(keep_style_tags=True)
+inliner = css_inline.CSSInliner(style_tags="inline_keep")
 inliner.inline("...")
 ```
 
 Reuse one instance across calls: it parses `extra_css` once and shares its stylesheet cache.
 
-- `inline_style_tags`. Inline CSS from `style` tags. Default: `True`
-- `keep_style_tags`. Keep `style` tags after inlining. Default: `False`
-- `keep_link_tags`. Keep `link` tags after inlining. Default: `False`
+- `style_tags`. What happens to `style` tags and their CSS: `"keep"` and `"remove"` keep or remove the tags without inlining, `"inline"` inlines and removes them, `"inline_keep"` inlines and keeps them as written, `"inline_keep_uninlined"` inlines and keeps only the rules that cannot be inlined, such as `:hover` or `@media`. Rules from `extra_css` that cannot be inlined follow it too; fragment inlining drops them and those from the `css` argument. Default: `"inline"`
+- `link_tags`. What happens to `link` tags and their CSS, with the same values. `"inline_keep_uninlined"` replaces a `link` tag with a `style` tag holding the rules that cannot be inlined. Inlining loads stylesheets over the network or from local files: a `link` tag can point to any URL the process can reach or any file it can read, so use `"keep"` or `"remove"` for untrusted HTML. Default: `"inline"`
+- `inline_style_tags`. **Deprecated**: use `style_tags`. Inline CSS from `style` tags. Default: `True`
+- `keep_style_tags`. **Deprecated**: use `style_tags`. Keep `style` tags after inlining. Default: `False`
+- `keep_link_tags`. **Deprecated**: use `link_tags`. Keep `link` tags after inlining. Default: `False`
 - `keep_at_rules`. Keep at-rules (starting with `@`) after inlining. Errors in fragment inlining. Default: `False`
 - `minify_css`. Remove trailing semicolons and spaces between properties and values. Default: `False`
 - `base_url`. Base URL for relative stylesheet `link` hrefs. Use the `file://` scheme to load stylesheets from the filesystem. Default: `None`
 - `rewrite_urls_against`. Rewrite relative URLs in `href`, `src`, `srcset`, `poster` and `background` attributes and in CSS `url()` values to absolute URLs against this base, e.g. `https://example.com/`. `url()` values from `link` stylesheets resolve against it too, not the stylesheet's own URL. Default: `None`
-- `load_remote_stylesheets`. Load stylesheets from `link` tags, over the network or from local files. A `link` tag can point to any URL the process can reach or any file it can read, so disable this for untrusted HTML. Default: `True`
+- `load_remote_stylesheets`. **Deprecated**: use `link_tags`; `link_tags="remove"` replaces `load_remote_stylesheets=False`. Load stylesheets from `link` tags. Default: `True`
 - `cache`. Cache for external stylesheets, for example `StylesheetCache(size=5)`. Default: `None`
 - `extra_css`. Extra CSS to inline. Default: `None`
 - `preallocate_node_capacity`. **Advanced**. Number of HTML nodes to preallocate during parsing. Set it to your expected node count to avoid reallocations. Default: `32`
-- `remove_inlined_selectors`. Remove inlined selectors from `<style>` blocks. Fragment inlining drops rules from the `css` argument and `extra_css` that could not be inlined. Default: `False`
+- `remove_inlined_selectors`. **Deprecated**: use `style_tags="inline_keep_uninlined"`. Remove inlined selectors from `<style>` blocks. Default: `False`
 - `css_to_attributes`. Add HTML attributes that repeat inlined CSS, such as `bgcolor` and `align`, for email clients that ignore it. Default: `False`
 - `resolve_css_variables`. Replace `var()` references with the values of the custom properties they refer to and drop the `--*` declarations. Default: `False`
-- `media_type`. Inline rules from `@media` blocks whose query lists this media type or `all`, e.g. `@media print` or `@media screen, print` for `print`. Queries with media features, such as `print and (min-width: 600px)`, never apply. An inlined block is not kept as an at-rule. Ignored when `keep_at_rules` is enabled and `inline_style_tags` is disabled. `style` and `link` tags follow the same rule for their `media` attribute, matched against `screen` when this option is unset. Default: `None`
+- `media_type`. Inline rules from `@media` blocks whose query lists this media type or `all`, e.g. `@media print` or `@media screen, print` for `print`. Queries with media features, such as `print and (min-width: 600px)`, never apply. An inlined block is not kept as an at-rule. Ignored when `keep_at_rules` is enabled and `style` tags are not inlined. `style` and `link` tags follow the same rule for their `media` attribute, matched against `screen` when this option is unset. Default: `None`
 - `keep_classes`. Keep `class` attributes in the output. When disabled, class selectors in kept `<style>` blocks and at-rules match nothing. Default: `True`
 - `keep_ids`. Keep `id` attributes in the output. When disabled, id selectors in kept `<style>` blocks and at-rules match nothing. Default: `True`
 - `keep_important`. Keep `!important` in declarations inlined from stylesheets. Default: `True`
 - `template_syntax`. Keep template code in these syntaxes as written, for HTML that a template engine renders after inlining: `"handlebars"`, `"jinja"` (also Django, Nunjucks, Twig, Liquid), `"erb"` (also EJS), `"php"`, `"blade"`, `"freemarker"`. Default: `None`
 - `template_delimiters`. Keep template code between these start and end delimiters as written, e.g. `[("{", "}")]` for Smarty. Default: `None`
-- `remove_unused_at_rules`. Remove rules that match no element from kept at-rules (`@media`, `@supports`, ...), along with blocks left empty. Needs `keep_at_rules` or `remove_inlined_selectors`. Matching ignores `:hover`, `::before` and similar. This also removes rules that target markup injected by an email client (e.g. Gmail's `u ~ div .x`). Default: `False`
+- `remove_unused_at_rules`. Remove rules that match no element from kept at-rules (`@media`, `@supports`, ...), along with blocks left empty. Needs `style_tags="inline_keep_uninlined"` or `keep_at_rules`. Matching ignores `:hover`, `::before` and similar. This also removes rules that target markup injected by an email client (e.g. Gmail's `u ~ div .x`). Default: `False`
 
 To skip CSS inlining for an HTML tag and keep its URLs as written by `rewrite_urls_against`, add the `data-css-inline="ignore"` attribute:
 
@@ -200,7 +202,7 @@ The same attribute on a `link` or `style` tag makes the inliner skip that styles
 
 To keep a `style` tag in the output, add `data-css-inline="keep"`.
 Use it for `@media` queries in responsive emails.
-The tag stays even with `keep_style_tags=False`.
+The tag stays even when `style_tags` removes `style` tags.
 
 ```html
 <head>
@@ -214,7 +216,7 @@ The tag stays even with `keep_style_tags=False`.
 
 At-rules can't go into `style` attributes, so the inliner removes them by default.
 Set `keep_at_rules=True` to keep them, for example `@media` queries for responsive emails, in a `style` tag while inlining everything else.
-The tag stays even with `keep_style_tags=False`.
+The tag stays even when `style` tags are otherwise removed.
 
 ```html
 <head>
@@ -329,7 +331,7 @@ Premailer(html, keep_style_tags=True, remove_classes=True).transform()
 import css_inline
 
 css_inline.inline(html)
-css_inline.CSSInliner(keep_style_tags=True, keep_classes=False).inline(html)
+css_inline.CSSInliner(style_tags="inline_keep", keep_classes=False).inline(html)
 ```
 
 "Not needed" means `css_inline` already behaves that way. "No equivalent" means it has no such feature.
@@ -339,13 +341,13 @@ css_inline.CSSInliner(keep_style_tags=True, keep_classes=False).inline(html)
 | `remove_classes=True`                                        | `keep_classes=False`                                                                            |
 | `base_url` for stylesheets                                   | `base_url`                                                                                      |
 | `base_url` for rewriting `href` and `src` to absolute URLs   | `rewrite_urls_against`                                                                          |
-| `keep_style_tags`                                            | `keep_style_tags`                                                                               |
+| `keep_style_tags`                                            | `style_tags="inline_keep"`                                                                      |
 | `cssutils_logging_level`, `cssutils_logging_handler`         | Not needed                                                                                      |
 | `disable_validation`                                         | Not needed                                                                                      |
 | `strip_important=False`                                      | Not needed: `!important` is always kept                                                         |
 | `strip_important=True` (default)                             | No equivalent                                                                                   |
-| `allow_network=False`                                        | `load_remote_stylesheets=False`                                                                 |
-| `allow_loading_external_files=True`                          | Not needed: `load_remote_stylesheets=True` (default) loads both files and URLs                  |
+| `allow_network=False`                                        | `link_tags="remove"`                                                                            |
+| `allow_loading_external_files=True`                          | Not needed: `link_tags="inline"` (default) loads both files and URLs                            |
 | `external_styles`, `css_text`                                | `extra_css`, with the files' contents joined into one string                                    |
 | `disable_leftover_css=True`                                  | Not needed                                                                                      |
 | `include_star_selectors=True`                                | Not needed: `*` rules are always inlined                                                        |
@@ -362,9 +364,9 @@ css_inline.CSSInliner(keep_style_tags=True, keep_classes=False).inline(html)
 
 Behaviour differences:
 
-- `css_inline` drops `@media` and `:hover` rules by default. `keep_at_rules=True` keeps `@media` in a `style` tag. `remove_inlined_selectors=True` keeps every rule it could not inline, `:hover` and `@media` included.
+- `css_inline` drops `@media` and `:hover` rules by default. `keep_at_rules=True` keeps `@media` in a `style` tag. `style_tags="inline_keep_uninlined"` keeps every rule it could not inline, `:hover` and `@media` included.
 - Stylesheet `!important` declarations override the `style` attribute and keep `!important` in the output.
-- `css_inline` loads local files from `link` tags by default. Set `load_remote_stylesheets=False` for untrusted HTML.
+- `css_inline` loads local files from `link` tags by default. Set `link_tags="remove"` for untrusted HTML.
 - `css_inline` takes and returns strings. Serialize `lxml` trees before inlining.
 
 ## Performance

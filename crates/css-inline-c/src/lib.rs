@@ -1,4 +1,4 @@
-use css_inline::{InlineError, InlineOptions, TemplateSyntax, Url};
+use css_inline::{InlineError, InlineOptions, TagHandling, TemplateSyntax, Url};
 use libc::{c_char, size_t};
 use std::{borrow::Cow, cmp, ffi::CStr, io::Write, num::NonZeroUsize, ptr, str::Utf8Error};
 
@@ -32,6 +32,8 @@ pub enum CssResult {
     CacheRequiresInliner,
     /// Unknown template syntax name, or template delimiters that are NULL or not UTF-8.
     InvalidTemplateSyntax,
+    /// Unknown name for what happens to `<style>` or `<link>` tags, or a name that is not UTF-8.
+    InvalidTagHandling,
 }
 
 impl From<InlineError> for CssResult {
@@ -72,12 +74,14 @@ pub struct CssInlinerOptions {
     keep_important: bool,
     rewrite_urls_against: Option<Url>,
     template_syntax: Vec<TemplateSyntax>,
+    style_tags: Option<TagHandling>,
+    link_tags: Option<TagHandling>,
 }
 
 impl CssInlinerOptions {
     #[allow(deprecated)]
     fn inline_options(&self) -> InlineOptions<'static> {
-        InlineOptions::default()
+        let mut options = InlineOptions::default()
             .inline_style_tags(self.inline_style_tags)
             .keep_style_tags(self.keep_style_tags)
             .keep_link_tags(self.keep_link_tags)
@@ -99,7 +103,14 @@ impl CssInlinerOptions {
             .keep_important(self.keep_important)
             .rewrite_urls_against(self.rewrite_urls_against.clone())
             .media_type(self.media_type.clone().map(Cow::Owned))
-            .template_syntax(self.template_syntax.iter().cloned())
+            .template_syntax(self.template_syntax.iter().cloned());
+        if let Some(handling) = self.style_tags {
+            options = options.style_tags(handling);
+        }
+        if let Some(handling) = self.link_tags {
+            options = options.link_tags(handling);
+        }
+        options
     }
 }
 
@@ -131,6 +142,8 @@ pub extern "C" fn css_inliner_options_new() -> *mut CssInlinerOptions {
         keep_important: true,
         rewrite_urls_against: None,
         template_syntax: Vec::new(),
+        style_tags: None,
+        link_tags: None,
     }))
 }
 
@@ -173,6 +186,7 @@ unsafe fn optional_url(value: *const c_char) -> Result<Option<Url>, CssResult> {
 }
 
 /// @brief Whether to inline CSS from "style" tags.
+/// @deprecated Use css_inliner_options_set_style_tags().
 /// @return CSS_RESULT_NULL_OPTIONS if @p options is NULL.
 #[allow(clippy::missing_safety_doc)]
 #[unsafe(no_mangle)]
@@ -184,6 +198,7 @@ pub unsafe extern "C" fn css_inliner_options_set_inline_style_tags(
 }
 
 /// @brief Keep "style" tags after inlining.
+/// @deprecated Use css_inliner_options_set_style_tags().
 /// @return CSS_RESULT_NULL_OPTIONS if @p options is NULL.
 #[allow(clippy::missing_safety_doc)]
 #[unsafe(no_mangle)]
@@ -195,6 +210,7 @@ pub unsafe extern "C" fn css_inliner_options_set_keep_style_tags(
 }
 
 /// @brief Keep "link" tags after inlining.
+/// @deprecated Use css_inliner_options_set_link_tags().
 /// @return CSS_RESULT_NULL_OPTIONS if @p options is NULL.
 #[allow(clippy::missing_safety_doc)]
 #[unsafe(no_mangle)]
@@ -217,6 +233,7 @@ pub unsafe extern "C" fn css_inliner_options_set_keep_at_rules(
 }
 
 /// @brief Whether remote stylesheets should be loaded or not.
+/// @deprecated Use css_inliner_options_set_link_tags().
 /// @return CSS_RESULT_NULL_OPTIONS if @p options is NULL.
 #[allow(clippy::missing_safety_doc)]
 #[unsafe(no_mangle)]
@@ -297,6 +314,7 @@ pub unsafe extern "C" fn css_inliner_options_set_minify_css(
 }
 
 /// @brief Remove selectors that were successfully inlined from inline `<style>` blocks.
+/// @deprecated Use css_inliner_options_set_style_tags().
 /// @return CSS_RESULT_NULL_OPTIONS if @p options is NULL.
 #[allow(clippy::missing_safety_doc)]
 #[unsafe(no_mangle)]
@@ -430,6 +448,53 @@ pub unsafe extern "C" fn css_inliner_options_set_rewrite_urls_against(
         Err(error) => return error,
     };
     set_option!(options, rewrite_urls_against, rewrite_urls_against)
+}
+
+/// Parse a tag handling name, or NULL for the default, into the field `$field` of `$options`.
+macro_rules! set_tag_handling {
+    ($options:expr, $field:ident, $name:expr) => {{
+        let handling = match unsafe { optional_string($name) } {
+            Ok(Some(name)) => match name.parse() {
+                Ok(handling) => Some(handling),
+                Err(_) => return CssResult::InvalidTagHandling,
+            },
+            Ok(None) => None,
+            Err(_) => return CssResult::InvalidTagHandling,
+        };
+        set_option!($options, $field, handling)
+    }};
+}
+
+/// @brief What happens to "style" tags and their CSS: `keep`, `remove`, `inline` (default),
+/// `inline_keep`, or `inline_keep_uninlined` to keep only the rules that cannot be inlined, such
+/// as `:hover` or `@media`. Rules from extra CSS that cannot be inlined follow it too.
+/// NULL restores the default.
+/// @return CSS_RESULT_INVALID_TAG_HANDLING if @p name is not one of these names,
+/// CSS_RESULT_NULL_OPTIONS if @p options is NULL.
+#[allow(clippy::missing_safety_doc)]
+#[must_use]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn css_inliner_options_set_style_tags(
+    options: *mut CssInlinerOptions,
+    name: *const c_char,
+) -> CssResult {
+    set_tag_handling!(options, style_tags, name)
+}
+
+/// @brief What happens to "link" tags and their CSS, with the same names as
+/// css_inliner_options_set_style_tags(). Use `keep` or `remove` for untrusted HTML: other values
+/// load stylesheets over the network or from local files.
+/// NULL restores the default.
+/// @return CSS_RESULT_INVALID_TAG_HANDLING if @p name is not one of these names,
+/// CSS_RESULT_NULL_OPTIONS if @p options is NULL.
+#[allow(clippy::missing_safety_doc)]
+#[must_use]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn css_inliner_options_set_link_tags(
+    options: *mut CssInlinerOptions,
+    name: *const c_char,
+) -> CssResult {
+    set_tag_handling!(options, link_tags, name)
 }
 
 /// @brief Keep template code in this syntax as written, for HTML that a template engine renders

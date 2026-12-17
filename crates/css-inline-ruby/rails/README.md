@@ -50,8 +50,8 @@ inlined anyway.
 | premailer-rails | css_inline-rails |
 |---|---|
 | `skip_premailer: true` | `skip_css_inline: true` |
-| `<style data-premailer="ignore">` | `<style data-css-inline="ignore">` plus `keep_style_tags: true` (see below) |
-| `<link data-premailer="ignore">` | `<link data-css-inline="ignore">`, which removes the tag. `keep_link_tags: true` keeps every `<link>`, inlined ones included |
+| `<style data-premailer="ignore">` | `<style data-css-inline="ignore">` plus `style_tags: "inline_keep"` (see below) |
+| `<link data-premailer="ignore">` | `<link data-css-inline="ignore">`, which removes the tag. `link_tags: "keep"` keeps every `<link>`, inlined ones included |
 | `Premailer::Rails::Hook.perform(mail)` | `CSSInline::Rails::Hook.perform(mail)` |
 | `Premailer::Rails.register_interceptors` | `CSSInline::Rails.register_interceptors` |
 | `remove_ids: true` | `config.css_inline.inline_options = { keep_ids: false }` |
@@ -59,7 +59,7 @@ inlined anyway.
 
 premailer leaves an ignored `<style>` in the output without inlining it.
 `data-css-inline="ignore"` skips inlining but deletes the block, and
-`keep_style_tags: true` brings it back, along with every other `<style>` block.
+`style_tags: "inline_keep"` brings it back, along with every other `<style>` block.
 `data-css-inline="keep"` is not a substitute: it keeps the block but still inlines its
 rules, so a broad rule such as `a { color: inherit }` overrides your linked stylesheet.
 
@@ -127,7 +127,7 @@ The gem skips a link with a host that no strategy resolves and never fetches it 
 network, because a CDN outage would then fail your mail. That covers Google Fonts, and
 also your own asset host when the file is missing locally: the mail goes out without
 that stylesheet. `css_inline` removes the skipped `<link>` tags. To keep a font link,
-set `config.css_inline.inline_options = { keep_link_tags: true }`, which keeps every
+set `config.css_inline.inline_options = { link_tags: "keep" }`, which keeps every
 `<link>`, the inlined stylesheets included.
 
 ### Caching
@@ -190,7 +190,7 @@ config.action_mailer.default_url_options = { host: "example.com", protocol: "htt
 Set options in `config/application.rb` or an environment file:
 
 ```ruby
-config.css_inline.inline_options = { keep_style_tags: true }
+config.css_inline.inline_options = { style_tags: "inline_keep" }
 config.css_inline.strategies = %i[filesystem propshaft]
 ```
 
@@ -199,9 +199,9 @@ config.css_inline.strategies = %i[filesystem propshaft]
 | `inline_options` | `{}` | Passed to `CSSInline.inline`, see [the options](https://github.com/Stranger6667/css-inline/tree/master/crates/css-inline-ruby#configuration) |
 | `strategies` | `%i[filesystem sprockets propshaft]` | Tried in order for each linked stylesheet |
 
-`load_remote_stylesheets` in `inline_options` has no effect: the gem resolves links
-itself. An `extra_css` you configure comes before the linked CSS, so linked rules win at
-equal specificity.
+`inline_options` cannot make `css_inline` load links: the gem resolves them itself.
+An `extra_css` you configure comes before the linked CSS, so linked rules win at equal
+specificity.
 
 To keep the options in `config/css_inline.yml`:
 

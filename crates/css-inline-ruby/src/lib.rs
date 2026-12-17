@@ -99,6 +99,10 @@ struct Options {
     rewrite_urls_against: Option<String>,
     /// Template syntaxes whose code is kept as written.
     template_syntax: Vec<rust_inline::TemplateSyntax>,
+    /// What happens to `<style>` tags and their CSS.
+    style_tags: Option<rust_inline::TagHandling>,
+    /// What happens to `<link>` tags and their CSS.
+    link_tags: Option<rust_inline::TagHandling>,
 }
 
 /// Names of the `Options` fields.
@@ -126,6 +130,8 @@ const OPTION_NAMES: &[&str] = &[
     "rewrite_urls_against",
     "template_syntax",
     "template_delimiters",
+    "style_tags",
+    "link_tags",
 ];
 
 fn check_option_names(ruby: &Ruby, hash: RHash, allowed: &[&str]) -> RubyResult<()> {
@@ -179,6 +185,23 @@ fn template_syntax(ruby: &Ruby, hash: RHash) -> RubyResult<Vec<rust_inline::Temp
     Ok(syntax)
 }
 
+/// What happens to `<style>` or `<link>` tags, from its name.
+fn tag_handling(
+    ruby: &Ruby,
+    hash: RHash,
+    name: &str,
+) -> RubyResult<Option<rust_inline::TagHandling>> {
+    hash.aref::<_, Option<String>>(ruby.to_symbol(name))?
+        .map(|value| {
+            value
+                .parse()
+                .map_err(|error: rust_inline::ParseTagHandlingError| {
+                    magnus::Error::new(ruby.exception_arg_error(), error.to_string())
+                })
+        })
+        .transpose()
+}
+
 impl TryConvert for Options {
     fn try_convert(v: Value) -> Result<Self, magnus::Error> {
         let h = RHash::try_convert(v)?;
@@ -209,6 +232,8 @@ impl TryConvert for Options {
             rewrite_urls_against: h
                 .aref::<_, Option<String>>(ruby.to_symbol("rewrite_urls_against"))?,
             template_syntax: template_syntax(&ruby, h)?,
+            style_tags: tag_handling(&ruby, h, "style_tags")?,
+            link_tags: tag_handling(&ruby, h, "link_tags")?,
         })
     }
 }
@@ -227,20 +252,42 @@ fn parse_options<Req>(
 ) -> RubyResult<rust_inline::InlineOptions<'static>> {
     let kwargs: Options = Options::try_convert(args.keywords.as_value())?;
     let ruby = Ruby::get_with(args.keywords);
-    if kwargs.apply_width_attributes == Some(true) {
-        warn_deprecated(
-            &ruby,
+    for (used, message) in [
+        (
+            kwargs.inline_style_tags.is_some(),
+            "`inline_style_tags` is deprecated, use `style_tags`",
+        ),
+        (
+            kwargs.keep_style_tags.is_some(),
+            "`keep_style_tags` is deprecated, use `style_tags`",
+        ),
+        (
+            kwargs.remove_inlined_selectors.is_some(),
+            "`remove_inlined_selectors` is deprecated, use `style_tags`",
+        ),
+        (
+            kwargs.keep_link_tags.is_some(),
+            "`keep_link_tags` is deprecated, use `link_tags`",
+        ),
+        (
+            kwargs.load_remote_stylesheets.is_some(),
+            "`load_remote_stylesheets` is deprecated, use `link_tags`",
+        ),
+        (
+            kwargs.apply_width_attributes.is_some(),
             "`apply_width_attributes` is deprecated, use `css_to_attributes`",
-        )?;
-    }
-    if kwargs.apply_height_attributes == Some(true) {
-        warn_deprecated(
-            &ruby,
+        ),
+        (
+            kwargs.apply_height_attributes.is_some(),
             "`apply_height_attributes` is deprecated, use `css_to_attributes`",
-        )?;
+        ),
+    ] {
+        if used {
+            warn_deprecated(&ruby, message)?;
+        }
     }
     #[allow(deprecated)]
-    let options = rust_inline::InlineOptions::default()
+    let mut options = rust_inline::InlineOptions::default()
         .inline_style_tags(kwargs.inline_style_tags.unwrap_or(true))
         .keep_style_tags(kwargs.keep_style_tags.unwrap_or(false))
         .keep_link_tags(kwargs.keep_link_tags.unwrap_or(false))
@@ -267,6 +314,12 @@ fn parse_options<Req>(
         .rewrite_urls_against(parse_base_url(kwargs.rewrite_urls_against)?)
         .media_type(kwargs.media_type.map(Cow::Owned))
         .template_syntax(kwargs.template_syntax);
+    if let Some(handling) = kwargs.style_tags {
+        options = options.style_tags(handling);
+    }
+    if let Some(handling) = kwargs.link_tags {
+        options = options.link_tags(handling);
+    }
     Ok(options)
 }
 

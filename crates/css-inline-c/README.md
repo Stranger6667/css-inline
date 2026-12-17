@@ -257,6 +257,7 @@ All inlining functions and option setters return a `CssResult`. `CSS_RESULT_OK` 
 | `CSS_RESULT_UNSUPPORTED_FRAGMENT_OPTION` | `keep_at_rules` is set in fragment inlining |
 | `CSS_RESULT_CACHE_REQUIRES_INLINER` | `cache` is set in `css_inline_to()` or `css_inline_fragment_to()`; use `css_inliner_new()` |
 | `CSS_RESULT_INVALID_TEMPLATE_SYNTAX` | `template_syntax` is not a known syntax name, or a template delimiter is `NULL` or not UTF-8 |
+| `CSS_RESULT_INVALID_TAG_HANDLING` | `style_tags` or `link_tags` is not a known name or not UTF-8 |
 
 ### Configuration
 
@@ -268,7 +269,9 @@ Each option has a setter, `css_inliner_options_set_<option>(options, value)`. Ca
 
 int main(void) {
   CssInlinerOptions *options = css_inliner_options_new();
-  css_inliner_options_set_load_remote_stylesheets(options, false);
+  if (css_inliner_options_set_link_tags(options, "remove") != CSS_RESULT_OK) {
+    // Handle the error
+  }
   if (css_inliner_options_set_base_url(options, "https://example.com/") != CSS_RESULT_OK) {
     // Handle the error
   }
@@ -284,29 +287,31 @@ int main(void) {
 
 Options:
 
-- `inline_style_tags`. Inline CSS from `style` tags. Default: `true`
-- `keep_style_tags`. Keep `style` tags after inlining. Default: `false`
-- `keep_link_tags`. Keep `link` tags after inlining. Default: `false`
+- `style_tags` (`const char *`). What happens to `style` tags and their CSS: `"keep"` and `"remove"` keep or remove the tags without inlining, `"inline"` inlines and removes them, `"inline_keep"` inlines and keeps them as written, `"inline_keep_uninlined"` inlines and keeps only the rules that cannot be inlined, such as `:hover` or `@media`. Rules from `extra_css` that cannot be inlined follow it too; fragment inlining drops them and those from the `css` argument. Default: `NULL`, which inlines and removes them
+- `link_tags` (`const char *`). What happens to `link` tags and their CSS, with the same values. `"inline_keep_uninlined"` replaces a `link` tag with a `style` tag holding the rules that cannot be inlined. Inlining loads stylesheets over the network or from local files: a `link` tag can point to any URL the process can reach or any file it can read, so use `"keep"` or `"remove"` for untrusted HTML. Default: `NULL`, which inlines and removes them
+- `inline_style_tags`. **Deprecated**: use `style_tags`. Inline CSS from `style` tags. Default: `true`
+- `keep_style_tags`. **Deprecated**: use `style_tags`. Keep `style` tags after inlining. Default: `false`
+- `keep_link_tags`. **Deprecated**: use `link_tags`. Keep `link` tags after inlining. Default: `false`
 - `keep_at_rules`. Keep at-rules (starting with `@`) after inlining. Errors in fragment inlining. Default: `false`
 - `minify_css`. Remove trailing semicolons and spaces between properties and values. Default: `false`
 - `base_url` (`const char *`). Base URL for relative stylesheet `link` hrefs. Use the `file://` scheme to load stylesheets from your filesystem. Default: `NULL`
 - `rewrite_urls_against` (`const char *`). Rewrite relative URLs in `href`, `src`, `srcset`, `poster` and `background` attributes and in CSS `url()` values to absolute URLs against this base, e.g. `https://example.com/`. `url()` values from `link` stylesheets resolve against it too, not the stylesheet's own URL. Default: `NULL`
-- `load_remote_stylesheets`. Load stylesheets from `link` tags, over the network or from local files. A `link` tag can point to any URL the process can reach or any file it can read, so disable this for untrusted HTML. Default: `true`
+- `load_remote_stylesheets`. **Deprecated**: use `link_tags`; `"remove"` replaces `false`. Load stylesheets from `link` tags. Default: `true`
 - `cache` (`size_t`). Cache up to this many external stylesheets. `0` returns `CSS_RESULT_INVALID_CACHE_SIZE`. Only supported by [a reusable inliner](#reusing-an-inliner). Default: no caching
 - `extra_css` (`const char *`). Extra CSS to inline. Default: `NULL`
 - `preallocate_node_capacity` (`size_t`). **Advanced**. Number of HTML nodes to preallocate during parsing. Set it to your expected node count to avoid reallocations. Default: `32`
-- `remove_inlined_selectors`. Remove selectors from `<style>` blocks once inlined. Fragment inlining drops rules from the `css` argument and `extra_css` that could not be inlined. Default: `false`
+- `remove_inlined_selectors`. **Deprecated**: use `style_tags` set to `"inline_keep_uninlined"`. Remove selectors from `<style>` blocks once inlined. Default: `false`
 - `css_to_attributes`. Add HTML attributes that repeat inlined CSS, such as `bgcolor` and `align`, for email clients that ignore it. Default: `false`
 - `resolve_css_variables`. Replace `var()` references with the values of the custom properties they refer to and drop the `--*` declarations. Default: `false`
-- `media_type` (`const char *`). Inline rules from `@media` blocks whose query lists this media type or `all`, e.g. `@media print` or `@media screen, print` for `print`. Queries with media features, such as `print and (min-width: 600px)`, never apply. An inlined block is not kept as an at-rule. Ignored when `keep_at_rules` is enabled and `inline_style_tags` is disabled. `style` and `link` tags follow the same rule for their `media` attribute, matched against `screen` when this option is unset. Default: `NULL`
+- `media_type` (`const char *`). Inline rules from `@media` blocks whose query lists this media type or `all`, e.g. `@media print` or `@media screen, print` for `print`. Queries with media features, such as `print and (min-width: 600px)`, never apply. An inlined block is not kept as an at-rule. Ignored when `keep_at_rules` is enabled and `style` tags are not inlined. `style` and `link` tags follow the same rule for their `media` attribute, matched against `screen` when this option is unset. Default: `NULL`
 - `keep_classes`. Keep `class` attributes in the output. When disabled, class selectors in kept `<style>` blocks and at-rules match nothing. Default: `true`
 - `keep_ids`. Keep `id` attributes in the output. When disabled, id selectors in kept `<style>` blocks and at-rules match nothing. Default: `true`
 - `keep_important`. Keep `!important` in declarations inlined from stylesheets. Default: `true`
 - `template_syntax` (`const char *`, added with `css_inliner_options_add_template_syntax()` once per syntax). Keep template code in this syntax as written, for HTML that a template engine renders after inlining: `"handlebars"`, `"jinja"` (also Django, Nunjucks, Twig, Liquid), `"erb"` (also EJS), `"php"`, `"blade"`, `"freemarker"`. Default: none
 - `template_delimiters` (two `const char *`, added with `css_inliner_options_add_template_delimiters()` once per pair). Keep template code between these start and end delimiters as written, e.g. `"{"` and `"}"` for Smarty. Default: none
-- `remove_unused_at_rules`. Remove rules that match no element from kept at-rules (`@media`, `@supports`, ...), along with blocks left empty. Needs `keep_at_rules` or `remove_inlined_selectors`. Matching ignores `:hover`, `::before` and similar. This also removes rules that target markup injected by an email client (e.g. Gmail's `u ~ div .x`). Default: `false`
+- `remove_unused_at_rules`. Remove rules that match no element from kept at-rules (`@media`, `@supports`, ...), along with blocks left empty. Needs `style_tags` set to `"inline_keep_uninlined"`, or `keep_at_rules`. Matching ignores `:hover`, `::before` and similar. This also removes rules that target markup injected by an email client (e.g. Gmail's `u ~ div .x`). Default: `false`
 
-With the defaults, the library loads every stylesheet that a `link` tag references, over the network or from local files. Set `load_remote_stylesheets` to `false` to block both network and file access for `link` tags.
+With the defaults, the library loads every stylesheet that a `link` tag references, over the network or from local files. Set `link_tags` to `"remove"` or `"keep"` to block both network and file access for `link` tags.
 
 To skip inlining for an HTML tag and keep its URLs as written by `rewrite_urls_against`, add the `data-css-inline="ignore"` attribute:
 
@@ -335,7 +340,7 @@ The same attribute on a `link` or `style` tag skips that stylesheet:
 ```
 
 To keep a `style` tag in the output, add `data-css-inline="keep"`, for example to keep `@media` queries for responsive emails.
-The tag stays even with `keep_style_tags` set to `false`.
+The tag stays even when `style_tags` removes `style` tags.
 
 ```html
 <head>
@@ -349,7 +354,7 @@ The tag stays even with `keep_style_tags` set to `false`.
 
 HTML attributes cannot hold at-rules, so `css-inline` drops them by default.
 Set `keep_at_rules` to `true` to inline the regular rules and keep the at-rules, such as `@media` queries, in a `style` tag.
-The tag stays even with `keep_style_tags` set to `false`.
+The tag stays even when `style` tags are otherwise removed.
 
 ```html
 <head>

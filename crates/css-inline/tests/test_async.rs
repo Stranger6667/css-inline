@@ -1,4 +1,5 @@
 #![cfg(feature = "async")]
+#![allow(deprecated)]
 use css_inline::{
     CssInliner, InlineError, RetrieveFuture, StylesheetResolver, TemplateSyntax, Url,
 };

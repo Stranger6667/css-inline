@@ -41,7 +41,10 @@ module CSSInline
     def self.inline(html, url_options: nil)
       options = {keep_at_rules: true}
         .merge(config.fetch(:inline_options, {}).to_h.symbolize_keys)
-        .merge(load_remote_stylesheets: false)
+      # Linked stylesheets come from the strategies as `extra_css`; css_inline never loads them.
+      options.delete(:load_remote_stylesheets)
+      keep_links = options.delete(:keep_link_tags) || %w[keep inline_keep].include?(options[:link_tags].to_s)
+      options[:link_tags] = keep_links ? "keep" : "remove"
       unless options.key?(:rewrite_urls_against)
         base_url = base_url_for(url_options)
         options[:rewrite_urls_against] = base_url if base_url

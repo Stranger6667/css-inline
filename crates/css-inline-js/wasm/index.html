@@ -32,15 +32,8 @@
     <script>
       document.addEventListener("DOMContentLoaded", () => {
         const optionControls = {
-          inlineStyleTags: document.getElementById(
-            "css-inline-opt-inline-style-tags",
-          ),
-          keepStyleTags: document.getElementById(
-            "css-inline-opt-keep-style-tags",
-          ),
-          keepLinkTags: document.getElementById(
-            "css-inline-opt-keep-link-tags",
-          ),
+          styleTags: document.getElementById("css-inline-opt-style-tags"),
+          linkTags: document.getElementById("css-inline-opt-link-tags"),
           keepAtRules: document.getElementById("css-inline-opt-keep-at-rules"),
           minifyCss: document.getElementById("css-inline-opt-minify-css"),
           cssToAttributes: document.getElementById(
@@ -48,9 +41,6 @@
           ),
           resolveCssVariables: document.getElementById(
             "css-inline-opt-resolve-css-variables",
-          ),
-          removeInlinedSelectors: document.getElementById(
-            "css-inline-opt-remove-inlined-selectors",
           ),
           removeUnusedAtRules: document.getElementById(
             "css-inline-opt-remove-unused-at-rules",
@@ -62,15 +52,6 @@
 
         const collectOptions = () => {
           const options = {
-            inlineStyleTags: optionControls.inlineStyleTags
-              ? optionControls.inlineStyleTags.checked
-              : true,
-            keepStyleTags: optionControls.keepStyleTags
-              ? optionControls.keepStyleTags.checked
-              : false,
-            keepLinkTags: optionControls.keepLinkTags
-              ? optionControls.keepLinkTags.checked
-              : false,
             keepAtRules: optionControls.keepAtRules
               ? optionControls.keepAtRules.checked
               : false,
@@ -83,9 +64,6 @@
             resolveCssVariables: optionControls.resolveCssVariables
               ? optionControls.resolveCssVariables.checked
               : false,
-            removeInlinedSelectors: optionControls.removeInlinedSelectors
-              ? optionControls.removeInlinedSelectors.checked
-              : false,
             removeUnusedAtRules: optionControls.removeUnusedAtRules
               ? optionControls.removeUnusedAtRules.checked
               : false,
@@ -93,6 +71,12 @@
               ? optionControls.keepClasses.checked
               : true,
           };
+
+          for (const name of ["styleTags", "linkTags"]) {
+            if (optionControls[name]) {
+              options[name] = optionControls[name].value;
+            }
+          }
 
           const mediaType = optionControls.mediaType
             ? optionControls.mediaType.value.trim()
@@ -267,45 +251,46 @@
               Toggle common css-inline options before running the inliner.
             </p>
             <div class="mt-4 space-y-3">
-              <label class="flex items-start gap-3 text-sm text-gray-900">
-                <input
-                  id="css-inline-opt-inline-style-tags"
-                  type="checkbox"
-                  class="mt-1 h-4 w-4 shrink-0 rounded border-gray-300 accent-indigo-600 focus:ring-indigo-600"
-                  checked
-                />
-                <span>
-                  <strong>Inline style tags</strong>
-                  <span class="block text-xs text-gray-500"
-                    >Extract CSS from style tags and apply it to elements.</span
-                  >
-                </span>
+              <label
+                class="block text-sm text-gray-900"
+                for="css-inline-opt-style-tags"
+                ><strong>Style tags</strong>
+                <span class="mt-1 block text-xs text-gray-500"
+                  >What happens to style tags and their CSS.</span
+                >
+                <select
+                  id="css-inline-opt-style-tags"
+                  class="mt-2 w-full rounded-md border border-gray-200 bg-gray-50 p-2 text-gray-900 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 sm:text-sm"
+                >
+                  <option value="keep">Keep, do not inline</option>
+                  <option value="remove">Remove, do not inline</option>
+                  <option value="inline" selected>Inline and remove</option>
+                  <option value="inline_keep">Inline and keep</option>
+                  <option value="inline_keep_uninlined">
+                    Inline and keep rules that cannot be inlined
+                  </option>
+                </select>
               </label>
-              <label class="flex items-start gap-3 text-sm text-gray-900">
-                <input
-                  id="css-inline-opt-keep-style-tags"
-                  type="checkbox"
-                  class="mt-1 h-4 w-4 shrink-0 rounded border-gray-300 accent-indigo-600 focus:ring-indigo-600"
-                />
-                <span>
-                  <strong>Keep style tags</strong>
-                  <span class="block text-xs text-gray-500"
-                    >Preserve original style tags after inlining.</span
-                  >
-                </span>
-              </label>
-              <label class="flex items-start gap-3 text-sm text-gray-900">
-                <input
-                  id="css-inline-opt-keep-link-tags"
-                  type="checkbox"
-                  class="mt-1 h-4 w-4 shrink-0 rounded border-gray-300 accent-indigo-600 focus:ring-indigo-600"
-                />
-                <span>
-                  <strong>Keep link tags</strong>
-                  <span class="block text-xs text-gray-500"
-                    >Retain external link tags in the output.</span
-                  >
-                </span>
+              <label
+                class="block text-sm text-gray-900"
+                for="css-inline-opt-link-tags"
+                ><strong>Link tags</strong>
+                <span class="mt-1 block text-xs text-gray-500"
+                  >What happens to link tags and their CSS. Loading stylesheets
+                  is not supported here.</span
+                >
+                <select
+                  id="css-inline-opt-link-tags"
+                  class="mt-2 w-full rounded-md border border-gray-200 bg-gray-50 p-2 text-gray-900 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 sm:text-sm"
+                >
+                  <option value="keep">Keep, do not inline</option>
+                  <option value="remove">Remove, do not inline</option>
+                  <option value="inline" selected>Inline and remove</option>
+                  <option value="inline_keep">Inline and keep</option>
+                  <option value="inline_keep_uninlined">
+                    Inline and keep rules that cannot be inlined
+                  </option>
+                </select>
               </label>
               <label class="flex items-start gap-3 text-sm text-gray-900">
                 <input
@@ -359,20 +344,6 @@
                   <span class="block text-xs text-gray-500"
                     >Replace var() references with their values and drop the --*
                     declarations.</span
-                  >
-                </span>
-              </label>
-              <label class="flex items-start gap-3 text-sm text-gray-900">
-                <input
-                  id="css-inline-opt-remove-inlined-selectors"
-                  type="checkbox"
-                  class="mt-1 h-4 w-4 shrink-0 rounded border-gray-300 accent-indigo-600 focus:ring-indigo-600"
-                />
-                <span>
-                  <strong>Remove inlined selectors</strong>
-                  <span class="block text-xs text-gray-500"
-                    >Keep style tags, but only with the rules that could not be
-                    inlined, such as :hover and media queries.</span
                   >
                 </span>
               </label>

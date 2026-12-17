@@ -486,6 +486,86 @@ def test_dimension_attributes_deprecated(option, attribute):
         css_inline.CSSInliner(**{option: True})
 
 
+TAG_HANDLING_STYLE = "<style>h1 { color: blue; } h1:hover { color: red; }</style>"
+TAG_HANDLING_HTML = f"<html><head>{TAG_HANDLING_STYLE}</head><body><h1>T</h1></body></html>"
+TAG_HANDLING_LINK = '<link rel="stylesheet" href="missing.css">'
+
+
+@pytest.mark.parametrize(
+    ("value", "head", "body"),
+    [
+        ("keep", TAG_HANDLING_STYLE, "<h1>T</h1>"),
+        ("remove", "", "<h1>T</h1>"),
+        ("inline", "", '<h1 style="color: blue;">T</h1>'),
+        ("inline_keep", TAG_HANDLING_STYLE, '<h1 style="color: blue;">T</h1>'),
+        ("inline_keep_uninlined", "<style>h1:hover { color: red; }</style>", '<h1 style="color: blue;">T</h1>'),
+    ],
+)
+def test_style_tags(value, head, body):
+    expected = f"<html><head>{head}</head><body>{body}</body></html>"
+    assert css_inline.inline(TAG_HANDLING_HTML, style_tags=value) == expected
+    assert css_inline.CSSInliner(style_tags=value).inline(TAG_HANDLING_HTML) == expected
+
+
+@pytest.mark.parametrize(("value", "head"), [("keep", TAG_HANDLING_LINK), ("remove", "")])
+def test_link_tags(value, head):
+    html = f"<html><head>{TAG_HANDLING_LINK}</head><body><h1>T</h1></body></html>"
+    assert css_inline.inline(html, link_tags=value) == f"<html><head>{head}</head><body><h1>T</h1></body></html>"
+
+
+@pytest.mark.parametrize("option", ["style_tags", "link_tags"])
+def test_unknown_tag_handling(option):
+    with pytest.raises(ValueError, match="unknown tag handling `drop`, expected one of: keep, remove, inline"):
+        css_inline.CSSInliner(**{option: "drop"})
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "equivalent"),
+    [
+        ({"inline_style_tags": False}, {"style_tags": "remove"}),
+        ({"keep_style_tags": True}, {"style_tags": "inline_keep"}),
+        ({"remove_inlined_selectors": True}, {"style_tags": "inline_keep_uninlined"}),
+        ({"load_remote_stylesheets": False}, {"link_tags": "remove"}),
+        ({"load_remote_stylesheets": False, "keep_link_tags": True}, {"link_tags": "keep"}),
+    ],
+)
+def test_tag_options_deprecated(kwargs, equivalent):
+    (replacement,) = equivalent
+    html = TAG_HANDLING_HTML
+    if replacement == "link_tags":
+        html = html.replace("<head>", f"<head>{TAG_HANDLING_LINK}")
+    with pytest.warns(DeprecationWarning, match=f"is deprecated, use `{replacement}`"):
+        result = css_inline.inline(html, **kwargs)
+    assert result == css_inline.inline(html, **equivalent)
+    with pytest.warns(DeprecationWarning, match=replacement):
+        css_inline.CSSInliner(**kwargs)
+
+
+@pytest.mark.parametrize(
+    ("option", "default"),
+    [
+        ("inline_style_tags", True),
+        ("keep_style_tags", False),
+        ("remove_inlined_selectors", False),
+        ("keep_link_tags", False),
+        ("load_remote_stylesheets", True),
+        ("apply_width_attributes", False),
+        ("apply_height_attributes", False),
+    ],
+)
+def test_deprecated_option_with_default_value_warns(option, default):
+    with pytest.warns(DeprecationWarning, match=f"`{option}` is deprecated"):
+        css_inline.inline(TAG_HANDLING_HTML, **{option: default})
+    with pytest.warns(DeprecationWarning, match=f"`{option}` is deprecated"):
+        css_inline.CSSInliner(**{option: default})
+
+
+def test_no_deprecation_warning_by_default(recwarn):
+    css_inline.inline(TAG_HANDLING_HTML)
+    css_inline.CSSInliner()
+    assert not recwarn.list
+
+
 ABSOLUTE_URLS_HTML = '<html><head></head><body><a href="page.html"><img src="/logo.png"></a></body></html>'
 ABSOLUTE_URLS_EXPECTED = (
     '<html><head></head><body><a href="https://example.com/mail/page.html">'

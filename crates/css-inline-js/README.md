@@ -79,26 +79,28 @@ const inlined = inlineFragment(
 
 Pass options as the second argument to `inline` or the third to `inlineFragment`.
 
-- `inlineStyleTags`. Inline CSS from `style` tags. Default: `true`
-- `keepStyleTags`. Keep `style` tags after inlining. Default: `false`
-- `keepLinkTags`. Keep `link` tags after inlining. Default: `false`
+- `styleTags`. What happens to `style` tags and their CSS: `"keep"` and `"remove"` keep or remove the tags without inlining, `"inline"` inlines and removes them, `"inline_keep"` inlines and keeps them as written, `"inline_keep_uninlined"` inlines and keeps only the rules that cannot be inlined, such as `:hover` or `@media`. Rules from `extraCss` that cannot be inlined follow it too; fragment inlining drops them and those from the `css` argument. Default: `"inline"`
+- `linkTags`. What happens to `link` tags and their CSS, with the same values. `"inline_keep_uninlined"` replaces a `link` tag with a `style` tag holding the rules that cannot be inlined. Inlining loads stylesheets over the network or from local files: a `link` tag can point to any URL the process can reach or any file it can read, so use `"keep"` or `"remove"` for untrusted HTML. Default: `"inline"`
+- `inlineStyleTags`. **Deprecated**: use `styleTags`. Inline CSS from `style` tags. Default: `true`
+- `keepStyleTags`. **Deprecated**: use `styleTags`. Keep `style` tags after inlining. Default: `false`
+- `keepLinkTags`. **Deprecated**: use `linkTags`. Keep `link` tags after inlining. Default: `false`
 - `keepAtRules`. Keep at-rules (`@media`, `@font-face`, ...) after inlining. Errors in fragment inlining. Default: `false`
 - `minifyCss`. Remove trailing semicolons and spaces between properties and values. Default: `false`
 - `baseUrl`. Base URL for relative stylesheet `link` hrefs. Use the `file://` scheme to load stylesheets from the filesystem; end directory URLs with `/` (`file:///path/to/styles/`), or `css-inline` resolves relative to the parent directory. Default: `null`
 - `rewriteUrlsAgainst`. Rewrite relative URLs in `href`, `src`, `srcset`, `poster` and `background` attributes and in CSS `url()` values to absolute URLs against this base, e.g. `https://example.com/`. `url()` values from `link` stylesheets resolve against it too, not the stylesheet's own URL. Default: `null`
-- `loadRemoteStylesheets`. Load stylesheets from `link` tags, over the network or from local files. A `link` tag can point to any URL the process can reach or any file it can read, so disable this for untrusted HTML. `false` skips every `link` tag. Default: `true`
+- `loadRemoteStylesheets`. **Deprecated**: use `linkTags`; `linkTags: "remove"` replaces `loadRemoteStylesheets: false`. Load stylesheets from `link` tags. Default: `true`
 - `extraCss`. Extra CSS to inline. Default: `null`
 - `preallocateNodeCapacity`. **Advanced**. Number of HTML nodes to preallocate during parsing. Set it to your expected node count to avoid reallocations. Default: `32`
-- `removeInlinedSelectors`. Remove selectors that were inlined from `<style>` blocks. Fragment inlining drops rules from the `css` argument and `extraCss` that could not be inlined. Default: `false`
+- `removeInlinedSelectors`. **Deprecated**: use `styleTags: "inline_keep_uninlined"`. Remove selectors that were inlined from `<style>` blocks. Default: `false`
 - `cssToAttributes`. Add HTML attributes that repeat inlined CSS, such as `bgcolor` and `align`, for email clients that ignore it. Default: `false`
 - `resolveCssVariables`. Replace `var()` references with the values of the custom properties they refer to and drop the `--*` declarations. Default: `false`
-- `mediaType`. Inline rules from `@media` blocks whose query lists this media type or `all`, e.g. `@media print` or `@media screen, print` for `print`. Queries with media features, such as `print and (min-width: 600px)`, never apply. An inlined block is not kept as an at-rule. Ignored when `keepAtRules` is enabled and `inlineStyleTags` is disabled. `style` and `link` tags follow the same rule for their `media` attribute, matched against `screen` when this option is unset. Default: `null`
+- `mediaType`. Inline rules from `@media` blocks whose query lists this media type or `all`, e.g. `@media print` or `@media screen, print` for `print`. Queries with media features, such as `print and (min-width: 600px)`, never apply. An inlined block is not kept as an at-rule. Ignored when `keepAtRules` is enabled and `style` tags are not inlined. `style` and `link` tags follow the same rule for their `media` attribute, matched against `screen` when this option is unset. Default: `null`
 - `keepClasses`. Keep `class` attributes in the output. When disabled, class selectors in kept `<style>` blocks and at-rules match nothing. Default: `true`
 - `keepIds`. Keep `id` attributes in the output. When disabled, id selectors in kept `<style>` blocks and at-rules match nothing. Default: `true`
 - `keepImportant`. Keep `!important` in declarations inlined from stylesheets. Default: `true`
 - `templateSyntax`. Keep template code in these syntaxes as written, for HTML that a template engine renders after inlining: `"handlebars"`, `"jinja"` (also Django, Nunjucks, Twig, Liquid), `"erb"` (also EJS), `"php"`, `"blade"`, `"freemarker"`. Default: `null`
 - `templateDelimiters`. Keep template code between these start and end delimiters as written, e.g. `[["{", "}"]]` for Smarty. Default: `null`
-- `removeUnusedAtRules`. Remove rules that match no element from kept at-rules (`@media`, `@supports`, ...), along with blocks left empty. Needs `keepAtRules` or `removeInlinedSelectors`. Matching ignores `:hover`, `::before` and similar. This also removes rules that target markup injected by an email client (e.g. Gmail's `u ~ div .x`). Default: `false`
+- `removeUnusedAtRules`. Remove rules that match no element from kept at-rules (`@media`, `@supports`, ...), along with blocks left empty. Needs `styleTags: "inline_keep_uninlined"` or `keepAtRules`. Matching ignores `:hover`, `::before` and similar. This also removes rules that target markup injected by an email client (e.g. Gmail's `u ~ div .x`). Default: `false`
 
 To skip inlining for a tag and keep its URLs as written by `rewriteUrlsAgainst`, add the `data-css-inline="ignore"` attribute:
 
@@ -127,7 +129,7 @@ The same attribute on a `link` or `style` tag excludes its styles:
 ```
 
 To keep a `style` tag in the output, add `data-css-inline="keep"`. Use it to keep `@media` queries for responsive emails in separate `style` tags.
-`css-inline` keeps such tags even when `keepStyleTags` is `false`.
+`css-inline` keeps such tags even when `styleTags` removes `style` tags.
 
 ```html
 <head>
@@ -141,7 +143,7 @@ To keep a `style` tag in the output, add `data-css-inline="keep"`. Use it to kee
 
 At-rules cannot be inlined into HTML, so `css-inline` removes them by default.
 Set `keepAtRules: true` to keep them in `style` tags and inline the remaining styles.
-`css-inline` keeps these tags even when `keepStyleTags` is `false`.
+`css-inline` keeps these tags even when `style` tags are otherwise removed.
 
 ```html
 <head>
@@ -203,7 +205,7 @@ import { inlineAsync } from "@css-inline/css-inline";
 const inlined = await inlineAsync(html, { baseUrl: "https://example.com/" });
 ```
 
-Set `loadRemoteStylesheets: false` to skip all `link` tags.
+Set `linkTags: "remove"` or `linkTags: "keep"` to skip loading all `link` tags.
 
 ### Errors
 
@@ -263,11 +265,11 @@ juice.inlineContent(html, css);
 import { inline, inlineFragment } from "@css-inline/css-inline";
 
 inline(html, {
-  removeInlinedSelectors: true,
+  styleTags: "inline_keep_uninlined",
   cssToAttributes: true,
   resolveCssVariables: true,
 });
-inlineFragment(html, css, { inlineStyleTags: false, keepStyleTags: true });
+inlineFragment(html, css, { styleTags: "keep" });
 ```
 
 "Not needed" means `css-inline` already behaves that way. "No equivalent" means it has no such feature.
@@ -275,11 +277,11 @@ inlineFragment(html, css, { inlineStyleTags: false, keepStyleTags: true });
 | `juice`                                                                    | `css-inline`                                                                   |
 |----------------------------------------------------------------------------|--------------------------------------------------------------------------------|
 | `extraCss`                                                                 | `extraCss`                                                                     |
-| `applyStyleTags: false`                                                    | `inlineStyleTags: false`                                                       |
-| `removeStyleTags: false`                                                   | `keepStyleTags: true`                                                          |
-| `removeInlinedSelectors: true`                                             | `removeInlinedSelectors: true`                                                 |
+| `applyStyleTags: false`                                                    | `styleTags: "remove"`                                                          |
+| `removeStyleTags: false`                                                   | `styleTags: "inline_keep"`                                                     |
+| `removeInlinedSelectors: true`                                             | `styleTags: "inline_keep_uninlined"`                                           |
 | `preserveMediaQueries`, `preserveFontFaces`, `preserveKeyFrames` (default) | `keepAtRules: true`                                                            |
-| `preservePseudos` (default)                                                | `removeInlinedSelectors: true` keeps every rule it could not inline            |
+| `preservePseudos` (default)                                                | `styleTags: "inline_keep_uninlined"` keeps every rule it could not inline      |
 | `applyWidthAttributes`, `applyHeightAttributes` (default)                  | `cssToAttributes: true`                                                        |
 | `resolveCSSVariables` (default)                                            | `resolveCssVariables: true`                                                    |
 | `preserveImportant: true`                                                  | Not needed: `!important` is always kept                                        |
@@ -296,7 +298,7 @@ Behaviour differences:
 
 - `inline` always returns a full document. Use `inlineFragment` for fragments.
 - Nested CSS rules (`.card { & .title { ... } }`) are not inlined.
-- `css-inline` loads stylesheets from `link` tags by default. Set `loadRemoteStylesheets: false` for untrusted HTML.
+- `css-inline` loads stylesheets from `link` tags by default. Set `linkTags: "remove"` for untrusted HTML.
 
 ## Migrating from inline-css
 
@@ -316,10 +318,10 @@ const inlined = inline(html, { baseUrl: "file:///path/to/templates/" });
 |------------------------------|----------------------------------------------------------------------------|
 | `url` (required)             | `baseUrl`, needed only for relative `link` hrefs                           |
 | `extraCss`                   | `extraCss`                                                                 |
-| `applyStyleTags: false`      | `inlineStyleTags: false`                                                   |
-| `applyLinkTags: false`       | `loadRemoteStylesheets: false`                                             |
-| `removeStyleTags: false`     | `keepStyleTags: true`                                                      |
-| `removeLinkTags: false`      | `keepLinkTags: true`                                                       |
+| `applyStyleTags: false`      | `styleTags: "remove"`                                                      |
+| `applyLinkTags: false`       | `linkTags: "remove"`                                                       |
+| `removeStyleTags: false`     | `styleTags: "inline_keep"`                                                 |
+| `removeLinkTags: false`      | `linkTags: "inline_keep"`                                                  |
 | `preserveMediaQueries: true` | `keepAtRules: true`                                                        |
 | `applyWidthAttributes: true` | `cssToAttributes: true` (`table`, `td`, `th`, `img` only)                  |
 | `removeHtmlSelectors: true`  | `keepClasses: false, keepIds: false`                                       |

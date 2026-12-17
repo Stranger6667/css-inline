@@ -104,6 +104,15 @@ fn template_syntax(
     Ok(syntax)
 }
 
+/// What happens to `<style>` or `<link>` tags, from its name.
+fn tag_handling(name: Option<String>) -> PhpResult<Option<css_inline::TagHandling>> {
+    name.map(|name| {
+        name.parse()
+            .map_err(|error: css_inline::ParseTagHandlingError| value_error(&error.to_string()))
+    })
+    .transpose()
+}
+
 fn from_url_error(error: url::ParseError) -> PhpException {
     PhpException::from_class::<InvalidUrlError>(error.to_string())
 }
@@ -156,6 +165,8 @@ impl CssInliner {
         rewriteUrlsAgainst = None,
         templateSyntax = None,
         templateDelimiters = None,
+        styleTags = None,
+        linkTags = None,
     ))]
     #[php(optional = inlineStyleTags)]
     #[allow(clippy::too_many_arguments)]
@@ -183,6 +194,8 @@ impl CssInliner {
         rewriteUrlsAgainst: Option<String>,
         templateSyntax: Option<Vec<String>>,
         templateDelimiters: Option<Vec<Vec<String>>>,
+        styleTags: Option<String>,
+        linkTags: Option<String>,
     ) -> PhpResult<CssInliner> {
         if preallocateNodeCapacity < 0 {
             return Err(value_error(
@@ -209,7 +222,7 @@ impl CssInliner {
         };
 
         #[allow(clippy::cast_sign_loss, deprecated)]
-        let options = css_inline::InlineOptions::default()
+        let mut options = css_inline::InlineOptions::default()
             .inline_style_tags(inlineStyleTags)
             .keep_style_tags(keepStyleTags)
             .keep_link_tags(keepLinkTags)
@@ -232,6 +245,12 @@ impl CssInliner {
             .rewrite_urls_against(rewrite_urls_against)
             .media_type(mediaType.map(Cow::Owned))
             .template_syntax(template_syntax(templateSyntax, templateDelimiters)?);
+        if let Some(handling) = tag_handling(styleTags)? {
+            options = options.style_tags(handling);
+        }
+        if let Some(handling) = tag_handling(linkTags)? {
+            options = options.link_tags(handling);
+        }
 
         Ok(CssInliner {
             inner: css_inline::CssInliner::new(options),

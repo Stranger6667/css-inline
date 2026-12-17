@@ -65,7 +65,7 @@ From a CDN, the script defines a global `cssInline`. Pin the version in both URL
 - `version()`
 
 Options match the [Node.js package](https://github.com/Stranger6667/css-inline/tree/master/crates/css-inline-js#configuration):
-`inlineStyleTags`, `keepStyleTags`, `keepLinkTags`, `keepAtRules`, `minifyCss`, `baseUrl`, `loadRemoteStylesheets`, `extraCss`, `preallocateNodeCapacity`, `removeInlinedSelectors`, `cssToAttributes`, `resolveCssVariables`, `mediaType`, `keepClasses`, `removeUnusedAtRules`, `keepIds`, `keepImportant`, `rewriteUrlsAgainst`, `templateSyntax`, `templateDelimiters`.
+`styleTags`, `linkTags`, `keepAtRules`, `minifyCss`, `baseUrl`, `extraCss`, `preallocateNodeCapacity`, `cssToAttributes`, `resolveCssVariables`, `mediaType`, `keepClasses`, `removeUnusedAtRules`, `keepIds`, `keepImportant`, `rewriteUrlsAgainst`, `templateSyntax`, `templateDelimiters`.
 
 Errors are `Error` objects with the same `code` property as in the [Node.js package](https://github.com/Stranger6667/css-inline/tree/master/crates/css-inline-js#errors).
 
@@ -77,7 +77,7 @@ Try `css-inline` in the WebAssembly-powered [playground](https://css-inline.org/
 
 `inlineAsync` and `inlineFragmentAsync` return a `Promise` and load remote `link` stylesheets with `fetch`.
 In browsers, the server hosting a stylesheet must allow cross-origin requests (CORS).
-On a server, pass `loadRemoteStylesheets: false` for untrusted HTML: a `link` tag can point to any URL the process can reach.
+On a server, pass `linkTags: "remove"` for untrusted HTML: a `link` tag can point to any URL the process can reach.
 
 ```javascript
 const inlined = await inlineAsync(html, { baseUrl: "https://example.com/" });
@@ -95,7 +95,7 @@ They throw an `Error` with `code` `Io`:
 
 To skip `link` tags, either:
 
-- pass `loadRemoteStylesheets: false` to skip every `link` tag, remote and local, or
+- pass `linkTags: "remove"` or `linkTags: "keep"` to skip every `link` tag, remote and local, or
 - add `data-css-inline="ignore"` to the `link` tag.
 
 Add the skipped CSS through `extraCss` if you need it.

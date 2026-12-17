@@ -349,6 +349,73 @@ h2 { color: red; }
     end
   end
 
+  tag_handling_style = '<style>h1 { color: blue; } h1:hover { color: red; }</style>'
+  tag_handling_html = "<html><head>#{tag_handling_style}</head><body><h1>T</h1></body></html>"
+  tag_handling_link = '<link rel="stylesheet" href="missing.css">'
+  inlined_h1 = '<h1 style="color: blue;">T</h1>'
+
+  {
+    'keep' => [tag_handling_style, '<h1>T</h1>'],
+    'remove' => ['', '<h1>T</h1>'],
+    'inline' => ['', inlined_h1],
+    'inline_keep' => [tag_handling_style, inlined_h1],
+    'inline_keep_uninlined' => ['<style>h1:hover { color: red; }</style>', inlined_h1]
+  }.each do |value, (head, body)|
+    it "Handles style tags with #{value}" do
+      expected = "<html><head>#{head}</head><body>#{body}</body></html>"
+      expect(CSSInline.inline(tag_handling_html, style_tags: value)).to eq(expected)
+      expect(CSSInline::CSSInliner.new(style_tags: value).inline(tag_handling_html)).to eq(expected)
+    end
+  end
+
+  { 'keep' => tag_handling_link, 'remove' => '' }.each do |value, head|
+    it "Handles link tags with #{value}" do
+      html = "<html><head>#{tag_handling_link}</head><body><h1>T</h1></body></html>"
+      expect(CSSInline.inline(html, link_tags: value)).to eq("<html><head>#{head}</head><body><h1>T</h1></body></html>")
+    end
+  end
+
+  %w[style_tags link_tags].each do |name|
+    it "Rejects an unknown #{name} value" do
+      expect { CSSInline::CSSInliner.new(name.to_sym => 'drop') }.to raise_error(ArgumentError, 'unknown tag handling `drop`, expected one of: keep, remove, inline, inline_keep, inline_keep_uninlined')
+    end
+  end
+
+  [
+    [{ inline_style_tags: false }, { style_tags: 'remove' }],
+    [{ keep_style_tags: true }, { style_tags: 'inline_keep' }],
+    [{ remove_inlined_selectors: true }, { style_tags: 'inline_keep_uninlined' }],
+    [{ load_remote_stylesheets: false }, { link_tags: 'remove' }],
+    [{ load_remote_stylesheets: false, keep_link_tags: true }, { link_tags: 'keep' }]
+  ].each do |options, equivalent|
+    it "Warns that #{options.keys.last} is deprecated" do
+      replacement = equivalent.keys.first
+      html = tag_handling_html
+      html = html.sub('<head>', "<head>#{tag_handling_link}") if replacement == :link_tags
+      result = nil
+      expect { result = CSSInline.inline(html, **options) }.to output(/`#{options.keys.last}` is deprecated, use `#{replacement}`/).to_stderr
+      expect(result).to eq(CSSInline.inline(html, **equivalent))
+    end
+  end
+
+  {
+    inline_style_tags: true,
+    keep_style_tags: false,
+    remove_inlined_selectors: false,
+    keep_link_tags: false,
+    load_remote_stylesheets: true,
+    apply_width_attributes: false,
+    apply_height_attributes: false
+  }.each do |name, default|
+    it "Warns that #{name} is deprecated when set to its default" do
+      expect { CSSInline::CSSInliner.new(name => default) }.to output(/`#{name}` is deprecated/).to_stderr
+    end
+  end
+
+  it 'Does not warn without deprecated options' do
+    expect { CSSInline::CSSInliner.new.inline(tag_handling_html) }.not_to output.to_stderr
+  end
+
   it 'Removes unused rules from kept at-rules' do
     html = '<html><head><style>@media print { h1 { color: blue; } h2 { color: red; } }</style></head><body><h1>Test</h1></body></html>'
     inliner = CSSInline::CSSInliner.new(keep_at_rules: true, remove_unused_at_rules: true)

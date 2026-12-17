@@ -208,6 +208,60 @@ test("template syntax", (t) => {
   );
 });
 
+const tagHandlingStyle =
+  "<style>h1 { color: blue; } h1:hover { color: red; }</style>";
+const tagHandlingLink = '<link rel="stylesheet" href="missing.css">';
+const inlinedH1 = '<h1 style="color: blue;">T</h1>';
+
+for (const [value, head, body] of [
+  ["keep", tagHandlingStyle, "<h1>T</h1>"],
+  ["remove", "", "<h1>T</h1>"],
+  ["inline", "", inlinedH1],
+  ["inline_keep", tagHandlingStyle, inlinedH1],
+  [
+    "inline_keep_uninlined",
+    "<style>h1:hover { color: red; }</style>",
+    inlinedH1,
+  ],
+] as const) {
+  test(`style tags ${value}`, (t) => {
+    t.is(
+      inline(
+        `<html><head>${tagHandlingStyle}</head><body><h1>T</h1></body></html>`,
+        { styleTags: value },
+      ),
+      `<html><head>${head}</head><body>${body}</body></html>`,
+    );
+  });
+}
+
+for (const [value, head] of [
+  ["keep", tagHandlingLink],
+  ["remove", ""],
+] as const) {
+  test(`link tags ${value}`, (t) => {
+    t.is(
+      inline(
+        `<html><head>${tagHandlingLink}</head><body><h1>T</h1></body></html>`,
+        { linkTags: value },
+      ),
+      `<html><head>${head}</head><body><h1>T</h1></body></html>`,
+    );
+  });
+}
+
+for (const option of ["styleTags", "linkTags"]) {
+  test(`unknown ${option} value`, (t) => {
+    const error = t.throws(() => {
+      inline("<html></html>", { [option]: "drop" });
+    });
+    t.is(
+      error.message,
+      "unknown tag handling `drop`, expected one of: keep, remove, inline, inline_keep, inline_keep_uninlined",
+    );
+  });
+}
+
 test("unknown template syntax", (t) => {
   const error = t.throws(() => {
     inline("<html></html>", { templateSyntax: ["django"] });

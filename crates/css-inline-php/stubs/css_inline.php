@@ -84,17 +84,17 @@ final class StylesheetCache
 final class CssInliner
 {
     /**
-     * @param bool $inlineStyleTags Whether to inline CSS from "style" tags
-     * @param bool $keepStyleTags Keep "style" tags after inlining
-     * @param bool $keepLinkTags Keep "link" tags after inlining
+     * @param bool $inlineStyleTags @deprecated Use $styleTags. Whether to inline CSS from "style" tags
+     * @param bool $keepStyleTags @deprecated Use $styleTags. Keep "style" tags after inlining
+     * @param bool $keepLinkTags @deprecated Use $linkTags. Keep "link" tags after inlining
      * @param bool $keepAtRules Keep "at-rules" (e.g., @media) after inlining
      * @param bool $minifyCss Remove trailing semicolons and spaces
-     * @param bool $loadRemoteStylesheets Whether to load remote stylesheets
+     * @param bool $loadRemoteStylesheets @deprecated Use $linkTags. Whether to load remote stylesheets
      * @param string|null $baseUrl Base URL for resolving relative URLs
      * @param string|null $extraCss Additional CSS to inline
      * @param int $preallocateNodeCapacity Pre-allocate capacity for HTML nodes
      * @param StylesheetCache|null $cache Cache for external stylesheets
-     * @param bool $removeInlinedSelectors Remove selectors that were successfully inlined from style blocks
+     * @param bool $removeInlinedSelectors @deprecated Use $styleTags. Remove selectors that were successfully inlined from style blocks
      * @param bool $cssToAttributes Add HTML attributes that repeat inlined CSS, such as bgcolor and align, for email clients that ignore it
      * @param bool $applyWidthAttributes @deprecated Use $cssToAttributes. Add width HTML attributes from CSS width properties on supported elements
      * @param bool $applyHeightAttributes @deprecated Use $cssToAttributes. Add height HTML attributes from CSS height properties on supported elements
@@ -107,6 +107,8 @@ final class CssInliner
      * @param string|null $rewriteUrlsAgainst Rewrite relative URLs to absolute ones against this base
      * @param list<string>|null $templateSyntax Keep template code in these syntaxes as written: handlebars, jinja, erb, php, blade or freemarker
      * @param list<array{string, string}>|null $templateDelimiters Keep template code between these start and end delimiters as written
+     * @param 'keep'|'remove'|'inline'|'inline_keep'|'inline_keep_uninlined'|null $styleTags What happens to style tags and their CSS: keep, remove, inline (default), inline_keep, or inline_keep_uninlined to keep only the rules that cannot be inlined, such as :hover or @media
+     * @param 'keep'|'remove'|'inline'|'inline_keep'|'inline_keep_uninlined'|null $linkTags What happens to link tags and their CSS, with the same values as $styleTags
      */
     public function __construct(
         bool $inlineStyleTags = true,
@@ -132,6 +134,8 @@ final class CssInliner
         ?string $rewriteUrlsAgainst = null,
         ?array $templateSyntax = null,
         ?array $templateDelimiters = null,
+        ?string $styleTags = null,
+        ?string $linkTags = null,
     ) {}
 
     /**

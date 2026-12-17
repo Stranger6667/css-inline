@@ -1,3 +1,4 @@
+#![allow(deprecated)]
 use codspeed_criterion_compat::{black_box, criterion_group, criterion_main, Criterion};
 use css_inline::{inline_to, CssInliner, TemplateSyntax};
 use std::fs;

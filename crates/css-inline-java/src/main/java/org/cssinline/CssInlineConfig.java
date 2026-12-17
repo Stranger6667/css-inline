@@ -69,6 +69,10 @@ public final class CssInlineConfig {
 	private final String[] templateSyntax;
 	/** Start and end delimiters of template code kept as written, one pair after another. */
 	private final String[] templateDelimiters;
+	/** Lowercase name of what happens to "style" tags, or null for the default. */
+	private final String styleTags;
+	/** Lowercase name of what happens to "link" tags, or null for the default. */
+	private final String linkTags;
 
 	private CssInlineConfig(boolean inlineStyleTags, boolean keepStyleTags, boolean keepLinkTags,
 			boolean keepAtRules, boolean minifyCss, boolean loadRemoteStylesheets, String baseUrl, String extraCss,
@@ -76,7 +80,8 @@ public final class CssInlineConfig {
 			boolean cssToAttributes, boolean applyWidthAttributes, boolean applyHeightAttributes,
 			boolean resolveCssVariables,
 			String mediaType, boolean keepClasses, boolean removeUnusedAtRules, boolean keepIds, boolean keepImportant,
-			String rewriteUrlsAgainst, String[] templateSyntax, String[] templateDelimiters) {
+			String rewriteUrlsAgainst, String[] templateSyntax, String[] templateDelimiters, String styleTags,
+			String linkTags) {
 		this.inlineStyleTags = inlineStyleTags;
 		this.keepStyleTags = keepStyleTags;
 		this.keepLinkTags = keepLinkTags;
@@ -100,6 +105,8 @@ public final class CssInlineConfig {
 		this.rewriteUrlsAgainst = rewriteUrlsAgainst;
 		this.templateSyntax = templateSyntax;
 		this.templateDelimiters = templateDelimiters;
+		this.styleTags = styleTags;
+		this.linkTags = linkTags;
 	}
 
 	int cacheSize() {
@@ -130,7 +137,9 @@ public final class CssInlineConfig {
 				+ ", keepImportant=" + keepImportant
 				+ ", rewriteUrlsAgainst=" + rewriteUrlsAgainst
 				+ ", templateSyntax=" + Arrays.toString(templateSyntax)
-				+ ", templateDelimiters=" + Arrays.toString(templateDelimiters) + "}";
+				+ ", templateDelimiters=" + Arrays.toString(templateDelimiters)
+				+ ", styleTags=" + styleTags
+				+ ", linkTags=" + linkTags + "}";
 	}
 
 	/**
@@ -160,6 +169,8 @@ public final class CssInlineConfig {
 		private String rewriteUrlsAgainst = null;
 		private final List<String> templateSyntax = new ArrayList<>();
 		private final List<String> templateDelimiters = new ArrayList<>();
+		private String styleTags = null;
+		private String linkTags = null;
 
 		/**
 		 * Creates a new builder with default configuration values.
@@ -169,13 +180,42 @@ public final class CssInlineConfig {
 		}
 
 		/**
+		 * What happens to "style" tags and their CSS. Rules from extraCss that cannot be inlined follow it too.
+		 * Default: {@link TagHandling#INLINE}.
+		 *
+		 * @param handling what happens to the tags
+		 * @return this builder instance for method chaining
+		 * @throws NullPointerException if {@code handling} is null
+		 */
+		public Builder setStyleTags(TagHandling handling) {
+			this.styleTags = Objects.requireNonNull(handling, "handling").name().toLowerCase(Locale.ROOT);
+			return this;
+		}
+
+		/**
+		 * What happens to "link" tags and their CSS. Default: {@link TagHandling#INLINE}. Use
+		 * {@link TagHandling#KEEP} or {@link TagHandling#REMOVE} for untrusted HTML: other values load
+		 * stylesheets over the network or from local files.
+		 *
+		 * @param handling what happens to the tags
+		 * @return this builder instance for method chaining
+		 * @throws NullPointerException if {@code handling} is null
+		 */
+		public Builder setLinkTags(TagHandling handling) {
+			this.linkTags = Objects.requireNonNull(handling, "handling").name().toLowerCase(Locale.ROOT);
+			return this;
+		}
+
+		/**
 		 * Whether to inline CSS from "style" tags.
 		 * Sometimes HTML may include boilerplate styles that are not applicable
 		 * in every scenario and it is useful to ignore them and use extraCss instead.
 		 *
 		 * @param b true to inline CSS from style tags, false to ignore them
 		 * @return this builder instance for method chaining
+		 * @deprecated Use {@link #setStyleTags(TagHandling)}
 		 */
+		@Deprecated
 		public Builder setInlineStyleTags(boolean b) {
 			this.inlineStyleTags = b;
 			return this;
@@ -186,7 +226,9 @@ public final class CssInlineConfig {
 		 *
 		 * @param b true to preserve style tags, false to remove them
 		 * @return this builder instance for method chaining
+		 * @deprecated Use {@link #setStyleTags(TagHandling)}
 		 */
+		@Deprecated
 		public Builder setKeepStyleTags(boolean b) {
 			this.keepStyleTags = b;
 			return this;
@@ -197,7 +239,9 @@ public final class CssInlineConfig {
 		 *
 		 * @param b true to preserve link tags, false to remove them
 		 * @return this builder instance for method chaining
+		 * @deprecated Use {@link #setLinkTags(TagHandling)}
 		 */
+		@Deprecated
 		public Builder setKeepLinkTags(boolean b) {
 			this.keepLinkTags = b;
 			return this;
@@ -230,7 +274,9 @@ public final class CssInlineConfig {
 		 *
 		 * @param b true to load external stylesheets, false to ignore them
 		 * @return this builder instance for method chaining
+		 * @deprecated Use {@link #setLinkTags(TagHandling)}
 		 */
+		@Deprecated
 		public Builder setLoadRemoteStylesheets(boolean b) {
 			this.loadRemoteStylesheets = b;
 			return this;
@@ -299,7 +345,9 @@ public final class CssInlineConfig {
 		 *
 		 * @param b true to remove inlined selectors, false to keep them
 		 * @return this builder instance for method chaining
+		 * @deprecated Use {@link #setStyleTags(TagHandling)}
 		 */
+		@Deprecated
 		public Builder setRemoveInlinedSelectors(boolean b) {
 			this.removeInlinedSelectors = b;
 			return this;
@@ -467,7 +515,7 @@ public final class CssInlineConfig {
 			return new CssInlineConfig(inlineStyleTags, keepStyleTags, keepLinkTags, keepAtRules, minifyCss, loadRemoteStylesheets, baseUrl,
 					extraCss, cacheSize, preallocateNodeCapacity, removeInlinedSelectors, cssToAttributes, applyWidthAttributes, applyHeightAttributes,
 					resolveCssVariables, mediaType, keepClasses, removeUnusedAtRules, keepIds, keepImportant, rewriteUrlsAgainst,
-					templateSyntax.toArray(new String[0]), templateDelimiters.toArray(new String[0]));
+					templateSyntax.toArray(new String[0]), templateDelimiters.toArray(new String[0]), styleTags, linkTags);
 		}
 	}
 }
