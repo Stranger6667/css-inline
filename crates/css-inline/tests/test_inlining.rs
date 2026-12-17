@@ -2483,6 +2483,26 @@ fn remove_inlined_selectors_comma_separated() {
     );
 }
 
+#[test_case("h1 { color: blue; }", ""; "every rule inlined")]
+#[test_case(
+    "h1 { color: blue; } h1:hover { color: red; }",
+    "<style>h1:hover { color: red; }</style>";
+    "rule that cannot be inlined"
+)]
+fn remove_inlined_selectors_removes_ignored_style(css: &str, kept: &str) {
+    let inliner = CssInliner::options().remove_inlined_selectors(true).build();
+    let html = format!(
+        r#"<html><head><style data-css-inline="ignore">h1 {{ color: green; }}</style><style>{css}</style></head><body><h1>Test</h1></body></html>"#
+    );
+    let result = inliner.inline(&html).unwrap();
+    assert_eq!(
+        result,
+        format!(
+            r#"<html><head>{kept}</head><body><h1 style="color: blue;">Test</h1></body></html>"#
+        )
+    );
+}
+
 #[test]
 fn remove_inlined_selectors_with_at_rules() {
     let inliner = CssInliner::options()

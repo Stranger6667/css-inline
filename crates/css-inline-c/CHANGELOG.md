@@ -19,6 +19,7 @@
 - Rules that cannot be inlined, such as `:hover` or `@media`, lost from `extra_css` and `<link>` stylesheets with `remove_inlined_selectors`.
 - `<style data-css-inline="keep">` tags rewritten or removed with `remove_inlined_selectors`.
 - `width` and `height` attributes missing when the stylesheet writes the property name in uppercase, such as `WIDTH: 100px`.
+- `<style data-css-inline="ignore">` tags kept with `remove_inlined_selectors` when another `<style>` tag has rules that cannot be inlined.
 - Relative stylesheet paths starting with `http`, such as `httpdocs/main.css`, loaded over the network instead of from disk.
 - `width` and `height` attributes missing for `auto !important` and uppercase units, such as `100PX`.
 - Stylesheet URLs with an uppercase scheme, such as `HTTP://example.com/main.css`, read from disk instead of loaded over the network.
