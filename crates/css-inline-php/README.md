@@ -230,7 +230,7 @@ Reuse one instance across calls: it parses `extraCss` once and shares its styles
 - `cache`. Cache for external stylesheets, for example `new CssInline\StylesheetCache(size: 5)`. Default: `null`
 - `extraCss`. Extra CSS to inline. Default: `null`
 - `preallocateNodeCapacity`. **Advanced**. Number of HTML nodes to preallocate during parsing. Set it near your document's node count to avoid reallocations. Default: `32`
-- `removeInlinedSelectors`. Remove selectors from `<style>` blocks once inlined. Default: `false`
+- `removeInlinedSelectors`. Remove selectors from `<style>` blocks once inlined. Fragment inlining drops rules from the `css` argument and `extraCss` that could not be inlined. Default: `false`
 - `cssToAttributes`. Add HTML attributes that repeat inlined CSS, such as `bgcolor` and `align`, for email clients that ignore it. Default: `false`
 - `resolveCssVariables`. Replace `var()` references with the values of the custom properties they refer to and drop the `--*` declarations. Default: `false`
 - `mediaType`. Inline rules from `@media` blocks whose query lists this media type or `all`, e.g. `@media print` or `@media screen, print` for `print`. Queries with media features, such as `print and (min-width: 600px)`, never apply. An inlined block is not kept as an at-rule. Ignored when `keepAtRules` is enabled and `inlineStyleTags` is disabled. `style` and `link` tags follow the same rule for their `media` attribute, matched against `screen` when this option is unset. Default: `null`

@@ -158,7 +158,7 @@ The module functions accept the same keyword arguments except `cache`, for examp
 - `cache`. Cache for external stylesheets, for example `CSSInline::StylesheetCache.new(size: 5)`. Default: `nil`
 - `extra_css`. Extra CSS to inline. Default: `nil`
 - `preallocate_node_capacity`. **Advanced**. Number of HTML nodes to preallocate during parsing. Set it to your expected node count to avoid reallocations. Default: `32`
-- `remove_inlined_selectors`. Remove inlined selectors from `<style>` blocks. Default: `false`
+- `remove_inlined_selectors`. Remove inlined selectors from `<style>` blocks. Fragment inlining drops rules from the `css` argument and `extra_css` that could not be inlined. Default: `false`
 - `css_to_attributes`. Add HTML attributes that repeat inlined CSS, such as `bgcolor` and `align`, for email clients that ignore it. Default: `false`
 - `resolve_css_variables`. Replace `var()` references with the values of the custom properties they refer to and drop the `--*` declarations. Default: `false`
 - `media_type`. Inline rules from `@media` blocks whose query lists this media type or `all`, e.g. `@media print` or `@media screen, print` for `print`. Queries with media features, such as `print and (min-width: 600px)`, never apply. An inlined block is not kept as an at-rule. Ignored when `keep_at_rules` is enabled and `inline_style_tags` is disabled. `style` and `link` tags follow the same rule for their `media` attribute, matched against `screen` when this option is unset. Default: `nil`

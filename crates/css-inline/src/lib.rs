@@ -798,7 +798,8 @@ impl<'a> InlineOptions<'a> {
     }
 
     /// Remove inlined selectors from `<style>` blocks and keep the blocks for rules that could not
-    /// be inlined, even when `keep_style_tags` is `false`.
+    /// be inlined, even when `keep_style_tags` is `false`. Fragment inlining drops rules from the
+    /// `css` argument and `extra_css` that could not be inlined.
     #[must_use]
     pub fn remove_inlined_selectors(mut self, enabled: bool) -> Self {
         self.remove_inlined_selectors = enabled;

@@ -127,7 +127,7 @@ public class ConfigExample {
 - **`setLoadRemoteStylesheets(boolean)`** - Load stylesheets from `link` tags, over the network or from local files. A `link` tag can point to any URL the process can reach or any file it can read, so disable this for untrusted HTML (default: `true`)
 - **`setExtraCss(String)`** - Extra CSS to inline (default: `null`)
 - **`setPreallocateNodeCapacity(int)`** - HTML node capacity; the setter throws `IllegalArgumentException` on negative values (default: `32`)
-- **`setRemoveInlinedSelectors(boolean)`** - Remove inlined selectors from `<style>` blocks (default: `false`)
+- **`setRemoveInlinedSelectors(boolean)`** - Remove inlined selectors from `<style>` blocks; fragment inlining drops rules from the `css` argument and `setExtraCss` that could not be inlined (default: `false`)
 - **`setCssToAttributes(boolean)`** - Add HTML attributes that repeat inlined CSS, such as `bgcolor` and `align`, for email clients that ignore it (default: `false`)
 - **`setResolveCssVariables(boolean)`** - Replace `var()` references with the values of the custom properties they refer to and drop the `--*` declarations (default: `false`)
 - **`setMediaType(String)`** - Inline rules from `@media` blocks whose query lists this media type or `all`, e.g. `@media print` or `@media screen, print` for `print`. Queries with media features, such as `print and (min-width: 600px)`, never apply. An inlined block is not kept as an at-rule; ignored with `setKeepAtRules(true)` and `setInlineStyleTags(false)`. `style` and `link` tags follow the same rule for their `media` attribute, matched against `screen` when no media type is set. (default: `null`)
