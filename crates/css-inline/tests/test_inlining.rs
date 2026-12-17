@@ -2455,6 +2455,23 @@ fn remove_inlined_selectors_multiple_blocks() {
     );
 }
 
+#[test_case("h1 { color: blue; }"; "every rule inlined")]
+#[test_case("h1 { color: blue; } h2 { color: red; }"; "some rules inlined")]
+#[test_case("h1 { color: blue; } h1:hover { color: red; }"; "rule that cannot be inlined")]
+fn remove_inlined_selectors_keeps_style_with_keep_attribute(css: &str) {
+    let inliner = CssInliner::options().remove_inlined_selectors(true).build();
+    let html = format!(
+        r#"<html><head><style data-css-inline="keep">{css}</style></head><body><h1>Test</h1></body></html>"#
+    );
+    let result = inliner.inline(&html).unwrap();
+    assert_eq!(
+        result,
+        format!(
+            r#"<html><head><style data-css-inline="keep">{css}</style></head><body><h1 style="color: blue;">Test</h1></body></html>"#
+        )
+    );
+}
+
 #[test]
 fn remove_inlined_selectors_comma_separated() {
     let inliner = CssInliner::options().remove_inlined_selectors(true).build();

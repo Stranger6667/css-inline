@@ -560,6 +560,12 @@ fn apply_selector_cleanup<'i>(
         let Some(node_id) = chunk.style_node else {
             continue;
         };
+        if document[node_id]
+            .as_element()
+            .is_some_and(|element| element.attributes.get_css_inline() == Some("keep"))
+        {
+            continue;
+        }
         let rules = kept.render(spans, &chunk.range, 0, items, "\n");
         if rules.is_empty() {
             handle_empty_remainder(document, chunk, requested_keep_style_tags);
