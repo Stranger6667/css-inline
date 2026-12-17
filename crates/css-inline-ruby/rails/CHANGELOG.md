@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- `link_tags: "keep"` and `style_tags` in `inline_options`, replacing the deprecated `keep_link_tags` and `keep_style_tags`.
+
 ## [0.28.0] - 2026-12-14
 
 ### Changed

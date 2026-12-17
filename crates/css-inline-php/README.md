@@ -213,33 +213,35 @@ Pass options to the `CssInliner` constructor as named arguments: backward compat
 
 use CssInline\CssInliner;
 
-$inliner = new CssInliner(keepStyleTags: true);
+$inliner = new CssInliner(styleTags: 'inline_keep');
 $inliner->inline($html);
 ```
 
 Reuse one instance across calls: it parses `extraCss` once and shares its stylesheet cache.
 
-- `inlineStyleTags`. Inline CSS from `style` tags. Default: `true`
-- `keepStyleTags`. Keep `style` tags after inlining. Default: `false`
-- `keepLinkTags`. Keep `link` tags after inlining. Default: `false`
+- `styleTags`. What happens to `style` tags and their CSS: `'keep'` and `'remove'` keep or remove the tags without inlining, `'inline'` inlines and removes them, `'inline_keep'` inlines and keeps them as written, `'inline_keep_uninlined'` inlines and keeps only the rules that cannot be inlined, such as `:hover` or `@media`. Rules from `extraCss` that cannot be inlined follow it too; fragment inlining drops them and those from the `css` argument. Default: `'inline'`
+- `linkTags`. What happens to `link` tags and their CSS, with the same values. `'inline_keep_uninlined'` replaces a `link` tag with a `style` tag holding the rules that cannot be inlined. Inlining loads stylesheets over the network or from local files: a `link` tag can point to any URL the process can reach or any file it can read, so use `'keep'` or `'remove'` for untrusted HTML. Default: `'inline'`
+- `inlineStyleTags`. **Deprecated**: use `styleTags`. Inline CSS from `style` tags. Default: `true`
+- `keepStyleTags`. **Deprecated**: use `styleTags`. Keep `style` tags after inlining. Default: `false`
+- `keepLinkTags`. **Deprecated**: use `linkTags`. Keep `link` tags after inlining. Default: `false`
 - `keepAtRules`. Keep at-rules (rules starting with `@`) after inlining. Errors in fragment inlining. Default: `false`
 - `minifyCss`. Remove trailing semicolons and spaces between properties and values. Default: `false`
 - `baseUrl`. Base URL for relative stylesheet `link` hrefs. Use the `file://` scheme to load stylesheets from the filesystem. Default: `null`
 - `rewriteUrlsAgainst`. Rewrite relative URLs in `href`, `src`, `srcset`, `poster` and `background` attributes and in CSS `url()` values to absolute URLs against this base, e.g. `https://example.com/`. `url()` values from `link` stylesheets resolve against it too, not the stylesheet's own URL. Default: `null`
-- `loadRemoteStylesheets`. Load stylesheets from `link` tags, over the network or from local files. A `link` tag can point to any URL the process can reach or any file it can read, so disable this for untrusted HTML. Default: `true`
+- `loadRemoteStylesheets`. **Deprecated**: use `linkTags`; `linkTags: 'remove'` replaces `loadRemoteStylesheets: false`. Load stylesheets from `link` tags. Default: `true`
 - `cache`. Cache for external stylesheets, for example `new CssInline\StylesheetCache(size: 5)`. Default: `null`
 - `extraCss`. Extra CSS to inline. Default: `null`
 - `preallocateNodeCapacity`. **Advanced**. Number of HTML nodes to preallocate during parsing. Set it near your document's node count to avoid reallocations. Default: `32`
-- `removeInlinedSelectors`. Remove selectors from `<style>` blocks once inlined. Fragment inlining drops rules from the `css` argument and `extraCss` that could not be inlined. Default: `false`
+- `removeInlinedSelectors`. **Deprecated**: use `styleTags: 'inline_keep_uninlined'`. Remove selectors from `<style>` blocks once inlined. Default: `false`
 - `cssToAttributes`. Add HTML attributes that repeat inlined CSS, such as `bgcolor` and `align`, for email clients that ignore it. Default: `false`
 - `resolveCssVariables`. Replace `var()` references with the values of the custom properties they refer to and drop the `--*` declarations. Default: `false`
-- `mediaType`. Inline rules from `@media` blocks whose query lists this media type or `all`, e.g. `@media print` or `@media screen, print` for `print`. Queries with media features, such as `print and (min-width: 600px)`, never apply. An inlined block is not kept as an at-rule. Ignored when `keepAtRules` is enabled and `inlineStyleTags` is disabled. `style` and `link` tags follow the same rule for their `media` attribute, matched against `screen` when this option is unset. Default: `null`
+- `mediaType`. Inline rules from `@media` blocks whose query lists this media type or `all`, e.g. `@media print` or `@media screen, print` for `print`. Queries with media features, such as `print and (min-width: 600px)`, never apply. An inlined block is not kept as an at-rule. Ignored when `keepAtRules` is enabled and `style` tags are not inlined. `style` and `link` tags follow the same rule for their `media` attribute, matched against `screen` when this option is unset. Default: `null`
 - `keepClasses`. Keep `class` attributes in the output. When disabled, class selectors in kept `<style>` blocks and at-rules match nothing. Default: `true`
 - `keepIds`. Keep `id` attributes in the output. When disabled, id selectors in kept `<style>` blocks and at-rules match nothing. Default: `true`
 - `keepImportant`. Keep `!important` in declarations inlined from stylesheets. Default: `true`
 - `templateSyntax`. Keep template code in these syntaxes as written, for HTML that PHP or a template engine renders after inlining: `'php'`, `'blade'`, `'jinja'` (also Twig), `'handlebars'`, `'erb'`, `'freemarker'`. Default: `null`
 - `templateDelimiters`. Keep template code between these start and end delimiters as written, e.g. `[['{', '}']]` for Smarty or Latte. Default: `null`
-- `removeUnusedAtRules`. Remove rules that match no element from kept at-rules (`@media`, `@supports`, ...), along with blocks left empty. Needs `keepAtRules` or `removeInlinedSelectors`. Matching ignores `:hover`, `::before` and similar. This also removes rules that target markup injected by an email client (e.g. Gmail's `u ~ div .x`). Default: `false`
+- `removeUnusedAtRules`. Remove rules that match no element from kept at-rules (`@media`, `@supports`, ...), along with blocks left empty. Needs `styleTags: 'inline_keep_uninlined'` or `keepAtRules`. Matching ignores `:hover`, `::before` and similar. This also removes rules that target markup injected by an email client (e.g. Gmail's `u ~ div .x`). Default: `false`
 
 To skip CSS inlining for an HTML tag and keep its URLs as written by `rewriteUrlsAgainst`, add the `data-css-inline="ignore"` attribute to it:
 
@@ -267,7 +269,7 @@ The same attribute on a `link` or `style` tag makes `css_inline` skip its CSS:
 
 To keep a `style` tag in the output, add the `data-css-inline="keep"` attribute.
 Use it to keep `@media` queries for responsive emails in separate `style` tags.
-The tag stays even when `keepStyleTags` is `false`.
+The tag stays even when `styleTags` removes `style` tags.
 
 ```html
 <head>
@@ -281,7 +283,7 @@ The tag stays even when `keepStyleTags` is `false`.
 
 Another option is `keepAtRules: true`. A `style` attribute cannot hold at-rules, so `css_inline` removes them by default.
 With `keepAtRules: true`, it inlines regular rules and keeps at-rules, such as `@media` queries, in `style` tags.
-These tags stay even when `keepStyleTags` is `false`.
+These tags stay even when `style` tags are otherwise removed.
 
 ```html
 <head>
@@ -359,11 +361,11 @@ CssInline\inlineFragment($html, $css);
 |---------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------|
 | `inlineCss($css)`                                                         | `extraCss: $css`                                                                              |
 | `renderBodyContent()`                                                     | `CssInline\inlineFragment($html, $css)`                                                       |
-| `disableStyleBlocksParsing()`                                             | `inlineStyleTags: false, keepStyleTags: true`                                                 |
+| `disableStyleBlocksParsing()`                                             | `styleTags: 'keep'`                                                                           |
 | `disableInlineStyleAttributesParsing()`                                   | No equivalent                                                                                 |
 | `@media` rules kept in a `style` tag (default)                            | `keepAtRules: true`                                                                           |
 | `addAllowedMediaType()`, `removeAllowedMediaType()`                       | No equivalent: `keepAtRules: true` keeps every `@media` rule                                  |
-| `:hover` and other rules it cannot inline kept in a `style` tag (default) | `removeInlinedSelectors: true` keeps every rule it could not inline                           |
+| `:hover` and other rules it cannot inline kept in a `style` tag (default) | `styleTags: 'inline_keep_uninlined'` keeps every rule it could not inline                     |
 | `addExcludedSelector()`                                                   | `data-css-inline="ignore"` on the excluded elements                                           |
 | `addExcludedCssSelector()`                                                | No equivalent                                                                                 |
 | `setDebug(true)`                                                          | No equivalent                                                                                 |
@@ -379,7 +381,7 @@ CssInline\inlineFragment($html, $css);
 Behaviour differences:
 
 - CSS passed in `extraCss` or to `inlineFragment` overrides `style` tag rules of the same specificity. In `emogrifier`, `style` tags override the CSS passed to `inlineCss`.
-- `css_inline` loads stylesheets from `link` tags by default. Set `loadRemoteStylesheets: false` for untrusted HTML.
+- `css_inline` loads stylesheets from `link` tags by default. Set `linkTags: 'remove'` for untrusted HTML.
 - `css_inline` takes and returns strings. Serialize a `DOMDocument` with `saveHTML()` before inlining.
 
 ## Migrating from css-to-inline-styles
@@ -391,19 +393,19 @@ use TijsVerkoyen\CssToInlineStyles\CssToInlineStyles;
 (new CssToInlineStyles())->convert($html, $css);
 
 // css_inline
-(new CssInline\CssInliner(extraCss: $css, keepStyleTags: true))->inline($html);
+(new CssInline\CssInliner(extraCss: $css, styleTags: 'inline_keep'))->inline($html);
 ```
 
-| `css-to-inline-styles`                      | `css_inline`          |
-|---------------------------------------------|-----------------------|
-| `convert($html, $css)`                      | `extraCss: $css`      |
-| `style` tags kept (default)                 | `keepStyleTags: true` |
-| `inlineCssOnElement()`, `getInlineStyles()` | No equivalent         |
+| `css-to-inline-styles`                      | `css_inline`                |
+|---------------------------------------------|-----------------------------|
+| `convert($html, $css)`                      | `extraCss: $css`            |
+| `style` tags kept (default)                 | `styleTags: 'inline_keep'`  |
+| `inlineCssOnElement()`, `getInlineStyles()` | No equivalent               |
 
 Behaviour differences:
 
 - Stylesheet `!important` declarations override the `style` attribute and keep `!important` in the output. In `css-to-inline-styles`, the `style` attribute always wins.
-- `css_inline` loads stylesheets from `link` tags by default. Set `loadRemoteStylesheets: false` for untrusted HTML.
+- `css_inline` loads stylesheets from `link` tags by default. Set `linkTags: 'remove'` for untrusted HTML.
 
 ## Performance
 

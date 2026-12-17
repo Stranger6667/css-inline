@@ -12,6 +12,8 @@
 - `--keep-important` CLI option to remove `!important` from declarations inlined from stylesheets.
 - `css_to_attributes` option to add HTML attributes that repeat inlined CSS, such as `bgcolor` and `align`, for email clients that ignore it.
 - `--css-to-attributes` CLI option to add HTML attributes that repeat inlined CSS.
+- `style_tags` and `link_tags` options to choose what happens to `<style>` and `<link>` tags and their CSS: keep, remove, inline, inline and keep, or inline and keep only the rules that cannot be inlined.
+- `--style-tags` and `--link-tags` CLI options to choose what happens to `<style>` and `<link>` tags and their CSS.
 
 ### Changed
 
@@ -32,6 +34,10 @@
 
 - `InlineOptions::apply_width_attributes` and `InlineOptions::apply_height_attributes` in favor of `InlineOptions::css_to_attributes`.
 - `--apply-width-attributes` and `--apply-height-attributes` CLI options in favor of `--css-to-attributes`.
+- `InlineOptions::inline_style_tags`, `InlineOptions::keep_style_tags` and `InlineOptions::remove_inlined_selectors` in favor of `InlineOptions::style_tags`.
+- `InlineOptions::load_remote_stylesheets` and `InlineOptions::keep_link_tags` in favor of `InlineOptions::link_tags`.
+- `--inline-style-tags`, `--keep-style-tags` and `--remove-inlined-selectors` CLI options in favor of `--style-tags`.
+- `--load-remote-stylesheets` and `--keep-link-tags` CLI options in favor of `--link-tags`.
 
 ### Fixed
 

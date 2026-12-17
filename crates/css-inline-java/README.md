@@ -101,14 +101,15 @@ To change the defaults, build a `CssInlineConfig`:
 ```java
 import org.cssinline.CssInline;
 import org.cssinline.CssInlineConfig;
+import org.cssinline.TagHandling;
 
 public class ConfigExample {
     public static void main(String[] args) {
         String html = "...";
 
         CssInlineConfig config = new CssInlineConfig.Builder()
-            .setLoadRemoteStylesheets(false)
-            .setKeepStyleTags(true)
+            .setLinkTags(TagHandling.REMOVE)
+            .setStyleTags(TagHandling.INLINE_KEEP)
             .setBaseUrl("https://example.com/")
             .build();
 
@@ -117,26 +118,28 @@ public class ConfigExample {
 }
 ```
 
-- **`setInlineStyleTags(boolean)`** - Inline CSS from `<style>` tags (default: `true`)
-- **`setKeepStyleTags(boolean)`** - Keep `<style>` tags after inlining (default: `false`)
-- **`setKeepLinkTags(boolean)`** - Keep `<link>` tags after inlining (default: `false`)
+- **`setStyleTags(TagHandling)`** - What happens to `style` tags and their CSS: `TagHandling.KEEP` and `TagHandling.REMOVE` keep or remove the tags without inlining, `TagHandling.INLINE` inlines and removes them, `TagHandling.INLINE_KEEP` inlines and keeps them as written, `TagHandling.INLINE_KEEP_UNINLINED` inlines and keeps only the rules that cannot be inlined, such as `:hover` or `@media`. Rules from `setExtraCss` that cannot be inlined follow it too; fragment inlining drops them and those from the `css` argument (default: `TagHandling.INLINE`)
+- **`setLinkTags(TagHandling)`** - What happens to `link` tags and their CSS, with the same values. `TagHandling.INLINE_KEEP_UNINLINED` replaces a `link` tag with a `style` tag holding the rules that cannot be inlined. Inlining loads stylesheets over the network or from local files: a `link` tag can point to any URL the process can reach or any file it can read, so use `TagHandling.KEEP` or `TagHandling.REMOVE` for untrusted HTML (default: `TagHandling.INLINE`)
+- **`setInlineStyleTags(boolean)`** - **Deprecated**: use `setStyleTags`. Inline CSS from `<style>` tags (default: `true`)
+- **`setKeepStyleTags(boolean)`** - **Deprecated**: use `setStyleTags`. Keep `<style>` tags after inlining (default: `false`)
+- **`setKeepLinkTags(boolean)`** - **Deprecated**: use `setLinkTags`. Keep `<link>` tags after inlining (default: `false`)
 - **`setKeepAtRules(boolean)`** - Keep `at-rules` (starting with `@`) after inlining; errors in fragment inlining (default: `false`)
 - **`setMinifyCss(boolean)`** - Remove trailing semicolons and spaces between properties and values (default: `false`)
 - **`setBaseUrl(String)`** - Base URL for relative stylesheet `link` hrefs (default: `null`)
 - **`setRewriteUrlsAgainst(String)`** - Rewrite relative URLs in `href`, `src`, `srcset`, `poster` and `background` attributes and in CSS `url()` values to absolute URLs against this base, e.g. `https://example.com/`. `url()` values from `link` stylesheets resolve against it too, not the stylesheet's own URL (default: `null`)
-- **`setLoadRemoteStylesheets(boolean)`** - Load stylesheets from `link` tags, over the network or from local files. A `link` tag can point to any URL the process can reach or any file it can read, so disable this for untrusted HTML (default: `true`)
+- **`setLoadRemoteStylesheets(boolean)`** - **Deprecated**: use `setLinkTags`; `setLinkTags(TagHandling.REMOVE)` replaces `setLoadRemoteStylesheets(false)`. Load stylesheets from `link` tags (default: `true`)
 - **`setExtraCss(String)`** - Extra CSS to inline (default: `null`)
 - **`setPreallocateNodeCapacity(int)`** - HTML node capacity; the setter throws `IllegalArgumentException` on negative values (default: `32`)
-- **`setRemoveInlinedSelectors(boolean)`** - Remove inlined selectors from `<style>` blocks; fragment inlining drops rules from the `css` argument and `setExtraCss` that could not be inlined (default: `false`)
+- **`setRemoveInlinedSelectors(boolean)`** - **Deprecated**: use `setStyleTags(TagHandling.INLINE_KEEP_UNINLINED)`. Remove inlined selectors from `<style>` blocks (default: `false`)
 - **`setCssToAttributes(boolean)`** - Add HTML attributes that repeat inlined CSS, such as `bgcolor` and `align`, for email clients that ignore it (default: `false`)
 - **`setResolveCssVariables(boolean)`** - Replace `var()` references with the values of the custom properties they refer to and drop the `--*` declarations (default: `false`)
-- **`setMediaType(String)`** - Inline rules from `@media` blocks whose query lists this media type or `all`, e.g. `@media print` or `@media screen, print` for `print`. Queries with media features, such as `print and (min-width: 600px)`, never apply. An inlined block is not kept as an at-rule; ignored with `setKeepAtRules(true)` and `setInlineStyleTags(false)`. `style` and `link` tags follow the same rule for their `media` attribute, matched against `screen` when no media type is set. (default: `null`)
+- **`setMediaType(String)`** - Inline rules from `@media` blocks whose query lists this media type or `all`, e.g. `@media print` or `@media screen, print` for `print`. Queries with media features, such as `print and (min-width: 600px)`, never apply. An inlined block is not kept as an at-rule; ignored with `setKeepAtRules(true)` when `style` tags are not inlined. `style` and `link` tags follow the same rule for their `media` attribute, matched against `screen` when no media type is set. (default: `null`)
 - **`setKeepClasses(boolean)`** - Keep `class` attributes in the output; when disabled, class selectors in kept `<style>` blocks and at-rules match nothing (default: `true`)
 - **`setKeepIds(boolean)`** - Keep `id` attributes in the output; when disabled, id selectors in kept `<style>` blocks and at-rules match nothing (default: `true`)
 - **`setKeepImportant(boolean)`** - Keep `!important` in declarations inlined from stylesheets (default: `true`)
 - **`setTemplateSyntax(TemplateSyntax...)`** - Keep template code in these syntaxes as written, for HTML that a template engine renders after inlining: `HANDLEBARS`, `JINJA` (also Django, Nunjucks, Twig, Liquid), `ERB` (also EJS), `PHP`, `BLADE`, `FREEMARKER` (default: none)
 - **`addTemplateDelimiters(String, String)`** - Keep template code between these start and end delimiters as written, e.g. `"{"` and `"}"` for Smarty; call it once per pair (default: none)
-- **`setRemoveUnusedAtRules(boolean)`** - Remove rules that match no element from kept at-rules (`@media`, `@supports`, ...), along with blocks left empty. Needs `setKeepAtRules` or `setRemoveInlinedSelectors`. Matching ignores `:hover`, `::before` and similar. This also removes rules that target markup injected by an email client (e.g. Gmail's `u ~ div .x`) (default: `false`)
+- **`setRemoveUnusedAtRules(boolean)`** - Remove rules that match no element from kept at-rules (`@media`, `@supports`, ...), along with blocks left empty. Needs `setStyleTags(TagHandling.INLINE_KEEP_UNINLINED)` or `setKeepAtRules`. Matching ignores `:hover`, `::before` and similar. This also removes rules that target markup injected by an email client (e.g. Gmail's `u ~ div .x`) (default: `false`)
 
 To inline many documents with the same configuration, create one `CssInliner` and reuse it. It parses `extraCss` once and keeps its stylesheet cache across calls. It is thread-safe; close it to free native memory. `setCacheSize(int)` sets how many external stylesheets it caches (default: `0`, no cache); the static `CssInline` methods throw `IllegalArgumentException` on a config with a cache size:
 
@@ -236,7 +239,7 @@ The same attribute on a `link` or `style` tag excludes its CSS:
 ```
 
 To keep a `style` tag in the output, add `data-css-inline="keep"`. Responsive emails use this to keep `@media` queries in separate `style` tags.
-The tag stays even with `setKeepStyleTags(false)`.
+The tag stays even when `setStyleTags` removes `style` tags.
 
 ```html
 <head>
@@ -249,7 +252,7 @@ The tag stays even with `setKeepStyleTags(false)`.
 ```
 
 At-rules such as `@media` cannot go into a `style` attribute, so the inliner removes them by default. `setKeepAtRules(true)` keeps them in `style` tags and inlines the rest.
-The `style` tags that hold these at-rules stay even with `setKeepStyleTags(false)`.
+The `style` tags that hold these at-rules stay even when `style` tags are otherwise removed.
 
 ```html
 <head>

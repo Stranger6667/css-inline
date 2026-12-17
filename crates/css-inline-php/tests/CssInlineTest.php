@@ -478,6 +478,66 @@ class CssInlineTest extends TestCase
         new CssInliner(templateSyntax: ['django']);
     }
 
+    private const TAG_HANDLING_STYLE = '<style>h1 { color: blue; } h1:hover { color: red; }</style>';
+    private const TAG_HANDLING_LINK = '<link rel="stylesheet" href="missing.css">';
+
+    public static function styleTagsProvider(): array
+    {
+        $inlined = '<h1 style="color: blue;">T</h1>';
+        return [
+            'keep' => ['keep', self::TAG_HANDLING_STYLE, '<h1>T</h1>'],
+            'remove' => ['remove', '', '<h1>T</h1>'],
+            'inline' => ['inline', '', $inlined],
+            'inline_keep' => ['inline_keep', self::TAG_HANDLING_STYLE, $inlined],
+            'inline_keep_uninlined' => ['inline_keep_uninlined', '<style>h1:hover { color: red; }</style>', $inlined],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('styleTagsProvider')]
+    public function testStyleTags(string $value, string $head, string $body): void
+    {
+        $inliner = new CssInliner(styleTags: $value);
+
+        $html = '<html><head>' . self::TAG_HANDLING_STYLE . '</head><body><h1>T</h1></body></html>';
+
+        $this->assertEquals("<html><head>$head</head><body>$body</body></html>", $inliner->inline($html));
+    }
+
+    public static function linkTagsProvider(): array
+    {
+        return [
+            'keep' => ['keep', self::TAG_HANDLING_LINK],
+            'remove' => ['remove', ''],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('linkTagsProvider')]
+    public function testLinkTags(string $value, string $head): void
+    {
+        $inliner = new CssInliner(linkTags: $value);
+
+        $html = '<html><head>' . self::TAG_HANDLING_LINK . '</head><body><h1>T</h1></body></html>';
+
+        $this->assertEquals("<html><head>$head</head><body><h1>T</h1></body></html>", $inliner->inline($html));
+    }
+
+    public static function tagHandlingOptionProvider(): array
+    {
+        return [
+            'styleTags' => ['styleTags'],
+            'linkTags' => ['linkTags'],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('tagHandlingOptionProvider')]
+    public function testUnknownTagHandling(string $option): void
+    {
+        $this->expectException(\ValueError::class);
+        $this->expectExceptionMessage('unknown tag handling `drop`, expected one of: keep, remove, inline, inline_keep, inline_keep_uninlined');
+
+        new CssInliner(...[$option => 'drop']);
+    }
+
     public function testResolveCssVariablesDefault(): void
     {
         $inliner = new CssInliner();

@@ -44,15 +44,33 @@ export declare function inlineManyFragments(htmls: Array<string>, css: string, o
 
 export interface InlineOptions {
   /**
+   * What happens to `<style>` tags and their CSS: `keep`, `remove`, `inline` (default),
+   * `inline_keep`, or `inline_keep_uninlined` to keep only the rules that cannot be inlined,
+   * such as `:hover` or `@media`.
+   */
+  styleTags?: 'keep' | 'remove' | 'inline' | 'inline_keep' | 'inline_keep_uninlined'
+  /** What happens to `<link>` tags and their CSS, with the same values as `styleTags`. */
+  linkTags?: 'keep' | 'remove' | 'inline' | 'inline_keep' | 'inline_keep_uninlined'
+  /**
    * Whether to inline CSS from "style" tags.
    *
    * Sometimes HTML may include a lot of boilerplate styles, that are not applicable in every
    * scenario, and it is useful to ignore them and use `extraCss` instead.
+   *
+   * @deprecated Use `styleTags`
    */
   inlineStyleTags?: boolean
-  /** Keep "style" tags after inlining. */
+  /**
+   * Keep "style" tags after inlining.
+   *
+   * @deprecated Use `styleTags`
+   */
   keepStyleTags?: boolean
-  /** Keep "link" tags after inlining. */
+  /**
+   * Keep "link" tags after inlining.
+   *
+   * @deprecated Use `linkTags`
+   */
   keepLinkTags?: boolean
   /** Keep "at-rules" after inlining. */
   keepAtRules?: boolean
@@ -60,7 +78,11 @@ export interface InlineOptions {
   minifyCss?: boolean
   /** Used for loading external stylesheets via relative URLs. */
   baseUrl?: string
-  /** Whether remote stylesheets should be loaded or not. */
+  /**
+   * Whether remote stylesheets should be loaded or not.
+   *
+   * @deprecated Use `linkTags`
+   */
   loadRemoteStylesheets?: boolean
   /** Additional CSS to inline. */
   extraCss?: string
@@ -69,7 +91,11 @@ export interface InlineOptions {
    * It can improve performance when you have an estimate of the number of nodes in your HTML document.
    */
   preallocateNodeCapacity?: number
-  /** Remove selectors that were successfully inlined from inline `<style>` blocks. */
+  /**
+   * Remove selectors that were successfully inlined from inline `<style>` blocks.
+   *
+   * @deprecated Use `styleTags`
+   */
   removeInlinedSelectors?: boolean
   /**
    * Add HTML attributes that repeat inlined CSS, such as `bgcolor` and `align`, for email

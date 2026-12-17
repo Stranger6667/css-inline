@@ -108,6 +108,10 @@ static void test_every_option_settable(void) {
          CSS_RESULT_OK);
   assert(css_inliner_options_set_rewrite_urls_against(options, NULL) ==
          CSS_RESULT_OK);
+  assert(css_inliner_options_set_style_tags(options, "inline") ==
+         CSS_RESULT_OK);
+  assert(css_inliner_options_set_link_tags(options, "inline") ==
+         CSS_RESULT_OK);
   CssInliner *inliner = NULL;
   assert(css_inliner_new(options, &inliner) == CSS_RESULT_OK);
   char output[MAX_SIZE];
@@ -397,6 +401,59 @@ static void test_template_syntax(void) {
   css_inliner_options_free(options);
 }
 
+#define TAG_HANDLING_STYLE "<style>h1 { color: blue; } h1:hover { color: red; }</style>"
+#define TAG_HANDLING_LINK "<link rel=\"stylesheet\" href=\"missing.css\">"
+#define INLINED_H1 "<h1 style=\"color: blue;\">T</h1>"
+
+static void assert_style_tags(const char *value, const char *expected) {
+  char html[] = "<html><head>" TAG_HANDLING_STYLE "</head><body><h1>T</h1></body></html>";
+  CssInlinerOptions *options = css_inliner_options_new();
+  assert(css_inliner_options_set_style_tags(options, value) == CSS_RESULT_OK);
+  char output[MAX_SIZE];
+  assert(css_inline_to(options, html, output, sizeof(output)) == CSS_RESULT_OK);
+  assert(strcmp(output, expected) == 0);
+  css_inliner_options_free(options);
+}
+
+static void test_style_tags(void) {
+  assert_style_tags("keep", "<html><head>" TAG_HANDLING_STYLE "</head><body><h1>T</h1></body></html>");
+  assert_style_tags("remove", "<html><head></head><body><h1>T</h1></body></html>");
+  assert_style_tags("inline", "<html><head></head><body>" INLINED_H1 "</body></html>");
+  assert_style_tags("inline_keep", "<html><head>" TAG_HANDLING_STYLE "</head><body>" INLINED_H1 "</body></html>");
+  assert_style_tags("inline_keep_uninlined", "<html><head><style>h1:hover { color: red; }</style></head><body>" INLINED_H1 "</body></html>");
+}
+
+static void assert_link_tags(const char *value, const char *expected) {
+  char html[] = "<html><head>" TAG_HANDLING_LINK "</head><body><h1>T</h1></body></html>";
+  CssInlinerOptions *options = css_inliner_options_new();
+  assert(css_inliner_options_set_link_tags(options, value) == CSS_RESULT_OK);
+  char output[MAX_SIZE];
+  assert(css_inline_to(options, html, output, sizeof(output)) == CSS_RESULT_OK);
+  assert(strcmp(output, expected) == 0);
+  css_inliner_options_free(options);
+}
+
+static void test_link_tags(void) {
+  assert_link_tags("keep", "<html><head>" TAG_HANDLING_LINK "</head><body><h1>T</h1></body></html>");
+  assert_link_tags("remove", "<html><head></head><body><h1>T</h1></body></html>");
+}
+
+static void test_invalid_tag_handling(void) {
+  char html[] = "<html><head>" TAG_HANDLING_STYLE "</head><body><h1>T</h1></body></html>";
+  CssInlinerOptions *options = css_inliner_options_new();
+  assert(css_inliner_options_set_style_tags(options, "keep") == CSS_RESULT_OK);
+  assert(css_inliner_options_set_style_tags(options, "drop") == CSS_RESULT_INVALID_TAG_HANDLING);
+  assert(css_inliner_options_set_link_tags(options, "drop") == CSS_RESULT_INVALID_TAG_HANDLING);
+  assert(css_inliner_options_set_style_tags(NULL, "keep") == CSS_RESULT_NULL_OPTIONS);
+  char output[MAX_SIZE];
+  assert(css_inline_to(options, html, output, sizeof(output)) == CSS_RESULT_OK);
+  assert(strcmp(output, html) == 0);
+  assert(css_inliner_options_set_style_tags(options, NULL) == CSS_RESULT_OK);
+  assert(css_inline_to(options, html, output, sizeof(output)) == CSS_RESULT_OK);
+  assert(strcmp(output, "<html><head></head><body>" INLINED_H1 "</body></html>") == 0);
+  css_inliner_options_free(options);
+}
+
 static void test_remove_unused_at_rules(void) {
   char html[] = "<html><head><style>@media print { h1 { color: blue; } h2 { color: red; } }</style></head><body><h1>Test</h1></body></html>";
   CssInlinerOptions *options = css_inliner_options_new();
@@ -555,6 +612,9 @@ int main(void) {
   test_resolve_css_variables();
   test_media_type();
   test_template_syntax();
+  test_style_tags();
+  test_link_tags();
+  test_invalid_tag_handling();
   test_remove_unused_at_rules();
   test_inliner_reuse_with_extra_css();
   test_inliner_fragment();

@@ -1,6 +1,6 @@
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     use core::fmt;
-    use css_inline::{CssInliner, InlineOptions, TemplateSyntax, Url};
+    use css_inline::{CssInliner, InlineOptions, TagHandling, TemplateSyntax, Url};
     use std::{
         borrow::Cow,
         error::Error,
@@ -73,6 +73,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         keep_important: bool,
         rewrite_urls_against: Option<String>,
         template_syntax: Vec<TemplateSyntax>,
+        style_tags: Option<TagHandling>,
+        link_tags: Option<TagHandling>,
     }
 
     impl Default for ParsedArgs {
@@ -104,6 +106,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 keep_important: true,
                 rewrite_urls_against: None,
                 template_syntax: Vec::new(),
+                style_tags: None,
+                link_tags: None,
             }
         }
     }
@@ -136,6 +140,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             match arg {
                 Short('h') | Long("help") => parsed.help = true,
                 Short('v' | 'V') | Long("version") => parsed.version = true,
+                Long("style-tags") => {
+                    parsed.style_tags = Some(parse_value(parser.value()?, "style-tags")?);
+                }
+                Long("link-tags") => {
+                    parsed.link_tags = Some(parse_value(parser.value()?, "link-tags")?);
+                }
                 Long("keep-style-tags") => parsed.keep_style_tags = true,
                 Long("keep-link-tags") => parsed.keep_link_tags = true,
                 Long("keep-at-rules") => parsed.keep_at_rules = true,
@@ -255,15 +265,28 @@ ARGS:
 
 OPTIONS:
 
+    --style-tags <VALUE>
+        What happens to "style" tags and their CSS: `keep` (do not inline, keep the tags),
+        `remove` (do not inline, remove the tags), `inline` (inline, remove the tags),
+        `inline_keep` (inline, keep the tags) or `inline_keep_uninlined` (inline, keep only
+        rules that cannot be inlined, such as `:hover` or `@media`). Rules from `--extra-css`
+        that cannot be inlined follow it too. The default value is `inline`.
+
+    --link-tags <VALUE>
+        What happens to "link" tags and their CSS, with the same values as `--style-tags`.
+        With `inline_keep_uninlined`, a "link" tag is replaced by a "style" tag with the rules
+        that cannot be inlined. Use `keep` or `remove` for untrusted HTML: other values load
+        stylesheets over the network or from local files. The default value is `inline`.
+
     --inline-style-tags
-        Whether to inline CSS from "style" tags. The default value is `true`. To disable inlining
-        from "style" tags use `--inline-style-tags=false`.
+        Deprecated: use `--style-tags`. Whether to inline CSS from "style" tags. The default
+        value is `true`.
 
     --keep-style-tags
-        Keep "style" tags after inlining.
+        Deprecated: use `--style-tags`. Keep "style" tags after inlining.
 
     --keep-link-tags
-        Keep "link" tags after inlining.
+        Deprecated: use `--link-tags`. Keep "link" tags after inlining.
 
     --keep-at-rules
         Keep "at-rules" after inlining.
@@ -272,7 +295,8 @@ OPTIONS:
         Minify CSS by removing trailing semicolons and spaces between properties and values.
 
     --remove-inlined-selectors
-        Remove selectors that were successfully inlined from inline <style> blocks.
+        Deprecated: use `--style-tags=inline_keep_uninlined`. Remove selectors that were
+        successfully inlined from inline <style> blocks.
 
     --remove-unused-at-rules
         Remove rules that match no element from the conditional at-rules (@media,
@@ -314,8 +338,9 @@ OPTIONS:
         and in CSS url() values to absolute URLs against this base, e.g. `https://example.com/`.
 
     --load-remote-stylesheets
-        Whether to load stylesheets from "link" tags. The default value is `true`. To disable
-        loading use `--load-remote-stylesheets=false`.
+        Deprecated: use `--link-tags`, e.g. `--link-tags=remove` for
+        `--load-remote-stylesheets=false`. Whether to load stylesheets from "link" tags.
+        The default value is `true`.
 
     --cache-size
         Set the cache size for remote stylesheets.
@@ -404,6 +429,12 @@ OPTIONS:
                 .keep_important(args.keep_important)
                 .rewrite_urls_against(rewrite_urls_against.clone())
                 .template_syntax(args.template_syntax.iter().cloned());
+            if let Some(handling) = args.style_tags {
+                options = options.style_tags(handling);
+            }
+            if let Some(handling) = args.link_tags {
+                options = options.link_tags(handling);
+            }
             {
                 options = options.cache(
                     args.cache_size

@@ -1,3 +1,4 @@
+#![allow(deprecated)]
 use std::{borrow::Cow, error::Error, io, sync::Arc};
 
 #[macro_use]
@@ -5,10 +6,13 @@ mod utils;
 
 #[cfg(feature = "stylesheet-cache")]
 use css_inline::StylesheetCache;
-use css_inline::{inline, CssInliner, InlineError, InlineOptions, TemplateSyntax, Url};
+use css_inline::{
+    inline, CssInliner, InlineError, InlineOptions, StylesheetResolver, TagHandling,
+    TemplateSyntax, Url,
+};
 #[cfg(feature = "stylesheet-cache")]
 use std::num::NonZeroUsize;
-use test_case::test_case;
+use test_case::{test_case, test_matrix};
 
 /// The messages an error reporter prints: the error and each of its sources.
 fn error_chain(error: &dyn Error) -> Vec<String> {
@@ -1623,7 +1627,7 @@ fn test_disable_cache() {
         .cache(None)
         .build();
     let debug = format!("{inliner:?}");
-    assert_eq!(debug, "CssInliner { options: InlineOptions { inline_style_tags: true, keep_style_tags: false, keep_link_tags: false, base_url: None, load_remote_stylesheets: true, cache: None, extra_css: None, preallocate_node_capacity: 32, remove_inlined_selectors: false, remove_unused_at_rules: false, css_to_attributes: false, apply_width_attributes: false, apply_height_attributes: false, resolve_css_variables: false, media_type: None, keep_classes: true, keep_ids: true, keep_important: true, rewrite_urls_against: None, template_syntax: [], .. } }");
+    assert_eq!(debug, "CssInliner { options: InlineOptions { inline_style_tags: true, keep_style_tags: false, keep_link_tags: false, base_url: None, load_remote_stylesheets: true, cache: None, extra_css: None, preallocate_node_capacity: 32, remove_inlined_selectors: false, remove_unused_at_rules: false, css_to_attributes: false, apply_width_attributes: false, apply_height_attributes: false, resolve_css_variables: false, media_type: None, keep_classes: true, keep_ids: true, keep_important: true, rewrite_urls_against: None, template_syntax: [], style_tags: None, link_tags: None, .. } }");
 }
 
 #[derive(Debug)]
@@ -5429,4 +5433,200 @@ fn template_syntax_from_name(name: &str, expected: Result<TemplateSyntax, String
             .map_err(|error| error.to_string()),
         expected
     );
+}
+
+const STYLE_DOCUMENT: &str = r#"<html><head><style>h1 { color: blue; } h1:hover { color: red; } @media (max-width: 600px) { h1 { color: green; } }</style></head><body><h1>a</h1></body></html>"#;
+const MARKED_STYLES_DOCUMENT: &str = r#"<html><head><style data-css-inline="keep">h1 { color: blue; }</style><style data-css-inline="ignore">h1 { color: red; }</style><style>h1:hover { color: green; }</style></head><body><h1>a</h1></body></html>"#;
+const MEDIA_ATTRIBUTE_DOCUMENT: &str = r#"<html><head><style media="print">h1 { color: red; }</style><style>h1 { margin: 0; }</style></head><body><h1>a</h1></body></html>"#;
+const OTHER_MEDIA_LINK_DOCUMENT: &str = r#"<html><head><link rel="stylesheet" media="print" href="print.css"><style>h1 { margin: 0; }</style></head><body><h1>a</h1></body></html>"#;
+const LINK_DOCUMENT: &str = r#"<html><head><link rel="stylesheet" href="linked.css"><style>h1 { margin: 0; } h1:hover { color: red; }</style></head><body><h1>a</h1></body></html>"#;
+
+struct LinkedStylesheet;
+
+impl StylesheetResolver for LinkedStylesheet {
+    fn retrieve(&self, _: &str) -> css_inline::Result<String> {
+        Ok(
+            "h1 { color: blue; } h1:hover { color: green; } @media print { h1 { color: black; } }"
+                .to_string(),
+        )
+    }
+}
+
+fn with_linked_stylesheet(options: InlineOptions<'_>) -> InlineOptions<'_> {
+    options
+        .resolver(Arc::new(LinkedStylesheet))
+        .extra_css("p:hover { color: gray; } @media print { p { color: black; } }")
+}
+
+#[allow(deprecated)]
+fn style_tags_with_deprecated_options(handling: TagHandling) -> InlineOptions<'static> {
+    let options = CssInliner::options();
+    match handling {
+        TagHandling::Keep => options.inline_style_tags(false).keep_style_tags(true),
+        TagHandling::Remove => options.inline_style_tags(false),
+        TagHandling::Inline => options,
+        TagHandling::InlineKeep => options.keep_style_tags(true),
+        TagHandling::InlineKeepUninlined => options.remove_inlined_selectors(true),
+        _ => unreachable!(),
+    }
+}
+
+#[allow(deprecated)]
+fn link_tags_with_deprecated_options(handling: TagHandling) -> InlineOptions<'static> {
+    let options = CssInliner::options();
+    match handling {
+        TagHandling::Keep => options.load_remote_stylesheets(false).keep_link_tags(true),
+        TagHandling::Remove => options.load_remote_stylesheets(false),
+        TagHandling::Inline => options,
+        TagHandling::InlineKeep => options.keep_link_tags(true),
+        _ => unreachable!(),
+    }
+}
+
+#[test_matrix(
+    [
+        TagHandling::Keep,
+        TagHandling::Remove,
+        TagHandling::Inline,
+        TagHandling::InlineKeep,
+        TagHandling::InlineKeepUninlined
+    ],
+    [STYLE_DOCUMENT, MARKED_STYLES_DOCUMENT, MEDIA_ATTRIBUTE_DOCUMENT, LINK_DOCUMENT],
+    [false, true]
+)]
+fn style_tags_match_deprecated_options(handling: TagHandling, html: &str, keep_at_rules: bool) {
+    let expected = with_linked_stylesheet(
+        style_tags_with_deprecated_options(handling).keep_at_rules(keep_at_rules),
+    )
+    .build()
+    .inline(html)
+    .unwrap();
+    let inlined = with_linked_stylesheet(
+        CssInliner::options()
+            .style_tags(handling)
+            .keep_at_rules(keep_at_rules),
+    )
+    .build()
+    .inline(html)
+    .unwrap();
+    assert_eq!(inlined, expected);
+}
+
+#[test_matrix(
+    [
+        TagHandling::Keep,
+        TagHandling::Remove,
+        TagHandling::Inline,
+        TagHandling::InlineKeep
+    ],
+    [STYLE_DOCUMENT, MEDIA_ATTRIBUTE_DOCUMENT, LINK_DOCUMENT, OTHER_MEDIA_LINK_DOCUMENT],
+    [false, true]
+)]
+fn link_tags_match_deprecated_options(handling: TagHandling, html: &str, keep_at_rules: bool) {
+    let expected = with_linked_stylesheet(
+        link_tags_with_deprecated_options(handling).keep_at_rules(keep_at_rules),
+    )
+    .build()
+    .inline(html)
+    .unwrap();
+    let inlined = with_linked_stylesheet(
+        CssInliner::options()
+            .link_tags(handling)
+            .keep_at_rules(keep_at_rules),
+    )
+    .build()
+    .inline(html)
+    .unwrap();
+    assert_eq!(inlined, expected);
+}
+
+#[test_case(
+    TagHandling::Inline,
+    TagHandling::InlineKeepUninlined,
+    "<style>h1:hover { color: green; } @media print { h1 { color: black; } } </style>";
+    "rules left in link stylesheets only"
+)]
+#[test_case(
+    TagHandling::InlineKeepUninlined,
+    TagHandling::Inline,
+    "<style>p:hover { color: gray; } @media print { p { color: black; } } </style><style>h1:hover { color: red; }</style>";
+    "rules left in style tags and extra css only"
+)]
+#[test_case(
+    TagHandling::InlineKeepUninlined,
+    TagHandling::InlineKeepUninlined,
+    "<style>h1:hover { color: green; } @media print { h1 { color: black; } } p:hover { color: gray; } @media print { p { color: black; } } </style><style>h1:hover { color: red; }</style>";
+    "rules left in every stylesheet"
+)]
+fn rules_left_after_inlining_follow_their_tags(
+    style_tags: TagHandling,
+    link_tags: TagHandling,
+    head: &str,
+) {
+    let inliner = with_linked_stylesheet(
+        CssInliner::options()
+            .style_tags(style_tags)
+            .link_tags(link_tags),
+    )
+    .build();
+    assert_eq!(
+        inliner.inline(LINK_DOCUMENT).unwrap(),
+        format!(
+            r#"<html><head>{head}</head><body><h1 style="margin: 0;color: blue;">a</h1></body></html>"#
+        )
+    );
+}
+
+#[test_case(CssInliner::options().style_tags(TagHandling::Inline).keep_style_tags(true); "new option first")]
+#[test_case(CssInliner::options().keep_style_tags(true).style_tags(TagHandling::Inline); "deprecated option first")]
+#[test_case(CssInliner::options().remove_inlined_selectors(true).style_tags(TagHandling::Inline); "deprecated selector removal")]
+#[allow(deprecated)]
+fn style_tags_override_deprecated_options(options: InlineOptions<'_>) {
+    assert_eq!(
+        options.build().inline(STYLE_DOCUMENT).unwrap(),
+        r#"<html><head></head><body><h1 style="color: blue;">a</h1></body></html>"#
+    );
+}
+
+#[test_case(CssInliner::options().link_tags(TagHandling::Keep).load_remote_stylesheets(true); "new option first")]
+#[test_case(CssInliner::options().load_remote_stylesheets(true).link_tags(TagHandling::Keep); "deprecated option first")]
+#[allow(deprecated)]
+fn link_tags_override_deprecated_options(options: InlineOptions<'_>) {
+    assert_eq!(
+        with_linked_stylesheet(options)
+            .build()
+            .inline(LINK_DOCUMENT)
+            .unwrap(),
+        r#"<html><head><link rel="stylesheet" href="linked.css"></head><body><h1 style="margin: 0;">a</h1></body></html>"#
+    );
+}
+
+#[test_case("keep", Ok(TagHandling::Keep))]
+#[test_case("remove", Ok(TagHandling::Remove))]
+#[test_case("inline", Ok(TagHandling::Inline))]
+#[test_case("inline_keep", Ok(TagHandling::InlineKeep))]
+#[test_case("inline_keep_uninlined", Ok(TagHandling::InlineKeepUninlined))]
+#[test_case("inline-keep", Err("unknown tag handling `inline-keep`, expected one of: keep, remove, inline, inline_keep, inline_keep_uninlined".to_string()))]
+fn tag_handling_from_name(name: &str, expected: Result<TagHandling, String>) {
+    assert_eq!(
+        name.parse::<TagHandling>()
+            .map_err(|error| error.to_string()),
+        expected
+    );
+}
+
+#[test]
+fn keep_at_rules_with_rules_left_in_link_stylesheets() {
+    let expected = CssInliner::options()
+        .keep_at_rules(true)
+        .build()
+        .inline(STYLE_DOCUMENT)
+        .unwrap();
+    let inlined = CssInliner::options()
+        .keep_at_rules(true)
+        .link_tags(TagHandling::InlineKeepUninlined)
+        .build()
+        .inline(STYLE_DOCUMENT)
+        .unwrap();
+    assert_eq!(inlined, expected);
 }

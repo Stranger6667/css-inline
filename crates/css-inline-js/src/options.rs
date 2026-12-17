@@ -73,8 +73,21 @@ fn template_syntax(
     Ok(syntax)
 }
 
+/// What happens to `<style>` or `<link>` tags, from its name.
+fn tag_handling(
+    name: Option<String>,
+) -> std::result::Result<Option<css_inline::TagHandling>, JsError> {
+    name.map(|name| {
+        name.parse()
+            .map_err(|error: css_inline::ParseTagHandlingError| generic_failure(&error.to_string()))
+    })
+    .transpose()
+}
+
 /// Names of the `Options` fields as written in JavaScript.
 const OPTION_NAMES: &[&str] = &[
+    "styleTags",
+    "linkTags",
     "inlineStyleTags",
     "keepStyleTags",
     "keepLinkTags",
@@ -128,14 +141,34 @@ pub struct StylesheetCache {
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Debug, Default)]
 pub struct Options {
+    /// What happens to `<style>` tags and their CSS: `keep`, `remove`, `inline` (default),
+    /// `inline_keep`, or `inline_keep_uninlined` to keep only the rules that cannot be inlined,
+    /// such as `:hover` or `@media`.
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        napi(ts_type = "'keep' | 'remove' | 'inline' | 'inline_keep' | 'inline_keep_uninlined'")
+    )]
+    pub style_tags: Option<String>,
+    /// What happens to `<link>` tags and their CSS, with the same values as `styleTags`.
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        napi(ts_type = "'keep' | 'remove' | 'inline' | 'inline_keep' | 'inline_keep_uninlined'")
+    )]
+    pub link_tags: Option<String>,
     /// Whether to inline CSS from "style" tags.
     ///
     /// Sometimes HTML may include a lot of boilerplate styles, that are not applicable in every
     /// scenario, and it is useful to ignore them and use `extraCss` instead.
+    ///
+    /// @deprecated Use `styleTags`
     pub inline_style_tags: Option<bool>,
     /// Keep "style" tags after inlining.
+    ///
+    /// @deprecated Use `styleTags`
     pub keep_style_tags: Option<bool>,
     /// Keep "link" tags after inlining.
+    ///
+    /// @deprecated Use `linkTags`
     pub keep_link_tags: Option<bool>,
     /// Keep "at-rules" after inlining.
     pub keep_at_rules: Option<bool>,
@@ -144,6 +177,8 @@ pub struct Options {
     /// Used for loading external stylesheets via relative URLs.
     pub base_url: Option<String>,
     /// Whether remote stylesheets should be loaded or not.
+    ///
+    /// @deprecated Use `linkTags`
     pub load_remote_stylesheets: Option<bool>,
     /// Additional CSS to inline.
     pub extra_css: Option<String>,
@@ -151,6 +186,8 @@ pub struct Options {
     /// It can improve performance when you have an estimate of the number of nodes in your HTML document.
     pub preallocate_node_capacity: Option<u32>,
     /// Remove selectors that were successfully inlined from inline `<style>` blocks.
+    ///
+    /// @deprecated Use `styleTags`
     pub remove_inlined_selectors: Option<bool>,
     /// Add HTML attributes that repeat inlined CSS, such as `bgcolor` and `align`, for email
     /// clients that ignore it.
@@ -342,6 +379,12 @@ impl TryFrom<Options> for css_inline::InlineOptions<'_> {
                 value.template_syntax,
                 value.template_delimiters,
             )?);
+        if let Some(handling) = tag_handling(value.style_tags)? {
+            options = options.style_tags(handling);
+        }
+        if let Some(handling) = tag_handling(value.link_tags)? {
+            options = options.link_tags(handling);
+        }
         Ok(options)
     }
 }

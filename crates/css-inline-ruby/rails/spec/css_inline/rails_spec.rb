@@ -200,6 +200,22 @@ RSpec.describe CSSInline::Rails do
       expect { described_class.inline(html) }.not_to raise_error
     end
 
+    it "warns about no deprecated option with the default config" do
+      # A configuration no other example uses, so the inliner is built here
+      described_class.config[:inline_options] = {extra_css: "/* deprecation check */"}
+
+      expect { described_class.inline(linked_html("https://fonts.example.com/font.css")) }
+        .not_to output(/deprecated/).to_stderr
+    end
+
+    it "keeps link tags with keep_link_tags: true" do
+      described_class.config[:inline_options] = {keep_link_tags: true}
+      described_class.config[:strategies] = []
+
+      expect(described_class.inline(linked_html("https://fonts.example.com/font.css")))
+        .to include('href="https://fonts.example.com/font.css"')
+    end
+
     describe "with url_options" do
       let(:html) { '<a href="/a">A</a><img src="images/logo.png">' }
 

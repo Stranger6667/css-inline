@@ -1,5 +1,5 @@
 use core::fmt;
-use css_inline::{CssInliner, StylesheetCache, TemplateSyntax};
+use css_inline::{CssInliner, StylesheetCache, TagHandling, TemplateSyntax};
 use jni::{
     Env, EnvUnowned,
     errors::{ErrorPolicy, Result as JNIResult},
@@ -184,6 +184,8 @@ fn build_inliner(env: &mut Env, cfg: &JObject) -> Result<CssInliner<'static>, Er
     let rewrite_urls_against = env.get_string_field_opt(cfg, jni_str!("rewriteUrlsAgainst"))?;
     let template_syntax = get_string_array_field(env, cfg, jni_str!("templateSyntax"))?;
     let template_delimiters = get_string_array_field(env, cfg, jni_str!("templateDelimiters"))?;
+    let style_tags = env.get_string_field_opt(cfg, jni_str!("styleTags"))?;
+    let link_tags = env.get_string_field_opt(cfg, jni_str!("linkTags"))?;
     #[allow(deprecated)]
     let mut builder = CssInliner::options()
         .inline_style_tags(inline_style_tags)
@@ -219,6 +221,20 @@ fn build_inliner(env: &mut Env, cfg: &JObject) -> Result<CssInliner<'static>, Er
                         .map(|[start, end]| TemplateSyntax::custom(start.as_str(), end.as_str())),
                 ),
         );
+
+    if let Some(name) = style_tags {
+        builder = builder.style_tags(
+            name.parse::<TagHandling>()
+                .expect("Names come from the `TagHandling` enum"),
+        );
+    }
+
+    if let Some(name) = link_tags {
+        builder = builder.link_tags(
+            name.parse::<TagHandling>()
+                .expect("Names come from the `TagHandling` enum"),
+        );
+    }
 
     if let Some(url) = base_url {
         builder = builder.base_url(parse_url("baseUrl", url)?);

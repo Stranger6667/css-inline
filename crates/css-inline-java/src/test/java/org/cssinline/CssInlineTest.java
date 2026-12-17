@@ -10,7 +10,11 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 class CssInlineTest {
 
@@ -285,6 +289,43 @@ class CssInlineTest {
       CssInlineConfig cfg = new CssInlineConfig.Builder().setMediaType("print").build();
 
       assertEquals("<html><head></head><body><h1 style=\"color: red;\">Test</h1></body></html>", CssInline.inline(html, cfg));
+  }
+
+  private static final String TAG_HANDLING_STYLE = "<style>h1 { color: blue; } h1:hover { color: red; }</style>";
+  private static final String TAG_HANDLING_LINK = "<link rel=\"stylesheet\" href=\"missing.css\">";
+  private static final String INLINED_H1 = "<h1 style=\"color: blue;\">T</h1>";
+
+  static Stream<Arguments> styleTagsCases() {
+      return Stream.of(
+              Arguments.of(TagHandling.KEEP, TAG_HANDLING_STYLE, "<h1>T</h1>"),
+              Arguments.of(TagHandling.REMOVE, "", "<h1>T</h1>"),
+              Arguments.of(TagHandling.INLINE, "", INLINED_H1),
+              Arguments.of(TagHandling.INLINE_KEEP, TAG_HANDLING_STYLE, INLINED_H1),
+              Arguments.of(TagHandling.INLINE_KEEP_UNINLINED, "<style>h1:hover { color: red; }</style>", INLINED_H1));
+  }
+
+  @ParameterizedTest
+  @MethodSource("styleTagsCases")
+  void styleTags(TagHandling handling, String head, String body) {
+      String html = "<html><head>" + TAG_HANDLING_STYLE + "</head><body><h1>T</h1></body></html>";
+
+      CssInlineConfig cfg = new CssInlineConfig.Builder().setStyleTags(handling).build();
+
+      assertEquals("<html><head>" + head + "</head><body>" + body + "</body></html>", CssInline.inline(html, cfg));
+  }
+
+  static Stream<Arguments> linkTagsCases() {
+      return Stream.of(Arguments.of(TagHandling.KEEP, TAG_HANDLING_LINK), Arguments.of(TagHandling.REMOVE, ""));
+  }
+
+  @ParameterizedTest
+  @MethodSource("linkTagsCases")
+  void linkTags(TagHandling handling, String head) {
+      String html = "<html><head>" + TAG_HANDLING_LINK + "</head><body><h1>T</h1></body></html>";
+
+      CssInlineConfig cfg = new CssInlineConfig.Builder().setLinkTags(handling).build();
+
+      assertEquals("<html><head>" + head + "</head><body><h1>T</h1></body></html>", CssInline.inline(html, cfg));
   }
 
   @Test

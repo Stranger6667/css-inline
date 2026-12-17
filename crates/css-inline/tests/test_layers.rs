@@ -1,3 +1,4 @@
+#![allow(deprecated)]
 #[macro_use]
 mod utils;
 

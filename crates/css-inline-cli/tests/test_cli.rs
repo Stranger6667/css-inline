@@ -483,6 +483,41 @@ pub mod tests {
             .stdout("<html><head><style>h2 { color: red; }</style></head><body><h1 style=\"color: blue;\">Test</h1></body></html>");
     }
 
+    #[test_case("keep", r#"<html><head><style>h1 { color: blue; } h1:hover { color: red; }</style></head><body><h1>T</h1></body></html>"#; "keep")]
+    #[test_case("remove", "<html><head></head><body><h1>T</h1></body></html>"; "remove")]
+    #[test_case("inline", r#"<html><head></head><body><h1 style="color: blue;">T</h1></body></html>"#; "inline")]
+    #[test_case("inline_keep", r#"<html><head><style>h1 { color: blue; } h1:hover { color: red; }</style></head><body><h1 style="color: blue;">T</h1></body></html>"#; "inline_keep")]
+    #[test_case("inline_keep_uninlined", r#"<html><head><style>h1:hover { color: red; }</style></head><body><h1 style="color: blue;">T</h1></body></html>"#; "inline_keep_uninlined")]
+    fn style_tags(value: &str, expected: &str) {
+        css_inline()
+            .write_stdin(r#"<html><head><style>h1 { color: blue; } h1:hover { color: red; }</style></head><body><h1>T</h1></body></html>"#)
+            .arg(format!("--style-tags={value}"))
+            .assert()
+            .success()
+            .stdout(expected.to_string());
+    }
+
+    #[test_case("keep", r#"<html><head><link rel="stylesheet" href="missing.css"></head><body><h1>T</h1></body></html>"#; "keep")]
+    #[test_case("remove", "<html><head></head><body><h1>T</h1></body></html>"; "remove")]
+    fn link_tags(value: &str, expected: &str) {
+        css_inline()
+            .write_stdin(r#"<html><head><link rel="stylesheet" href="missing.css"></head><body><h1>T</h1></body></html>"#)
+            .arg(format!("--link-tags={value}"))
+            .assert()
+            .success()
+            .stdout(expected.to_string());
+    }
+
+    #[test_case("style-tags")]
+    #[test_case("link-tags")]
+    fn unknown_tag_handling(flag: &str) {
+        css_inline()
+            .arg(format!("--{flag}=drop"))
+            .assert()
+            .code(2)
+            .stderr(format!("Failed to parse value 'drop' for flag '{flag}': unknown tag handling `drop`, expected one of: keep, remove, inline, inline_keep, inline_keep_uninlined\n"));
+    }
+
     #[test]
     fn keep_classes() {
         css_inline()
