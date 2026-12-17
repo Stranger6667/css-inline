@@ -497,7 +497,6 @@ impl CssBuffer {
     }
 }
 
-/// Rewrite the `<style>` blocks to what remains after inlining; whether any of them keeps content.
 /// Style rules that were not inlined, rendered per chunk and keyed by their offset in the
 /// combined CSS.
 fn rule_leftovers<'i>(
@@ -547,6 +546,7 @@ fn rule_leftovers<'i>(
         .collect()
 }
 
+/// Rewrite the `<style>` blocks to what remains after inlining.
 fn apply_selector_cleanup<'i>(
     state: &SelectorCleanupState<'i>,
     leftovers: Vec<Vec<(usize, String)>>,
@@ -554,8 +554,7 @@ fn apply_selector_cleanup<'i>(
     requested_keep_style_tags: bool,
     kept: &KeptCss<'_, 'i>,
     spans: &[Span<'i>],
-) -> bool {
-    let mut keeps_content = false;
+) {
     for (chunk, items) in state.chunks.iter().zip(leftovers) {
         let Some(node_id) = chunk.style_node else {
             continue;
@@ -565,10 +564,9 @@ fn apply_selector_cleanup<'i>(
             handle_empty_remainder(document, chunk, requested_keep_style_tags);
             continue;
         }
-        keeps_content = true;
         overwrite_style_node(document, node_id, &rules);
+        document.keep_stylesheet(node_id);
     }
-    keeps_content
 }
 
 fn handle_empty_remainder(
@@ -1543,7 +1541,6 @@ impl<'a> CssInliner<'a> {
                 // Which means that they will fall into this category and will be ignored
             }
         }
-        let mut keep_style_tags = self.options.keep_style_tags;
         let mut at_rules = None;
         if self.options.keep_at_rules || selector_cleanup_state.is_some() {
             let mut rewritten = FxHashMap::default();
@@ -1621,7 +1618,7 @@ impl<'a> CssInliner<'a> {
                 }
             }
             if let Some(state) = selector_cleanup_state.as_ref() {
-                keep_style_tags |= apply_selector_cleanup(
+                apply_selector_cleanup(
                     state,
                     leftovers,
                     &mut document,
@@ -1634,7 +1631,7 @@ impl<'a> CssInliner<'a> {
         document.serialize(
             target,
             styles,
-            keep_style_tags,
+            self.options.keep_style_tags,
             self.options.keep_link_tags,
             self.options.minify_css,
             at_rules.as_ref(),

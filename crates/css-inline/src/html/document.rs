@@ -258,6 +258,11 @@ impl<'i> Document<'i> {
         filter(&mut self.linked_stylesheets, keep_links);
     }
 
+    /// Keep this `style` node in the output whatever the `keep_style_tags` option says.
+    pub(crate) fn keep_stylesheet(&mut self, node: NodeId) {
+        self.kept_stylesheets.push(node);
+    }
+
     /// Whether this `style` or `link` node is kept as written.
     pub(crate) fn is_kept_stylesheet(&self, node: NodeId) -> bool {
         self.kept_stylesheets.contains(&node)
