@@ -372,23 +372,16 @@ impl TryFrom<Options> for css_inline::InlineOptions<'_> {
         };
         #[allow(deprecated)]
         let mut options = css_inline::InlineOptions::default()
-            .inline_style_tags(value.inline_style_tags.unwrap_or(true))
-            .keep_style_tags(value.keep_style_tags.unwrap_or(false))
-            .keep_link_tags(value.keep_link_tags.unwrap_or(false))
-            .keep_at_rules(value.keep_at_rules.unwrap_or(false))
             .minify_css(value.minify_css.unwrap_or(false))
             .base_url(parse_url(value.base_url)?)
-            .load_remote_stylesheets(value.load_remote_stylesheets.unwrap_or(true))
             .extra_css(value.extra_css.map(Cow::Owned))
             .preallocate_node_capacity(preallocate_node_capacity)
             .resolver(resolver)
-            .remove_inlined_selectors(value.remove_inlined_selectors.unwrap_or(false))
             .css_to_attributes(value.css_to_attributes.unwrap_or(false))
             .apply_width_attributes(value.apply_width_attributes.unwrap_or(false))
             .apply_height_attributes(value.apply_height_attributes.unwrap_or(false))
             .resolve_css_variables(value.resolve_css_variables.unwrap_or(false))
             .keep_classes(value.keep_classes.unwrap_or(true))
-            .remove_unused_at_rules(value.remove_unused_at_rules.unwrap_or(false))
             .keep_ids(value.keep_ids.unwrap_or(true))
             .keep_important(value.keep_important.unwrap_or(true))
             .rewrite_urls_against(parse_base_url(value.rewrite_urls_against)?);
@@ -398,6 +391,30 @@ impl TryFrom<Options> for css_inline::InlineOptions<'_> {
                 value.template_syntax,
                 value.template_delimiters,
             )?);
+        #[allow(deprecated)]
+        {
+            if let Some(enabled) = value.inline_style_tags {
+                options = options.inline_style_tags(enabled);
+            }
+            if let Some(enabled) = value.keep_style_tags {
+                options = options.keep_style_tags(enabled);
+            }
+            if let Some(enabled) = value.keep_link_tags {
+                options = options.keep_link_tags(enabled);
+            }
+            if let Some(enabled) = value.keep_at_rules {
+                options = options.keep_at_rules(enabled);
+            }
+            if let Some(enabled) = value.load_remote_stylesheets {
+                options = options.load_remote_stylesheets(enabled);
+            }
+            if let Some(enabled) = value.remove_inlined_selectors {
+                options = options.remove_inlined_selectors(enabled);
+            }
+            if let Some(enabled) = value.remove_unused_at_rules {
+                options = options.remove_unused_at_rules(enabled);
+            }
+        }
         if let Some(handling) = tag_handling(value.style_tags)? {
             options = options.style_tags(handling);
         }

@@ -163,6 +163,7 @@ fn main() -> css_inline::Result<()> {
 - `Network`: fetching a stylesheet failed
 - `Io`: reading a stylesheet failed, or writing to the `std::io::Write` target of `inline_to` / `inline_fragment_to` failed
 - `UnsupportedFragmentOption`: `keep_at_rules` is enabled in fragment inlining
+- `ConflictingOptions`: an option that `style_tags`, `link_tags` or `keep_uninlined_css` replace, such as `keep_at_rules`, contradicts them
 
 A stylesheet that fails to load aborts inlining with an error. Inside a `style` tag or stylesheet, `css-inline` skips rules with invalid or unsupported selectors and inlines the rest.
 

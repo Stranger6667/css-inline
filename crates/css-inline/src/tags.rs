@@ -17,6 +17,16 @@ pub enum TagHandling {
     Inline,
 }
 
+impl TagHandling {
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            TagHandling::Keep => "keep",
+            TagHandling::Remove => "remove",
+            TagHandling::Inline => "inline",
+        }
+    }
+}
+
 /// Error for a [`TagHandling`] name that does not exist.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ParseTagHandlingError(String);
@@ -68,6 +78,18 @@ pub enum KeepUninlinedCss {
     All,
     /// At-rules and every rule that was not inlined, without rules that match no element.
     Used,
+}
+
+impl KeepUninlinedCss {
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            KeepUninlinedCss::None => "none",
+            KeepUninlinedCss::AtRules => "at_rules",
+            KeepUninlinedCss::UsedAtRules => "used_at_rules",
+            KeepUninlinedCss::All => "all",
+            KeepUninlinedCss::Used => "used",
+        }
+    }
 }
 
 /// Error for a [`KeepUninlinedCss`] name that does not exist.

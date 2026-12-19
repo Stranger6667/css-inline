@@ -43,6 +43,7 @@ impl InlineError {
             css_inline::InlineError::Io(_) => "Io",
             css_inline::InlineError::Network { .. } => "Network",
             css_inline::InlineError::UnsupportedFragmentOption => "UnsupportedFragmentOption",
+            css_inline::InlineError::ConflictingOptions { .. } => "ConflictingOptions",
             _ => unreachable!("every `InlineError` variant has an error code"),
         }
     }

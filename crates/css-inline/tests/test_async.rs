@@ -1,7 +1,7 @@
 #![cfg(feature = "async")]
 #![allow(deprecated)]
 use css_inline::{
-    CssInliner, InlineError, RetrieveFuture, StylesheetResolver, TemplateSyntax, Url,
+    CssInliner, InlineError, RetrieveFuture, StylesheetResolver, TagHandling, TemplateSyntax, Url,
 };
 use std::sync::{
     atomic::{AtomicUsize, Ordering},
@@ -174,6 +174,19 @@ async fn skips_fetching_when_remote_stylesheets_are_disabled() {
         .resolver(resolver.clone())
         .build();
     inliner.inline_async(HTML).await.expect("Inlining failed");
+    assert_eq!(resolver.hits.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn conflicting_options_fail_before_fetching() {
+    let resolver = Arc::new(Counting::default());
+    let inliner = CssInliner::options()
+        .load_remote_stylesheets(true)
+        .link_tags(TagHandling::Keep)
+        .resolver(resolver.clone())
+        .build();
+    let error = inliner.inline_async(HTML).await.expect_err("Should fail");
+    assert!(matches!(error, InlineError::ConflictingOptions { .. }));
     assert_eq!(resolver.hits.load(Ordering::SeqCst), 0);
 }
 

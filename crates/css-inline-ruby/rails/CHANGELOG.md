@@ -10,6 +10,8 @@
 ### Changed
 
 - Default `keep_at_rules: true` to `keep_uninlined_css: "at_rules"`: a `<style>` block keeps its `@media` rules in place, and those of linked stylesheets go into a `<style>` block at the end of `<head>`. Set `keep_uninlined_css` in `inline_options` to choose another value.
+- `keep_style_tags: true` to keep in its `<style>` block only the rules that were not inlined, as `keep_uninlined_css: "all"` does.
+- `keep_link_tags: true` without `link_tags` to an `ArgumentError`, as no value both keeps a `<link>` and inlines its stylesheet. Set `link_tags: "keep"` to keep the tag or `link_tags: "inline"` to inline the stylesheet.
 
 ## [0.28.0] - 2026-12-14
 

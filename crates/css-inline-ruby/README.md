@@ -273,6 +273,8 @@ Every error raised by inlining is a `CSSInline::InlineError`, a `StandardError` 
 - `CSSInline::UnsupportedFragmentOptionError`: `keep_at_rules: true` with fragment inlining
 - `CSSInline::InvalidUrlError`: invalid `base_url` or `rewrite_urls_against`
 
+An option that `style_tags`, `link_tags` or `keep_uninlined_css` replace, such as `keep_at_rules`, raises `ArgumentError` when it contradicts them.
+
 ```ruby
 require 'css_inline'
 

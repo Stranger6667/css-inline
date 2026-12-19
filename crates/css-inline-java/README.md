@@ -175,6 +175,8 @@ Inlining methods throw `org.cssinline.CssInlineException` (a `RuntimeException`)
 - `UnsupportedFragmentOptionException`: `setKeepAtRules(true)` with fragment inlining
 - `InvalidUrlException`: invalid `setBaseUrl` or `setRewriteUrlsAgainst` value; it passes `build()` and fails here
 
+An option that `setStyleTags`, `setLinkTags` or `setKeepUninlinedCss` replace, such as `setKeepAtRules`, throws `IllegalArgumentException` when it contradicts them.
+
 ### HTML Fragments
 
 `CssInline.inlineFragment(fragment, css)` applies CSS to an HTML snippet that has no document structure. The `css` argument is required; `inlineFragment(fragment, css, config)` also takes a config. The output contains only the fragment markup: if the input has `<html>`, `<head>` or `<body>` tags, the output removes the tags and keeps their contents. Use `CssInline.inline` to keep the full document:

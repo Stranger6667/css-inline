@@ -16,6 +16,7 @@
 - `--style-tags` and `--link-tags` CLI options to choose what happens to `<style>` and `<link>` tags and their CSS.
 - `keep_uninlined_css` option to choose which CSS that was not inlined stays in the output, such as `@media` or `:hover` rules.
 - `--keep-uninlined-css` CLI option to choose which CSS that was not inlined stays in the output.
+- `InlineError::ConflictingOptions` for options that `style_tags`, `link_tags` or `keep_uninlined_css` replace, such as `keep_at_rules`, set to values that contradict them.
 
 ### Changed
 

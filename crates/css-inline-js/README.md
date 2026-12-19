@@ -217,6 +217,7 @@ Set `linkTags: "remove"` or `linkTags: "keep"` to skip loading all `link` tags.
 - `Network`: a remote stylesheet cannot be loaded
 - `UnsupportedFragmentOption`: `keepAtRules: true` with fragment inlining
 - `InvalidUrl`: invalid `baseUrl` or `rewriteUrlsAgainst`
+- `ConflictingOptions`: an option that `styleTags`, `linkTags` or `keepUninlinedCss` replace, such as `keepAtRules`, contradicts them
 
 ```javascript
 try {

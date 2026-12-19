@@ -437,6 +437,25 @@ h2 { color: red; }
     expect { CSSInline::CSSInliner.new.inline(tag_handling_html) }.not_to output.to_stderr
   end
 
+  keep_at_rules_html = '<html><head><style>h1 { color: blue; } @media (max-width: 600px) { h1 { color: red; } }</style></head><body><h1>T</h1></body></html>'
+
+  it 'Keeps at-rules in a new style tag without the new options' do
+    expect(CSSInline.inline(keep_at_rules_html, keep_at_rules: true)).to eq('<html><head><style>@media (max-width: 600px) { h1 { color: red; } } </style></head><body><h1 style="color: blue;">T</h1></body></html>')
+  end
+
+  it 'Resolves keep_at_rules with the new options' do
+    expect(CSSInline.inline(keep_at_rules_html, keep_at_rules: true, style_tags: 'inline')).to eq(CSSInline.inline(keep_at_rules_html, keep_uninlined_css: 'at_rules'))
+  end
+
+  [
+    [{ keep_at_rules: false, keep_uninlined_css: 'at_rules' }, '`keep_at_rules=false` conflicts with `keep_uninlined_css="at_rules"`; remove `keep_at_rules`'],
+    [{ keep_link_tags: true, style_tags: 'inline' }, '`keep_link_tags=true` without `load_remote_stylesheets=false` needs `link_tags`: "inline" loads the stylesheet and removes the `<link>`, "keep" keeps the `<link>` without loading it']
+  ].each do |options, message|
+    it "Rejects #{options.keys.first} conflicting with #{options.keys.last}" do
+      expect { CSSInline.inline(keep_at_rules_html, **options) }.to raise_error(ArgumentError, message)
+    end
+  end
+
   it 'Removes unused rules from kept at-rules' do
     html = '<html><head><style>@media print { h1 { color: blue; } h2 { color: red; } }</style></head><body><h1>Test</h1></body></html>'
     inliner = CSSInline::CSSInliner.new(keep_at_rules: true, remove_unused_at_rules: true)

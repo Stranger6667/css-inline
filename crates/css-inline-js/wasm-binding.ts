@@ -76,6 +76,7 @@ export type ErrorCode =
   | "Io"
   | "Network"
   | "UnsupportedFragmentOption"
+  | "ConflictingOptions"
   | "InvalidUrl";
 
 export function version(): string {

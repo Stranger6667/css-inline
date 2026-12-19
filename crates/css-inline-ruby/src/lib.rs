@@ -308,13 +308,8 @@ fn parse_options<Req>(
     }
     #[allow(deprecated)]
     let mut options = rust_inline::InlineOptions::default()
-        .inline_style_tags(kwargs.inline_style_tags.unwrap_or(true))
-        .keep_style_tags(kwargs.keep_style_tags.unwrap_or(false))
-        .keep_link_tags(kwargs.keep_link_tags.unwrap_or(false))
-        .keep_at_rules(kwargs.keep_at_rules.unwrap_or(false))
         .minify_css(kwargs.minify_css.unwrap_or(false))
         .base_url(parse_url(kwargs.base_url)?)
-        .load_remote_stylesheets(kwargs.load_remote_stylesheets.unwrap_or(true))
         .cache(
             kwargs
                 .cache
@@ -322,18 +317,40 @@ fn parse_options<Req>(
         )
         .extra_css(kwargs.extra_css.map(Cow::Owned))
         .preallocate_node_capacity(kwargs.preallocate_node_capacity.unwrap_or(32))
-        .remove_inlined_selectors(kwargs.remove_inlined_selectors.unwrap_or(false))
         .css_to_attributes(kwargs.css_to_attributes.unwrap_or(false))
         .apply_width_attributes(kwargs.apply_width_attributes.unwrap_or(false))
         .apply_height_attributes(kwargs.apply_height_attributes.unwrap_or(false))
         .resolve_css_variables(kwargs.resolve_css_variables.unwrap_or(false))
         .keep_classes(kwargs.keep_classes.unwrap_or(true))
-        .remove_unused_at_rules(kwargs.remove_unused_at_rules.unwrap_or(false))
         .keep_ids(kwargs.keep_ids.unwrap_or(true))
         .keep_important(kwargs.keep_important.unwrap_or(true))
         .rewrite_urls_against(parse_base_url(kwargs.rewrite_urls_against)?)
         .media_type(kwargs.media_type.map(Cow::Owned))
         .template_syntax(kwargs.template_syntax);
+    #[allow(deprecated)]
+    {
+        if let Some(enabled) = kwargs.inline_style_tags {
+            options = options.inline_style_tags(enabled);
+        }
+        if let Some(enabled) = kwargs.keep_style_tags {
+            options = options.keep_style_tags(enabled);
+        }
+        if let Some(enabled) = kwargs.keep_link_tags {
+            options = options.keep_link_tags(enabled);
+        }
+        if let Some(enabled) = kwargs.keep_at_rules {
+            options = options.keep_at_rules(enabled);
+        }
+        if let Some(enabled) = kwargs.load_remote_stylesheets {
+            options = options.load_remote_stylesheets(enabled);
+        }
+        if let Some(enabled) = kwargs.remove_inlined_selectors {
+            options = options.remove_inlined_selectors(enabled);
+        }
+        if let Some(enabled) = kwargs.remove_unused_at_rules {
+            options = options.remove_unused_at_rules(enabled);
+        }
+    }
     if let Some(handling) = kwargs.style_tags {
         options = options.style_tags(handling);
     }
@@ -449,6 +466,9 @@ struct InlineErrorWrapper(rust_inline::InlineError);
 impl From<InlineErrorWrapper> for magnus::Error {
     fn from(error: InlineErrorWrapper) -> Self {
         let ruby = Ruby::get().expect("Always called from a Ruby thread");
+        if let rust_inline::InlineError::ConflictingOptions { .. } = error.0 {
+            return magnus::Error::new(ruby.exception_arg_error(), error.0.to_string());
+        }
         let class = match error.0 {
             rust_inline::InlineError::MissingStylesheet { .. } => &MISSING_STYLESHEET_ERROR,
             rust_inline::InlineError::Io(_) => &IO_ERROR,

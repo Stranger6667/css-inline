@@ -351,6 +351,40 @@ class CssInlineTest {
       assertEquals("<html><head>" + head + "</head><body>" + INLINED_H1 + "</body></html>", CssInline.inline(html, cfg));
   }
 
+  static final String KEEP_AT_RULES_HTML = "<html><head><style>h1 { color: blue; } @media (max-width: 600px) { h1 { color: red; } }</style></head><body><h1>T</h1></body></html>";
+
+  @Test
+  void keepAtRulesWithoutNewOptions() {
+      CssInlineConfig cfg = new CssInlineConfig.Builder().setKeepAtRules(true).build();
+
+      assertEquals("<html><head><style>@media (max-width: 600px) { h1 { color: red; } } </style></head><body>" + INLINED_H1
+              + "</body></html>", CssInline.inline(KEEP_AT_RULES_HTML, cfg));
+  }
+
+  @Test
+  void keepAtRulesWithNewOptions() {
+      CssInlineConfig cfg = new CssInlineConfig.Builder().setKeepAtRules(true).setStyleTags(TagHandling.INLINE).build();
+      CssInlineConfig atRules = new CssInlineConfig.Builder().setKeepUninlinedCss(KeepUninlinedCss.AT_RULES).build();
+
+      assertEquals(CssInline.inline(KEEP_AT_RULES_HTML, atRules), CssInline.inline(KEEP_AT_RULES_HTML, cfg));
+  }
+
+  static Stream<Arguments> conflictingOptionsCases() {
+      return Stream.of(
+              Arguments.of(new CssInlineConfig.Builder().setKeepAtRules(false).setKeepUninlinedCss(KeepUninlinedCss.AT_RULES),
+                      "`keep_at_rules=false` conflicts with `keep_uninlined_css=\"at_rules\"`; remove `keep_at_rules`"),
+              Arguments.of(new CssInlineConfig.Builder().setKeepLinkTags(true).setStyleTags(TagHandling.INLINE),
+                      "`keep_link_tags=true` without `load_remote_stylesheets=false` needs `link_tags`: \"inline\" loads the stylesheet and removes the `<link>`, \"keep\" keeps the `<link>` without loading it"));
+  }
+
+  @ParameterizedTest
+  @MethodSource("conflictingOptionsCases")
+  void conflictingOptionsThrow(CssInlineConfig.Builder builder, String message) {
+      IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+              () -> CssInline.inline(KEEP_AT_RULES_HTML, builder.build()));
+      assertEquals(message, error.getMessage());
+  }
+
   @Test
   void templateSyntax() {
       String html = "<html><head><style>td { color: red; }</style></head><body><table>{% for x in xs %}<tr><td>[[ x ]]</td></tr>{% endfor %}</table></body></html>";

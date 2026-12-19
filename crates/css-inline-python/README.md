@@ -294,6 +294,8 @@ Every error raised by inlining is a `css_inline.InlineError`, a `ValueError` sub
 - `UnsupportedFragmentOptionError`: `keep_at_rules=True` with fragment inlining
 - `InvalidUrlError`: invalid `base_url` or `rewrite_urls_against`
 
+An option that `style_tags`, `link_tags` or `keep_uninlined_css` replace, such as `keep_at_rules`, raises `InlineError` when it contradicts them.
+
 ```python
 import css_inline
 

@@ -29,6 +29,14 @@ pub enum InlineError {
     },
     /// `keep_at_rules` is enabled in fragment inlining.
     UnsupportedFragmentOption,
+    /// An option that `style_tags`, `link_tags` or `keep_uninlined_css` replace, such as
+    /// `keep_at_rules`, contradicts them, or `keep_link_tags` needs `link_tags` to choose between
+    /// loading the stylesheet and keeping the `<link>`.
+    #[non_exhaustive]
+    ConflictingOptions {
+        /// The conflicting options and how to fix them.
+        message: String,
+    },
 }
 
 impl InlineError {
@@ -67,7 +75,9 @@ impl Error for InlineError {
         match self {
             InlineError::Io(error) => error.source(),
             InlineError::Network { error, .. } => error.source(),
-            InlineError::MissingStylesheet { .. } | InlineError::UnsupportedFragmentOption => None,
+            InlineError::MissingStylesheet { .. }
+            | InlineError::UnsupportedFragmentOption
+            | InlineError::ConflictingOptions { .. } => None,
         }
     }
 }
@@ -83,6 +93,7 @@ impl Display for InlineError {
             Self::UnsupportedFragmentOption => {
                 f.write_str("`keep_at_rules` is not supported for fragment inlining")
             }
+            Self::ConflictingOptions { message } => f.write_str(message),
         }
     }
 }

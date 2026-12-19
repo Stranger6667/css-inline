@@ -189,6 +189,8 @@ Every error thrown by inlining is a `CssInline\InlineError`, a subclass of `\Exc
 - `CssInline\UnsupportedFragmentOptionError`: `keepAtRules: true` with fragment inlining
 - `CssInline\InvalidUrlError`: invalid `baseUrl` or `rewriteUrlsAgainst`, thrown by the `CssInliner` constructor
 
+An option that `styleTags`, `linkTags` or `keepUninlinedCss` replace, such as `keepAtRules`, throws `\ValueError` when it contradicts them.
+
 ```php
 <?php
 

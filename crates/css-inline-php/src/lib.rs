@@ -61,6 +61,7 @@ fn from_error(error: css_inline::InlineError) -> PhpException {
         css_inline::InlineError::UnsupportedFragmentOption => {
             PhpException::from_class::<UnsupportedFragmentOptionError>(message)
         }
+        css_inline::InlineError::ConflictingOptions { .. } => value_error(&message),
         _ => unreachable!("every `InlineError` variant has an exception class"),
     }
 }
@@ -154,23 +155,23 @@ pub struct CssInliner {
 #[php_impl]
 impl CssInliner {
     #[php(defaults(
-        inlineStyleTags = true,
-        keepStyleTags = false,
-        keepLinkTags = false,
-        keepAtRules = false,
+        inlineStyleTags = None,
+        keepStyleTags = None,
+        keepLinkTags = None,
+        keepAtRules = None,
         minifyCss = false,
-        loadRemoteStylesheets = true,
+        loadRemoteStylesheets = None,
         baseUrl = None,
         extraCss = None,
         preallocateNodeCapacity = 32,
-        removeInlinedSelectors = false,
+        removeInlinedSelectors = None,
         cssToAttributes = false,
         applyWidthAttributes = false,
         applyHeightAttributes = false,
         resolveCssVariables = false,
         mediaType = None,
         keepClasses = true,
-        removeUnusedAtRules = false,
+        removeUnusedAtRules = None,
         keepIds = true,
         keepImportant = true,
         rewriteUrlsAgainst = None,
@@ -183,24 +184,24 @@ impl CssInliner {
     #[php(optional = inlineStyleTags)]
     #[allow(clippy::too_many_arguments)]
     pub fn __construct(
-        inlineStyleTags: bool,
-        keepStyleTags: bool,
-        keepLinkTags: bool,
-        keepAtRules: bool,
+        inlineStyleTags: Option<bool>,
+        keepStyleTags: Option<bool>,
+        keepLinkTags: Option<bool>,
+        keepAtRules: Option<bool>,
         minifyCss: bool,
-        loadRemoteStylesheets: bool,
+        loadRemoteStylesheets: Option<bool>,
         baseUrl: Option<String>,
         extraCss: Option<String>,
         preallocateNodeCapacity: i64,
         cache: Option<&StylesheetCache>,
-        removeInlinedSelectors: bool,
+        removeInlinedSelectors: Option<bool>,
         cssToAttributes: bool,
         applyWidthAttributes: bool,
         applyHeightAttributes: bool,
         resolveCssVariables: bool,
         mediaType: Option<String>,
         keepClasses: bool,
-        removeUnusedAtRules: bool,
+        removeUnusedAtRules: Option<bool>,
         keepIds: bool,
         keepImportant: bool,
         rewriteUrlsAgainst: Option<String>,
@@ -236,28 +237,45 @@ impl CssInliner {
 
         #[allow(clippy::cast_sign_loss, deprecated)]
         let mut options = css_inline::InlineOptions::default()
-            .inline_style_tags(inlineStyleTags)
-            .keep_style_tags(keepStyleTags)
-            .keep_link_tags(keepLinkTags)
-            .keep_at_rules(keepAtRules)
             .minify_css(minifyCss)
             .base_url(base_url)
-            .load_remote_stylesheets(loadRemoteStylesheets)
             .extra_css(extraCss.map(Cow::Owned))
             .preallocate_node_capacity(preallocateNodeCapacity as usize)
             .cache(cache.map(|cache| css_inline::StylesheetCache::new(cache.size)))
-            .remove_inlined_selectors(removeInlinedSelectors)
             .css_to_attributes(cssToAttributes)
             .apply_width_attributes(applyWidthAttributes)
             .apply_height_attributes(applyHeightAttributes)
             .resolve_css_variables(resolveCssVariables)
             .keep_classes(keepClasses)
-            .remove_unused_at_rules(removeUnusedAtRules)
             .keep_ids(keepIds)
             .keep_important(keepImportant)
             .rewrite_urls_against(rewrite_urls_against)
             .media_type(mediaType.map(Cow::Owned))
             .template_syntax(template_syntax(templateSyntax, templateDelimiters)?);
+        #[allow(deprecated)]
+        {
+            if let Some(enabled) = inlineStyleTags {
+                options = options.inline_style_tags(enabled);
+            }
+            if let Some(enabled) = keepStyleTags {
+                options = options.keep_style_tags(enabled);
+            }
+            if let Some(enabled) = keepLinkTags {
+                options = options.keep_link_tags(enabled);
+            }
+            if let Some(enabled) = keepAtRules {
+                options = options.keep_at_rules(enabled);
+            }
+            if let Some(enabled) = loadRemoteStylesheets {
+                options = options.load_remote_stylesheets(enabled);
+            }
+            if let Some(enabled) = removeInlinedSelectors {
+                options = options.remove_inlined_selectors(enabled);
+            }
+            if let Some(enabled) = removeUnusedAtRules {
+                options = options.remove_unused_at_rules(enabled);
+            }
+        }
         if let Some(handling) = tag_handling(styleTags)? {
             options = options.style_tags(handling);
         }

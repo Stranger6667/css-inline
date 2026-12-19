@@ -502,6 +502,43 @@ static void test_remove_unused_at_rules(void) {
   css_inliner_options_free(options);
 }
 
+#define KEEP_AT_RULES_HTML                                                     \
+  "<html><head><style>h1 { color: blue; } @media (max-width: 600px) { h1 { "  \
+  "color: red; } }</style></head><body><h1>T</h1></body></html>"
+
+static void test_keep_at_rules_without_new_options(void) {
+  CssInlinerOptions *options = css_inliner_options_new();
+  assert(css_inliner_options_set_keep_at_rules(options, true) == CSS_RESULT_OK);
+  char output[MAX_SIZE];
+  assert(css_inline_to(options, KEEP_AT_RULES_HTML, output, sizeof(output)) == CSS_RESULT_OK);
+  assert(strcmp(output, "<html><head><style>@media (max-width: 600px) { h1 { color: red; } } </style></head><body>" INLINED_H1 "</body></html>") == 0);
+  css_inliner_options_free(options);
+}
+
+static void test_keep_at_rules_with_new_options(void) {
+  CssInlinerOptions *options = css_inliner_options_new();
+  assert(css_inliner_options_set_keep_at_rules(options, true) == CSS_RESULT_OK);
+  assert(css_inliner_options_set_style_tags(options, "inline") == CSS_RESULT_OK);
+  char output[MAX_SIZE];
+  assert(css_inline_to(options, KEEP_AT_RULES_HTML, output, sizeof(output)) == CSS_RESULT_OK);
+  assert(strcmp(output, "<html><head><style>@media (max-width: 600px) { h1 { color: red; } }</style></head><body>" INLINED_H1 "</body></html>") == 0);
+  css_inliner_options_free(options);
+}
+
+static void test_conflicting_options(void) {
+  CssInlinerOptions *options = css_inliner_options_new();
+  assert(css_inliner_options_set_keep_at_rules(options, false) == CSS_RESULT_OK);
+  assert(css_inliner_options_set_keep_uninlined_css(options, "at_rules") == CSS_RESULT_OK);
+  char output[MAX_SIZE];
+  assert(css_inline_to(options, KEEP_AT_RULES_HTML, output, sizeof(output)) == CSS_RESULT_CONFLICTING_OPTIONS);
+  css_inliner_options_free(options);
+  options = css_inliner_options_new();
+  assert(css_inliner_options_set_keep_link_tags(options, true) == CSS_RESULT_OK);
+  assert(css_inliner_options_set_style_tags(options, "inline") == CSS_RESULT_OK);
+  assert(css_inline_to(options, KEEP_AT_RULES_HTML, output, sizeof(output)) == CSS_RESULT_CONFLICTING_OPTIONS);
+  css_inliner_options_free(options);
+}
+
 static void test_inliner_reuse_with_extra_css(void) {
   char extra_css[] = "h1 { color: blue; }";
   CssInlinerOptions *options = css_inliner_options_new();
@@ -655,6 +692,9 @@ int main(void) {
   test_keep_uninlined_css();
   test_invalid_keep_uninlined_css();
   test_remove_unused_at_rules();
+  test_keep_at_rules_without_new_options();
+  test_keep_at_rules_with_new_options();
+  test_conflicting_options();
   test_inliner_reuse_with_extra_css();
   test_inliner_fragment();
   test_inliner_invalid_options();
