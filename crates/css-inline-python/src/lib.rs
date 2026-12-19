@@ -23,19 +23,15 @@
     rust_2018_compatibility,
     rust_2021_compatibility
 )]
-use std::{
-    borrow::Cow,
-    ffi::CString,
-    fmt::Write,
-    num::NonZeroUsize,
-    sync::{
-        Arc,
-        atomic::{AtomicBool, AtomicU8, Ordering},
-    },
-};
+use std::{borrow::Cow, num::NonZeroUsize, sync::Arc};
 
 use ::css_inline as rust_inline;
-use pyo3::{create_exception, exceptions, prelude::*, types::PyString, wrap_pyfunction};
+use pyo3::{
+    create_exception, exceptions,
+    prelude::*,
+    types::{PyDict, PyString},
+    wrap_pyfunction,
+};
 use rayon::prelude::*;
 #[cfg(not(target_arch = "wasm32"))]
 use std::panic::resume_unwind;
@@ -68,12 +64,6 @@ create_exception!(
 );
 create_exception!(
     css_inline,
-    UnsupportedFragmentOptionError,
-    InlineError,
-    "An option is not supported for fragment inlining"
-);
-create_exception!(
-    css_inline,
     InvalidUrlError,
     InlineError,
     "`base_url` or `rewrite_urls_against` is not a valid URL"
@@ -82,7 +72,6 @@ create_exception!(
 struct InlineErrorWrapper(rust_inline::InlineError);
 
 impl InlineErrorWrapper {
-    #[allow(deprecated)]
     fn with_message(&self, message: String) -> PyErr {
         match self.0 {
             rust_inline::InlineError::MissingStylesheet { .. } => {
@@ -90,10 +79,6 @@ impl InlineErrorWrapper {
             }
             rust_inline::InlineError::Io(_) => IoError::new_err(message),
             rust_inline::InlineError::Network { .. } => NetworkError::new_err(message),
-            rust_inline::InlineError::UnsupportedFragmentOption => {
-                UnsupportedFragmentOptionError::new_err(message)
-            }
-            rust_inline::InlineError::ConflictingOptions { .. } => InlineError::new_err(message),
             _ => unreachable!("every `InlineError` variant has an exception class"),
         }
     }
@@ -179,99 +164,36 @@ fn template_syntax(
     Ok(syntax)
 }
 
-/// Options replaced by `style_tags`, `link_tags` and `keep_uninlined_css`.
-const REPLACED_OPTIONS: [&str; 7] = [
-    "inline_style_tags",
-    "keep_style_tags",
-    "remove_inlined_selectors",
-    "keep_at_rules",
-    "load_remote_stylesheets",
-    "keep_link_tags",
-    "remove_unused_at_rules",
+/// Options without a keyword argument, with what to pass in their place.
+const REMOVED_OPTIONS: [(&str, &str); 9] = [
+    ("inline_style_tags", "`style_tags`"),
+    (
+        "keep_style_tags",
+        "`style_tags=\"keep\"`, or `keep_uninlined_css=\"all\"` with inlining",
+    ),
+    ("keep_link_tags", "`link_tags=\"keep\"`"),
+    ("keep_at_rules", "`keep_uninlined_css=\"at_rules\"`"),
+    ("load_remote_stylesheets", "`link_tags`"),
+    ("remove_inlined_selectors", "`keep_uninlined_css=\"all\"`"),
+    (
+        "remove_unused_at_rules",
+        "`keep_uninlined_css=\"used_at_rules\"` or `keep_uninlined_css=\"used\"`",
+    ),
+    ("apply_width_attributes", "`css_to_attributes`"),
+    ("apply_height_attributes", "`css_to_attributes`"),
 ];
 
-/// Replaced options already warned about, one bit each in `REPLACED_OPTIONS` order.
-static WARNED_REPLACED_OPTIONS: AtomicU8 = AtomicU8::new(0);
-static WARNED_DEFAULT_CHANGES: AtomicBool = AtomicBool::new(false);
-
-/// The deprecation message of a replaced option, with the call that replaces every replaced option.
-fn replaced_option_message(option: &str, replacement: rust_inline::Replacement) -> String {
-    let style_tags = format!("style_tags=\"{}\"", replacement.style_tags);
-    let kept = format!("keep_uninlined_css=\"{}\"", replacement.keep_uninlined_css);
-    let mut message =
-        format!("`{option}` is deprecated; in place of the deprecated options, pass `");
-    if let Some(link_tags) = replacement.link_tags {
-        write!(message, "{style_tags}, link_tags=\"{link_tags}\", {kept}`")
-            .expect("Failed to write to buffer");
-    } else {
-        write!(message, "{style_tags}, {kept}` with `link_tags=\"inline\"` (stylesheet loaded, `<link>` removed) or `link_tags=\"keep\"` (`<link>` kept, not loaded)")
-            .expect("Failed to write to buffer");
-    }
-    if replacement.style_at_rules_without_inlining {
-        message.push_str(
-            "; `<style>` at-rules are no longer kept: `style_tags=\"inline\"` keeps them and inlines the other rules",
-        );
-    }
-    message
-}
-
-/// Warn about each replaced option passed, once per process, and about the dimension options.
-fn warn_deprecated_options(
-    py: Python<'_>,
-    options: &rust_inline::InlineOptions<'_>,
-    replaced: [Option<bool>; 7],
-    apply_width_attributes: Option<bool>,
-    apply_height_attributes: Option<bool>,
-) -> PyResult<()> {
-    let category = py.get_type::<exceptions::PyFutureWarning>();
-    let replacement = options.replacement();
-    for (index, (option, value)) in REPLACED_OPTIONS.iter().zip(replaced).enumerate() {
-        let bit = 1 << index;
-        if value.is_some() && WARNED_REPLACED_OPTIONS.fetch_or(bit, Ordering::Relaxed) & bit == 0 {
-            let message = CString::new(replaced_option_message(option, replacement))?;
-            PyErr::warn(py, &category, &message, 1)?;
-        }
-    }
-    for (used, message) in [
-        (
-            apply_width_attributes.is_some(),
-            c"`apply_width_attributes` is deprecated, use `css_to_attributes`",
-        ),
-        (
-            apply_height_attributes.is_some(),
-            c"`apply_height_attributes` is deprecated, use `css_to_attributes`",
-        ),
-    ] {
-        if used {
-            PyErr::warn(py, &category, message, 1)?;
-        }
-    }
-    Ok(())
-}
-
-/// Warn, once per process, when a default that changes in 1.0 changed the output of a call.
-fn warn_default_changes(py: Python<'_>, inliner: &rust_inline::CssInliner<'_>) -> PyResult<()> {
-    let changes = inliner.default_changes();
-    let mut call = Vec::new();
-    if let Some(kept) = changes.keep_uninlined_css {
-        call.push(format!("keep_uninlined_css=\"{kept}\""));
-    }
-    if let Some(link_tags) = changes.link_tags {
-        call.push(format!("link_tags=\"{link_tags}\""));
-    }
-    if call.is_empty() || WARNED_DEFAULT_CHANGES.swap(true, Ordering::Relaxed) {
+/// Reject keyword arguments that are not options, naming the replacement of a removed option.
+fn reject_unknown_options(function: &str, kwargs: Option<&Bound<'_, PyDict>>) -> PyResult<()> {
+    let Some((name, _)) = kwargs.and_then(|kwargs| kwargs.iter().next()) else {
         return Ok(());
-    }
-    let message = CString::new(format!(
-        "This output depends on defaults that change in css-inline 1.0; to keep it, pass `{}`",
-        call.join(", ")
-    ))?;
-    PyErr::warn(
-        py,
-        &py.get_type::<exceptions::PyFutureWarning>(),
-        &message,
-        1,
-    )
+    };
+    let name = name.extract::<String>()?;
+    let message = match REMOVED_OPTIONS.iter().find(|(removed, _)| *removed == name) {
+        Some((_, replacement)) => format!("`{name}` was removed; use {replacement}"),
+        None => format!("{function}() got an unexpected keyword argument '{name}'"),
+    };
+    Err(exceptions::PyTypeError::new_err(message))
 }
 
 /// What happens to `<style>` or `<link>` tags, from its name.
@@ -352,7 +274,7 @@ async fn run_on_runtime(
     }
 }
 
-/// `CSSInliner(*, style_tags=None, link_tags=None, keep_uninlined_css=None, inline_style_tags=None, keep_style_tags=None, keep_link_tags=None, keep_at_rules=None, minify_css=False, base_url=None, load_remote_stylesheets=None, cache=None, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=None, css_to_attributes=False, apply_width_attributes=False, apply_height_attributes=False, resolve_css_variables=False, media_type=None, keep_classes=True, remove_unused_at_rules=None, keep_ids=True, keep_important=True, rewrite_urls_against=None, template_syntax=None, template_delimiters=None)`
+/// `CSSInliner(*, style_tags=None, link_tags=None, keep_uninlined_css=None, minify_css=False, base_url=None, cache=None, extra_css=None, preallocate_node_capacity=32, css_to_attributes=False, resolve_css_variables=False, media_type=None, keep_classes=True, keep_ids=True, keep_important=True, rewrite_urls_against=None, template_syntax=None, template_delimiters=None)`
 ///
 /// Customizable CSS inliner.
 #[pyclass(module = "css_inline", frozen)]
@@ -361,8 +283,7 @@ struct CSSInliner {
 }
 
 macro_rules! inliner {
-    ($py:expr, $style_tags:expr, $link_tags:expr, $keep_uninlined_css:expr, $inline_style_tags:expr, $keep_style_tags:expr, $keep_link_tags:expr, $keep_at_rules:expr, $minify_css:expr, $base_url:expr, $load_remote_stylesheets:expr, $cache:expr, $extra_css:expr, $preallocate_node_capacity:expr, $remove_inlined_selectors:expr, $css_to_attributes:expr, $apply_width_attributes:expr, $apply_height_attributes:expr, $resolve_css_variables:expr, $media_type:expr, $keep_classes:expr, $remove_unused_at_rules:expr, $keep_ids:expr, $keep_important:expr, $rewrite_urls_against:expr, $template_syntax:expr, $template_delimiters:expr) => {{
-        #[allow(deprecated)]
+    ($style_tags:expr, $link_tags:expr, $keep_uninlined_css:expr, $minify_css:expr, $base_url:expr, $cache:expr, $extra_css:expr, $preallocate_node_capacity:expr, $css_to_attributes:expr, $resolve_css_variables:expr, $media_type:expr, $keep_classes:expr, $keep_ids:expr, $keep_important:expr, $rewrite_urls_against:expr, $template_syntax:expr, $template_delimiters:expr) => {{
         let mut options = rust_inline::InlineOptions::default()
             .minify_css($minify_css.unwrap_or(false))
             .base_url($crate::parse_url($base_url)?)
@@ -370,8 +291,6 @@ macro_rules! inliner {
             .extra_css($extra_css.map(Cow::from))
             .preallocate_node_capacity($crate::node_capacity($preallocate_node_capacity)?)
             .css_to_attributes($css_to_attributes.unwrap_or(false))
-            .apply_width_attributes($apply_width_attributes.unwrap_or(false))
-            .apply_height_attributes($apply_height_attributes.unwrap_or(false))
             .resolve_css_variables($resolve_css_variables.unwrap_or(false))
             .keep_classes($keep_classes.unwrap_or(true))
             .keep_ids($keep_ids.unwrap_or(true))
@@ -382,30 +301,6 @@ macro_rules! inliner {
                 $template_syntax,
                 $template_delimiters,
             )?);
-        #[allow(deprecated)]
-        {
-            if let Some(value) = $inline_style_tags {
-                options = options.inline_style_tags(value);
-            }
-            if let Some(value) = $keep_style_tags {
-                options = options.keep_style_tags(value);
-            }
-            if let Some(value) = $keep_link_tags {
-                options = options.keep_link_tags(value);
-            }
-            if let Some(value) = $keep_at_rules {
-                options = options.keep_at_rules(value);
-            }
-            if let Some(value) = $load_remote_stylesheets {
-                options = options.load_remote_stylesheets(value);
-            }
-            if let Some(value) = $remove_inlined_selectors {
-                options = options.remove_inlined_selectors(value);
-            }
-            if let Some(value) = $remove_unused_at_rules {
-                options = options.remove_unused_at_rules(value);
-            }
-        }
         if let Some(handling) = $crate::tag_handling($style_tags)? {
             options = options.style_tags(handling);
         }
@@ -415,21 +310,6 @@ macro_rules! inliner {
         if let Some(kept) = $crate::keep_uninlined_css($keep_uninlined_css)? {
             options = options.keep_uninlined_css(kept);
         }
-        $crate::warn_deprecated_options(
-            $py,
-            &options,
-            [
-                $inline_style_tags,
-                $keep_style_tags,
-                $remove_inlined_selectors,
-                $keep_at_rules,
-                $load_remote_stylesheets,
-                $keep_link_tags,
-                $remove_unused_at_rules,
-            ],
-            $apply_width_attributes,
-            $apply_height_attributes,
-        )?;
         rust_inline::CssInliner::new(options)
     }};
 }
@@ -438,61 +318,43 @@ macro_rules! inliner {
 impl CSSInliner {
     #[new]
     #[pyo3(
-        signature = (*, style_tags=None, link_tags=None, keep_uninlined_css=None, inline_style_tags=None, keep_style_tags=None, keep_link_tags=None, keep_at_rules=None, minify_css=false, base_url=None, load_remote_stylesheets=None, cache=None, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=None, css_to_attributes=false, apply_width_attributes=None, apply_height_attributes=None, resolve_css_variables=false, media_type=None, keep_classes=true, remove_unused_at_rules=None, keep_ids=true, keep_important=true, rewrite_urls_against=None, template_syntax=None, template_delimiters=None)
+        signature = (*, style_tags=None, link_tags=None, keep_uninlined_css=None, minify_css=false, base_url=None, cache=None, extra_css=None, preallocate_node_capacity=32, css_to_attributes=false, resolve_css_variables=false, media_type=None, keep_classes=true, keep_ids=true, keep_important=true, rewrite_urls_against=None, template_syntax=None, template_delimiters=None, **kwargs)
     )]
     #[allow(clippy::too_many_arguments)]
     fn new(
-        py: Python<'_>,
         style_tags: Option<String>,
         link_tags: Option<String>,
         keep_uninlined_css: Option<String>,
-        inline_style_tags: Option<bool>,
-        keep_style_tags: Option<bool>,
-        keep_link_tags: Option<bool>,
-        keep_at_rules: Option<bool>,
         minify_css: Option<bool>,
         base_url: Option<String>,
-        load_remote_stylesheets: Option<bool>,
         cache: Option<StylesheetCache>,
         extra_css: Option<String>,
         preallocate_node_capacity: Option<i64>,
-        remove_inlined_selectors: Option<bool>,
         css_to_attributes: Option<bool>,
-        apply_width_attributes: Option<bool>,
-        apply_height_attributes: Option<bool>,
         resolve_css_variables: Option<bool>,
         media_type: Option<String>,
         keep_classes: Option<bool>,
-        remove_unused_at_rules: Option<bool>,
         keep_ids: Option<bool>,
         keep_important: Option<bool>,
         rewrite_urls_against: Option<String>,
         template_syntax: Option<Vec<String>>,
         template_delimiters: Option<Vec<(String, String)>>,
+        kwargs: Option<&Bound<'_, PyDict>>,
     ) -> PyResult<Self> {
+        reject_unknown_options("CSSInliner.__new__", kwargs)?;
         let inner = inliner!(
-            py,
             style_tags,
             link_tags,
             keep_uninlined_css,
-            inline_style_tags,
-            keep_style_tags,
-            keep_link_tags,
-            keep_at_rules,
             minify_css,
             base_url,
-            load_remote_stylesheets,
             cache,
             extra_css,
             preallocate_node_capacity,
-            remove_inlined_selectors,
             css_to_attributes,
-            apply_width_attributes,
-            apply_height_attributes,
             resolve_css_variables,
             media_type,
             keep_classes,
-            remove_unused_at_rules,
             keep_ids,
             keep_important,
             rewrite_urls_against,
@@ -512,7 +374,6 @@ impl CSSInliner {
         let inlined = py
             .detach(move || inner.inline(&html))
             .map_err(InlineErrorWrapper)?;
-        warn_default_changes(py, &self.inner)?;
         Ok(inlined)
     }
 
@@ -524,7 +385,6 @@ impl CSSInliner {
         let inlined = py
             .detach(move || inner.inline_fragment(&html, &css))
             .map_err(InlineErrorWrapper)?;
-        warn_default_changes(py, &self.inner)?;
         Ok(inlined)
     }
 
@@ -536,7 +396,6 @@ impl CSSInliner {
     async fn inline_async(&self, html: String) -> PyResult<String> {
         let inner = Arc::clone(&self.inner);
         let inlined = run_on_runtime(async move { inner.inline_async(&html).await }).await?;
-        Python::attach(|py| warn_default_changes(py, &self.inner))?;
         Ok(inlined)
     }
 
@@ -549,7 +408,6 @@ impl CSSInliner {
         let inner = Arc::clone(&self.inner);
         let inlined =
             run_on_runtime(async move { inner.inline_fragment_async(&html, &css).await }).await?;
-        Python::attach(|py| warn_default_changes(py, &self.inner))?;
         Ok(inlined)
     }
 
@@ -573,12 +431,12 @@ impl CSSInliner {
     }
 }
 
-/// `inline(html, *, style_tags=None, link_tags=None, keep_uninlined_css=None, inline_style_tags=None, keep_style_tags=None, keep_link_tags=None, keep_at_rules=None, minify_css=False, base_url=None, load_remote_stylesheets=None, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=None, css_to_attributes=False, apply_width_attributes=False, apply_height_attributes=False, resolve_css_variables=False, media_type=None, keep_classes=True, remove_unused_at_rules=None, keep_ids=True, keep_important=True, rewrite_urls_against=None, template_syntax=None, template_delimiters=None)`
+/// `inline(html, *, style_tags=None, link_tags=None, keep_uninlined_css=None, minify_css=False, base_url=None, extra_css=None, preallocate_node_capacity=32, css_to_attributes=False, resolve_css_variables=False, media_type=None, keep_classes=True, keep_ids=True, keep_important=True, rewrite_urls_against=None, template_syntax=None, template_delimiters=None)`
 ///
 /// Inline CSS in the given HTML document
 #[pyfunction]
 #[pyo3(
-    signature = (html, *, style_tags=None, link_tags=None, keep_uninlined_css=None, inline_style_tags=None, keep_style_tags=None, keep_link_tags=None, keep_at_rules=None, minify_css=false, base_url=None, load_remote_stylesheets=None, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=None, css_to_attributes=false, apply_width_attributes=None, apply_height_attributes=None, resolve_css_variables=false, media_type=None, keep_classes=true, remove_unused_at_rules=None, keep_ids=true, keep_important=true, rewrite_urls_against=None, template_syntax=None, template_delimiters=None)
+    signature = (html, *, style_tags=None, link_tags=None, keep_uninlined_css=None, minify_css=false, base_url=None, extra_css=None, preallocate_node_capacity=32, css_to_attributes=false, resolve_css_variables=false, media_type=None, keep_classes=true, keep_ids=true, keep_important=true, rewrite_urls_against=None, template_syntax=None, template_delimiters=None, **kwargs)
 )]
 #[allow(clippy::too_many_arguments)]
 fn inline(
@@ -587,52 +445,35 @@ fn inline(
     style_tags: Option<String>,
     link_tags: Option<String>,
     keep_uninlined_css: Option<String>,
-    inline_style_tags: Option<bool>,
-    keep_style_tags: Option<bool>,
-    keep_link_tags: Option<bool>,
-    keep_at_rules: Option<bool>,
     minify_css: Option<bool>,
     base_url: Option<String>,
-    load_remote_stylesheets: Option<bool>,
     extra_css: Option<String>,
     preallocate_node_capacity: Option<i64>,
-    remove_inlined_selectors: Option<bool>,
     css_to_attributes: Option<bool>,
-    apply_width_attributes: Option<bool>,
-    apply_height_attributes: Option<bool>,
     resolve_css_variables: Option<bool>,
     media_type: Option<String>,
     keep_classes: Option<bool>,
-    remove_unused_at_rules: Option<bool>,
     keep_ids: Option<bool>,
     keep_important: Option<bool>,
     rewrite_urls_against: Option<String>,
     template_syntax: Option<Vec<String>>,
     template_delimiters: Option<Vec<(String, String)>>,
+    kwargs: Option<&Bound<'_, PyDict>>,
 ) -> PyResult<String> {
+    reject_unknown_options("inline", kwargs)?;
     let inliner = inliner!(
-        py,
         style_tags,
         link_tags,
         keep_uninlined_css,
-        inline_style_tags,
-        keep_style_tags,
-        keep_link_tags,
-        keep_at_rules,
         minify_css,
         base_url,
-        load_remote_stylesheets,
         None::<StylesheetCache>,
         extra_css,
         preallocate_node_capacity,
-        remove_inlined_selectors,
         css_to_attributes,
-        apply_width_attributes,
-        apply_height_attributes,
         resolve_css_variables,
         media_type,
         keep_classes,
-        remove_unused_at_rules,
         keep_ids,
         keep_important,
         rewrite_urls_against,
@@ -643,16 +484,15 @@ fn inline(
     let output = py
         .detach(move || inliner.inline(&html))
         .map_err(InlineErrorWrapper)?;
-    warn_default_changes(py, inliner)?;
     Ok(output)
 }
 
-/// `inline_fragment(html, css, *, style_tags=None, link_tags=None, keep_uninlined_css=None, inline_style_tags=None, keep_style_tags=None, keep_link_tags=None, keep_at_rules=None, minify_css=False, base_url=None, load_remote_stylesheets=None, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=None, css_to_attributes=False, apply_width_attributes=False, apply_height_attributes=False, resolve_css_variables=False, media_type=None, keep_classes=True, remove_unused_at_rules=None, keep_ids=True, keep_important=True, rewrite_urls_against=None, template_syntax=None, template_delimiters=None)`
+/// `inline_fragment(html, css, *, style_tags=None, link_tags=None, keep_uninlined_css=None, minify_css=False, base_url=None, extra_css=None, preallocate_node_capacity=32, css_to_attributes=False, resolve_css_variables=False, media_type=None, keep_classes=True, keep_ids=True, keep_important=True, rewrite_urls_against=None, template_syntax=None, template_delimiters=None)`
 ///
 /// Inline CSS in the given HTML fragment
 #[pyfunction]
 #[pyo3(
-    signature = (html, css, *, style_tags=None, link_tags=None, keep_uninlined_css=None, inline_style_tags=None, keep_style_tags=None, keep_link_tags=None, keep_at_rules=None, minify_css=false, base_url=None, load_remote_stylesheets=None, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=None, css_to_attributes=false, apply_width_attributes=None, apply_height_attributes=None, resolve_css_variables=false, media_type=None, keep_classes=true, remove_unused_at_rules=None, keep_ids=true, keep_important=true, rewrite_urls_against=None, template_syntax=None, template_delimiters=None)
+    signature = (html, css, *, style_tags=None, link_tags=None, keep_uninlined_css=None, minify_css=false, base_url=None, extra_css=None, preallocate_node_capacity=32, css_to_attributes=false, resolve_css_variables=false, media_type=None, keep_classes=true, keep_ids=true, keep_important=true, rewrite_urls_against=None, template_syntax=None, template_delimiters=None, **kwargs)
 )]
 #[allow(clippy::too_many_arguments)]
 fn inline_fragment(
@@ -662,52 +502,35 @@ fn inline_fragment(
     style_tags: Option<String>,
     link_tags: Option<String>,
     keep_uninlined_css: Option<String>,
-    inline_style_tags: Option<bool>,
-    keep_style_tags: Option<bool>,
-    keep_link_tags: Option<bool>,
-    keep_at_rules: Option<bool>,
     minify_css: Option<bool>,
     base_url: Option<String>,
-    load_remote_stylesheets: Option<bool>,
     extra_css: Option<String>,
     preallocate_node_capacity: Option<i64>,
-    remove_inlined_selectors: Option<bool>,
     css_to_attributes: Option<bool>,
-    apply_width_attributes: Option<bool>,
-    apply_height_attributes: Option<bool>,
     resolve_css_variables: Option<bool>,
     media_type: Option<String>,
     keep_classes: Option<bool>,
-    remove_unused_at_rules: Option<bool>,
     keep_ids: Option<bool>,
     keep_important: Option<bool>,
     rewrite_urls_against: Option<String>,
     template_syntax: Option<Vec<String>>,
     template_delimiters: Option<Vec<(String, String)>>,
+    kwargs: Option<&Bound<'_, PyDict>>,
 ) -> PyResult<String> {
+    reject_unknown_options("inline_fragment", kwargs)?;
     let inliner = inliner!(
-        py,
         style_tags,
         link_tags,
         keep_uninlined_css,
-        inline_style_tags,
-        keep_style_tags,
-        keep_link_tags,
-        keep_at_rules,
         minify_css,
         base_url,
-        load_remote_stylesheets,
         None::<StylesheetCache>,
         extra_css,
         preallocate_node_capacity,
-        remove_inlined_selectors,
         css_to_attributes,
-        apply_width_attributes,
-        apply_height_attributes,
         resolve_css_variables,
         media_type,
         keep_classes,
-        remove_unused_at_rules,
         keep_ids,
         keep_important,
         rewrite_urls_against,
@@ -718,16 +541,15 @@ fn inline_fragment(
     let output = py
         .detach(move || inliner.inline_fragment(&html, &css))
         .map_err(InlineErrorWrapper)?;
-    warn_default_changes(py, inliner)?;
     Ok(output)
 }
 
-/// `inline_many(htmls, *, style_tags=None, link_tags=None, keep_uninlined_css=None, inline_style_tags=None, keep_style_tags=None, keep_link_tags=None, keep_at_rules=None, minify_css=False, base_url=None, load_remote_stylesheets=None, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=None, css_to_attributes=False, apply_width_attributes=False, apply_height_attributes=False, resolve_css_variables=False, media_type=None, keep_classes=True, remove_unused_at_rules=None, keep_ids=True, keep_important=True, rewrite_urls_against=None, template_syntax=None, template_delimiters=None)`
+/// `inline_many(htmls, *, style_tags=None, link_tags=None, keep_uninlined_css=None, minify_css=False, base_url=None, extra_css=None, preallocate_node_capacity=32, css_to_attributes=False, resolve_css_variables=False, media_type=None, keep_classes=True, keep_ids=True, keep_important=True, rewrite_urls_against=None, template_syntax=None, template_delimiters=None)`
 ///
 /// Inline CSS in multiple HTML documents
 #[pyfunction]
 #[pyo3(
-    signature = (htmls, *, style_tags=None, link_tags=None, keep_uninlined_css=None, inline_style_tags=None, keep_style_tags=None, keep_link_tags=None, keep_at_rules=None, minify_css=false, base_url=None, load_remote_stylesheets=None, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=None, css_to_attributes=false, apply_width_attributes=None, apply_height_attributes=None, resolve_css_variables=false, media_type=None, keep_classes=true, remove_unused_at_rules=None, keep_ids=true, keep_important=true, rewrite_urls_against=None, template_syntax=None, template_delimiters=None)
+    signature = (htmls, *, style_tags=None, link_tags=None, keep_uninlined_css=None, minify_css=false, base_url=None, extra_css=None, preallocate_node_capacity=32, css_to_attributes=false, resolve_css_variables=false, media_type=None, keep_classes=true, keep_ids=true, keep_important=true, rewrite_urls_against=None, template_syntax=None, template_delimiters=None, **kwargs)
 )]
 #[allow(clippy::too_many_arguments)]
 fn inline_many(
@@ -736,52 +558,35 @@ fn inline_many(
     style_tags: Option<String>,
     link_tags: Option<String>,
     keep_uninlined_css: Option<String>,
-    inline_style_tags: Option<bool>,
-    keep_style_tags: Option<bool>,
-    keep_link_tags: Option<bool>,
-    keep_at_rules: Option<bool>,
     minify_css: Option<bool>,
     base_url: Option<String>,
-    load_remote_stylesheets: Option<bool>,
     extra_css: Option<String>,
     preallocate_node_capacity: Option<i64>,
-    remove_inlined_selectors: Option<bool>,
     css_to_attributes: Option<bool>,
-    apply_width_attributes: Option<bool>,
-    apply_height_attributes: Option<bool>,
     resolve_css_variables: Option<bool>,
     media_type: Option<String>,
     keep_classes: Option<bool>,
-    remove_unused_at_rules: Option<bool>,
     keep_ids: Option<bool>,
     keep_important: Option<bool>,
     rewrite_urls_against: Option<String>,
     template_syntax: Option<Vec<String>>,
     template_delimiters: Option<Vec<(String, String)>>,
+    kwargs: Option<&Bound<'_, PyDict>>,
 ) -> PyResult<Vec<String>> {
+    reject_unknown_options("inline_many", kwargs)?;
     let inliner = inliner!(
-        py,
         style_tags,
         link_tags,
         keep_uninlined_css,
-        inline_style_tags,
-        keep_style_tags,
-        keep_link_tags,
-        keep_at_rules,
         minify_css,
         base_url,
-        load_remote_stylesheets,
         None::<StylesheetCache>,
         extra_css,
         preallocate_node_capacity,
-        remove_inlined_selectors,
         css_to_attributes,
-        apply_width_attributes,
-        apply_height_attributes,
         resolve_css_variables,
         media_type,
         keep_classes,
-        remove_unused_at_rules,
         keep_ids,
         keep_important,
         rewrite_urls_against,
@@ -812,16 +617,15 @@ fn inline_many_impl(
     let htmls = extract_htmls(htmls)?;
     let results = py.detach(move || htmls.par_iter().map(|html| inliner.inline(html)).collect());
     let output = collect_batch(results)?;
-    warn_default_changes(py, inliner)?;
     Ok(output)
 }
 
-/// `inline_many_fragments(htmls, css, *, style_tags=None, link_tags=None, keep_uninlined_css=None, inline_style_tags=None, keep_style_tags=None, keep_link_tags=None, keep_at_rules=None, minify_css=False, base_url=None, load_remote_stylesheets=None, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=None, css_to_attributes=False, apply_width_attributes=False, apply_height_attributes=False, resolve_css_variables=False, media_type=None, keep_classes=True, remove_unused_at_rules=None, keep_ids=True, keep_important=True, rewrite_urls_against=None, template_syntax=None, template_delimiters=None)`
+/// `inline_many_fragments(htmls, css, *, style_tags=None, link_tags=None, keep_uninlined_css=None, minify_css=False, base_url=None, extra_css=None, preallocate_node_capacity=32, css_to_attributes=False, resolve_css_variables=False, media_type=None, keep_classes=True, keep_ids=True, keep_important=True, rewrite_urls_against=None, template_syntax=None, template_delimiters=None)`
 ///
 /// Inline CSS in multiple HTML fragments
 #[pyfunction]
 #[pyo3(
-    signature = (htmls, css, *, style_tags=None, link_tags=None, keep_uninlined_css=None, inline_style_tags=None, keep_style_tags=None, keep_link_tags=None, keep_at_rules=None, minify_css=false, base_url=None, load_remote_stylesheets=None, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=None, css_to_attributes=false, apply_width_attributes=None, apply_height_attributes=None, resolve_css_variables=false, media_type=None, keep_classes=true, remove_unused_at_rules=None, keep_ids=true, keep_important=true, rewrite_urls_against=None, template_syntax=None, template_delimiters=None)
+    signature = (htmls, css, *, style_tags=None, link_tags=None, keep_uninlined_css=None, minify_css=false, base_url=None, extra_css=None, preallocate_node_capacity=32, css_to_attributes=false, resolve_css_variables=false, media_type=None, keep_classes=true, keep_ids=true, keep_important=true, rewrite_urls_against=None, template_syntax=None, template_delimiters=None, **kwargs)
 )]
 #[allow(clippy::too_many_arguments)]
 fn inline_many_fragments(
@@ -831,52 +635,35 @@ fn inline_many_fragments(
     style_tags: Option<String>,
     link_tags: Option<String>,
     keep_uninlined_css: Option<String>,
-    inline_style_tags: Option<bool>,
-    keep_style_tags: Option<bool>,
-    keep_link_tags: Option<bool>,
-    keep_at_rules: Option<bool>,
     minify_css: Option<bool>,
     base_url: Option<String>,
-    load_remote_stylesheets: Option<bool>,
     extra_css: Option<String>,
     preallocate_node_capacity: Option<i64>,
-    remove_inlined_selectors: Option<bool>,
     css_to_attributes: Option<bool>,
-    apply_width_attributes: Option<bool>,
-    apply_height_attributes: Option<bool>,
     resolve_css_variables: Option<bool>,
     media_type: Option<String>,
     keep_classes: Option<bool>,
-    remove_unused_at_rules: Option<bool>,
     keep_ids: Option<bool>,
     keep_important: Option<bool>,
     rewrite_urls_against: Option<String>,
     template_syntax: Option<Vec<String>>,
     template_delimiters: Option<Vec<(String, String)>>,
+    kwargs: Option<&Bound<'_, PyDict>>,
 ) -> PyResult<Vec<String>> {
+    reject_unknown_options("inline_many_fragments", kwargs)?;
     let inliner = inliner!(
-        py,
         style_tags,
         link_tags,
         keep_uninlined_css,
-        inline_style_tags,
-        keep_style_tags,
-        keep_link_tags,
-        keep_at_rules,
         minify_css,
         base_url,
-        load_remote_stylesheets,
         None::<StylesheetCache>,
         extra_css,
         preallocate_node_capacity,
-        remove_inlined_selectors,
         css_to_attributes,
-        apply_width_attributes,
-        apply_height_attributes,
         resolve_css_variables,
         media_type,
         keep_classes,
-        remove_unused_at_rules,
         keep_ids,
         keep_important,
         rewrite_urls_against,
@@ -900,7 +687,6 @@ fn inline_many_fragments_impl(
             .collect()
     });
     let output = collect_batch(results)?;
-    warn_default_changes(py, inliner)?;
     Ok(output)
 }
 
@@ -926,10 +712,6 @@ fn css_inline(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()> {
     )?;
     module.add("IoError", py.get_type::<IoError>())?;
     module.add("NetworkError", py.get_type::<NetworkError>())?;
-    module.add(
-        "UnsupportedFragmentOptionError",
-        py.get_type::<UnsupportedFragmentOptionError>(),
-    )?;
     module.add("InvalidUrlError", py.get_type::<InvalidUrlError>())?;
     Ok(())
 }

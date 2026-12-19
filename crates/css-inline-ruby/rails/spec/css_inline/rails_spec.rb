@@ -164,22 +164,15 @@ RSpec.describe CSSInline::Rails do
       expect(described_class.inline(html)).not_to include("@media")
     end
 
-    it "drops media queries with keep_at_rules: false" do
-      described_class.config[:inline_options] = {keep_at_rules: false}
-      html = sample_html.sub("</style>", "@media (max-width: 600px) { h1 { color: blue; } }</style>")
-
-      expect(described_class.inline(html)).not_to include("@media")
-    end
-
-    it "inlines linked stylesheets with inline_style_tags: false" do
-      described_class.config[:inline_options] = {inline_style_tags: false}
+    it "inlines linked stylesheets with style_tags: remove" do
+      described_class.config[:inline_options] = {style_tags: "remove"}
       described_class.config[:strategies] = [RecordingStrategy.new("h1 { color: blue; }")]
 
       expect(described_class.inline(linked_html("/assets/a.css"))).to include('<h1 style="color: blue;">')
     end
 
-    it "keeps media queries from linked stylesheets with inline_style_tags: false" do
-      described_class.config[:inline_options] = {inline_style_tags: false}
+    it "keeps media queries from linked stylesheets with style_tags: remove" do
+      described_class.config[:inline_options] = {style_tags: "remove"}
       described_class.config[:strategies] = [
         RecordingStrategy.new("h1 { color: blue; } @media (max-width: 600px) { h1 { color: red; } }")
       ]
@@ -190,14 +183,7 @@ RSpec.describe CSSInline::Rails do
     end
 
     it "reads inline_options with string keys, as YAML config gives them" do
-      described_class.config[:inline_options] = {"keep_style_tags" => true}
-      html = sample_html.sub("</style>", "h1:hover { color: blue; }</style>")
-
-      expect(described_class.inline(html)).to include("<style>h1:hover { color: blue; }</style>")
-    end
-
-    it "passes inline_options through to css_inline" do
-      described_class.config[:inline_options] = {keep_style_tags: true}
+      described_class.config[:inline_options] = {"keep_uninlined_css" => "all"}
       html = sample_html.sub("</style>", "h1:hover { color: blue; }</style>")
 
       expect(described_class.inline(html)).to include("<style>h1:hover { color: blue; }</style>")
@@ -211,24 +197,6 @@ RSpec.describe CSSInline::Rails do
 
       expect(result).to include("font-size: 2px;")
       expect(result).to include("color: blue;")
-    end
-
-    # Left on, css_inline raises on an /assets/... href it cannot fetch.
-    it "forces load_remote_stylesheets off even if configured on" do
-      described_class.config[:inline_options] = {load_remote_stylesheets: true}
-      described_class.config[:strategies] = []
-
-      html = linked_html("/assets/missing.css").sub("<link ", '<link data-css-inline="ignore" ')
-
-      expect { described_class.inline(html) }.not_to raise_error
-    end
-
-    it "warns about no deprecated option with the default config" do
-      # A configuration no other example uses, so the inliner is built here
-      described_class.config[:inline_options] = {extra_css: "/* deprecation check */"}
-
-      expect { described_class.inline(linked_html("https://fonts.example.com/font.css")) }
-        .not_to output(/deprecated/).to_stderr
     end
 
     [nil, "inline"].each do |value|
@@ -264,68 +232,24 @@ RSpec.describe CSSInline::Rails do
         .to raise_error(ArgumentError, "unknown tag handling `inline_keep`, expected one of: keep, remove, inline")
     end
 
-    it "keeps link tags with keep_link_tags: true and link_tags: keep" do
-      described_class.config[:inline_options] = {keep_link_tags: true, link_tags: "keep"}
-      described_class.config[:strategies] = []
-
-      expect(described_class.inline(linked_html("https://fonts.example.com/font.css")))
-        .to include('href="https://fonts.example.com/font.css"')
-    end
-
     {
-      {keep_link_tags: true} => "`keep_link_tags=true` needs `link_tags`: \"inline\" inlines the stylesheet and removes the `<link>`, \"keep\" keeps the `<link>` without inlining it",
-      {keep_link_tags: true, link_tags: "inline"} => "`keep_link_tags=true` conflicts with `link_tags=\"inline\"`; remove `keep_link_tags`",
-      {keep_at_rules: false, keep_uninlined_css: "at_rules"} => "`keep_at_rules=false` conflicts with `keep_uninlined_css=\"at_rules\"`; remove `keep_at_rules`",
-      {inline_style_tags: false, style_tags: "inline"} => "`inline_style_tags=false` conflicts with `style_tags=\"inline\"`; remove `inline_style_tags`",
-      {keep_style_tags: true, keep_uninlined_css: "at_rules"} => "`keep_style_tags=true` conflicts with `keep_uninlined_css=\"at_rules\"`; remove `keep_style_tags`",
-      {remove_unused_at_rules: true, keep_uninlined_css: "all"} => "`remove_unused_at_rules=true` conflicts with `keep_uninlined_css=\"all\"`; remove `remove_unused_at_rules`"
-    }.each do |inline_options, message|
-      it "rejects #{inline_options}" do
-        described_class.config[:inline_options] = inline_options
+      inline_style_tags: "`style_tags`",
+      keep_style_tags: '`style_tags: "keep"`, or `keep_uninlined_css: "all"` with inlining',
+      keep_link_tags: '`link_tags: "keep"`',
+      keep_at_rules: '`keep_uninlined_css: "at_rules"`',
+      load_remote_stylesheets: "`link_tags`",
+      remove_inlined_selectors: '`keep_uninlined_css: "all"`',
+      remove_unused_at_rules: '`keep_uninlined_css: "used_at_rules"` or `keep_uninlined_css: "used"`',
+      apply_width_attributes: "`css_to_attributes`",
+      apply_height_attributes: "`css_to_attributes`"
+    }.each do |name, replacement|
+      it "rejects the removed #{name}" do
+        described_class.config[:inline_options] = {name => true}
         described_class.config[:strategies] = []
 
-        expect { described_class.inline(sample_html) }.to raise_error(ArgumentError, message)
+        expect { described_class.inline(sample_html) }
+          .to raise_error(ArgumentError, "`#{name}` was removed; use #{replacement}")
       end
-    end
-
-    # The deprecation warnings are shown once per process, hence the subprocess.
-    def warnings_for(inline_options)
-      run_ruby(<<~RUBY)
-        $stderr = $stdout
-        require "rails"
-        require "action_mailer"
-        require "css_inline/rails"
-        CSSInline::Rails.config.inline_options = #{inline_options.inspect}
-        html = "<html><head><style>h1 { color: red; }</style></head><body><h1>Hello</h1></body></html>"
-        2.times { CSSInline::Rails.inline(html) }
-      RUBY
-    end
-
-    def deprecated(option, call)
-      "`#{option}` in `inline_options` is deprecated; in place of the deprecated options, set `inline_options: { #{call} }`\n"
-    end
-
-    {
-      {keep_at_rules: true} => [[:keep_at_rules, 'keep_uninlined_css: "at_rules"']],
-      {keep_at_rules: true, remove_unused_at_rules: true} => [
-        [:keep_at_rules, 'keep_uninlined_css: "used_at_rules"'],
-        [:remove_unused_at_rules, 'keep_uninlined_css: "used_at_rules"']
-      ],
-      {inline_style_tags: false} => [[:inline_style_tags, 'style_tags: "remove"']],
-      {keep_style_tags: true} => [[:keep_style_tags, 'style_tags: "inline", keep_uninlined_css: "all"']],
-      {remove_inlined_selectors: true, keep_uninlined_css: "used"} => [[:remove_inlined_selectors, 'keep_uninlined_css: "used"']],
-      {keep_link_tags: true, link_tags: "keep"} => [[:keep_link_tags, 'link_tags: "keep"']]
-    }.each do |inline_options, messages|
-      it "warns once per process with the settings that replace #{inline_options}" do
-        expected = messages.map { |option, call| deprecated(option, call) }.join
-
-        expect(warnings_for(inline_options)).to eq(expected)
-      end
-    end
-
-    it "warns once per process that load_remote_stylesheets has no effect" do
-      expect(warnings_for({load_remote_stylesheets: false}))
-        .to eq("`load_remote_stylesheets` in `inline_options` is deprecated and has no effect; remove it\n")
     end
 
     describe "with url_options" do

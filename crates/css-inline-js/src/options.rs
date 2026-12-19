@@ -102,23 +102,14 @@ const OPTION_NAMES: &[&str] = &[
     "styleTags",
     "linkTags",
     "keepUninlinedCss",
-    "inlineStyleTags",
-    "keepStyleTags",
-    "keepLinkTags",
-    "keepAtRules",
     "minifyCss",
     "baseUrl",
-    "loadRemoteStylesheets",
     "extraCss",
     "preallocateNodeCapacity",
-    "removeInlinedSelectors",
     "cssToAttributes",
-    "applyWidthAttributes",
-    "applyHeightAttributes",
     "resolveCssVariables",
     "mediaType",
     "keepClasses",
-    "removeUnusedAtRules",
     "keepIds",
     "keepImportant",
     "rewriteUrlsAgainst",
@@ -126,13 +117,62 @@ const OPTION_NAMES: &[&str] = &[
     "templateDelimiters",
 ];
 
+/// Removed option names and what replaces each, as written in JavaScript.
+const REMOVED_OPTIONS: &[RemovedOption] = &[
+    RemovedOption {
+        name: "inlineStyleTags",
+        replacement: "`styleTags`",
+    },
+    RemovedOption {
+        name: "keepStyleTags",
+        replacement: "`styleTags: \"keep\"`, or `keepUninlinedCss: \"all\"` with inlining",
+    },
+    RemovedOption {
+        name: "keepLinkTags",
+        replacement: "`linkTags: \"keep\"`",
+    },
+    RemovedOption {
+        name: "keepAtRules",
+        replacement: "`keepUninlinedCss: \"at_rules\"`",
+    },
+    RemovedOption {
+        name: "loadRemoteStylesheets",
+        replacement: "`linkTags`",
+    },
+    RemovedOption {
+        name: "removeInlinedSelectors",
+        replacement: "`keepUninlinedCss: \"all\"`",
+    },
+    RemovedOption {
+        name: "removeUnusedAtRules",
+        replacement: "`keepUninlinedCss: \"used_at_rules\"` or `keepUninlinedCss: \"used\"`",
+    },
+    RemovedOption {
+        name: "applyWidthAttributes",
+        replacement: "`cssToAttributes`",
+    },
+    RemovedOption {
+        name: "applyHeightAttributes",
+        replacement: "`cssToAttributes`",
+    },
+];
+
+struct RemovedOption {
+    name: &'static str,
+    replacement: &'static str,
+}
+
 pub(crate) fn check_option_names(
     names: impl IntoIterator<Item = String>,
 ) -> std::result::Result<(), String> {
     for name in names {
-        if !OPTION_NAMES.contains(&name.as_str()) {
-            return Err(format!("unknown option `{name}`"));
+        if OPTION_NAMES.contains(&name.as_str()) {
+            continue;
         }
+        if let Some(removed) = REMOVED_OPTIONS.iter().find(|removed| removed.name == name) {
+            return Err(format!("`{name}` was removed; use {}", removed.replacement));
+        }
+        return Err(format!("unknown option `{name}`"));
     }
     Ok(())
 }
@@ -174,59 +214,18 @@ pub struct Options {
         napi(ts_type = "'none' | 'at_rules' | 'used_at_rules' | 'all' | 'used'")
     )]
     pub keep_uninlined_css: Option<String>,
-    /// Whether to inline CSS from "style" tags.
-    ///
-    /// Sometimes HTML may include a lot of boilerplate styles, that are not applicable in every
-    /// scenario, and it is useful to ignore them and use `extraCss` instead.
-    ///
-    /// @deprecated Use `styleTags`: `"inline"` for `true`, `"remove"` or `"keep"` for `false`; set both `linkTags` and `keepUninlinedCss`, their defaults change in 1.0
-    pub inline_style_tags: Option<bool>,
-    /// Keep "style" tags after inlining.
-    ///
-    /// @deprecated Use `styleTags: "keep"` without inlining, or `keepUninlinedCss: "all"` with it (`"used"` with `removeUnusedAtRules`); set both `linkTags` and `keepUninlinedCss`, their defaults change in 1.0
-    pub keep_style_tags: Option<bool>,
-    /// Keep "link" tags after inlining.
-    ///
-    /// @deprecated Use `linkTags`: `"keep"` keeps the tag without loading the stylesheet, `"inline"` loads it and removes the tag; set both `linkTags` and `keepUninlinedCss`, their defaults change in 1.0
-    pub keep_link_tags: Option<bool>,
-    /// Keep "at-rules" after inlining.
-    ///
-    /// @deprecated Use `keepUninlinedCss: "at_rules"` (`"used_at_rules"` with `removeUnusedAtRules`); set both `linkTags` and `keepUninlinedCss`, their defaults change in 1.0
-    pub keep_at_rules: Option<bool>,
     /// Remove trailing semicolons and spaces between properties and values.
     pub minify_css: Option<bool>,
     /// Used for loading external stylesheets via relative URLs.
     pub base_url: Option<String>,
-    /// Whether remote stylesheets should be loaded or not.
-    ///
-    /// @deprecated Use `linkTags`: `"inline"` for `true`, `"remove"` or `"keep"` for `false`; set both `linkTags` and `keepUninlinedCss`, their defaults change in 1.0
-    pub load_remote_stylesheets: Option<bool>,
     /// Additional CSS to inline.
     pub extra_css: Option<String>,
     /// Pre-allocate capacity for HTML nodes during parsing.
     /// It can improve performance when you have an estimate of the number of nodes in your HTML document.
     pub preallocate_node_capacity: Option<u32>,
-    /// Remove selectors that were successfully inlined from inline `<style>` blocks.
-    ///
-    /// @deprecated Use `keepUninlinedCss: "all"` (`"used"` with `removeUnusedAtRules`); set both `linkTags` and `keepUninlinedCss`, their defaults change in 1.0
-    pub remove_inlined_selectors: Option<bool>,
     /// Add HTML attributes that repeat inlined CSS, such as `bgcolor` and `align`, for email
     /// clients that ignore it.
     pub css_to_attributes: Option<bool>,
-    /// Apply `width` HTML attributes from CSS `width` properties on supported elements.
-    ///
-    /// This is useful for email compatibility with clients like Outlook that ignore CSS width.
-    /// Supported elements: `table`, `td`, `th`, `img`.
-    ///
-    /// @deprecated Use `cssToAttributes`
-    pub apply_width_attributes: Option<bool>,
-    /// Apply `height` HTML attributes from CSS `height` properties on supported elements.
-    ///
-    /// This is useful for email compatibility with clients like Outlook that ignore CSS height.
-    /// Supported elements: `table`, `td`, `th`, `img`.
-    ///
-    /// @deprecated Use `cssToAttributes`
-    pub apply_height_attributes: Option<bool>,
     /// Substitute `var()` references with the values of the custom properties they refer to
     /// and drop the `--*` declarations from the inlined styles.
     ///
@@ -238,10 +237,6 @@ pub struct Options {
     pub media_type: Option<String>,
     /// Keep `class` attributes in the output.
     pub keep_classes: Option<bool>,
-    /// Remove rules that match no element from the conditional at-rules (`@media`, `@supports`, ...) kept in the output.
-    ///
-    /// @deprecated Use `keepUninlinedCss: "used_at_rules"` or `"used"`; set both `linkTags` and `keepUninlinedCss`, their defaults change in 1.0
-    pub remove_unused_at_rules: Option<bool>,
     /// Keep `id` attributes in the output.
     pub keep_ids: Option<bool>,
     /// Keep `!important` in declarations inlined from stylesheets.
@@ -374,7 +369,6 @@ impl TryFrom<Options> for css_inline::InlineOptions<'_> {
                 Arc::new(css_inline::DefaultStylesheetResolver::new())
             }
         };
-        #[allow(deprecated)]
         let mut options = css_inline::InlineOptions::default()
             .minify_css(value.minify_css.unwrap_or(false))
             .base_url(parse_url(value.base_url)?)
@@ -382,8 +376,6 @@ impl TryFrom<Options> for css_inline::InlineOptions<'_> {
             .preallocate_node_capacity(preallocate_node_capacity)
             .resolver(resolver)
             .css_to_attributes(value.css_to_attributes.unwrap_or(false))
-            .apply_width_attributes(value.apply_width_attributes.unwrap_or(false))
-            .apply_height_attributes(value.apply_height_attributes.unwrap_or(false))
             .resolve_css_variables(value.resolve_css_variables.unwrap_or(false))
             .keep_classes(value.keep_classes.unwrap_or(true))
             .keep_ids(value.keep_ids.unwrap_or(true))
@@ -395,30 +387,6 @@ impl TryFrom<Options> for css_inline::InlineOptions<'_> {
                 value.template_syntax,
                 value.template_delimiters,
             )?);
-        #[allow(deprecated)]
-        {
-            if let Some(enabled) = value.inline_style_tags {
-                options = options.inline_style_tags(enabled);
-            }
-            if let Some(enabled) = value.keep_style_tags {
-                options = options.keep_style_tags(enabled);
-            }
-            if let Some(enabled) = value.keep_link_tags {
-                options = options.keep_link_tags(enabled);
-            }
-            if let Some(enabled) = value.keep_at_rules {
-                options = options.keep_at_rules(enabled);
-            }
-            if let Some(enabled) = value.load_remote_stylesheets {
-                options = options.load_remote_stylesheets(enabled);
-            }
-            if let Some(enabled) = value.remove_inlined_selectors {
-                options = options.remove_inlined_selectors(enabled);
-            }
-            if let Some(enabled) = value.remove_unused_at_rules {
-                options = options.remove_unused_at_rules(enabled);
-            }
-        }
         if let Some(handling) = tag_handling(value.style_tags)? {
             options = options.style_tags(handling);
         }

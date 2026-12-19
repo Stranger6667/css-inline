@@ -8,23 +8,8 @@ import java.util.Objects;
 
 /** Configuration options for CSS inlining. */
 public final class CssInlineConfig {
-	/** Whether to inline CSS from "style" tags, or null when not set. */
-	private final Boolean inlineStyleTags;
-
-	/** Keep "style" tags after inlining, or null when not set. */
-	private final Boolean keepStyleTags;
-
-	/** Keep "link" tags after inlining, or null when not set. */
-	private final Boolean keepLinkTags;
-
-	/** Keep "at-rules" after inlining, or null when not set. */
-	private final Boolean keepAtRules;
-
 	/** Remove trailing semicolons and spaces between properties and values. */
 	private final boolean minifyCss;
-
-	/** Whether remote stylesheets should be loaded or not, or null when not set. */
-	private final Boolean loadRemoteStylesheets;
 
 	/** Used for loading external stylesheets via relative URLs. */
 	private final String baseUrl;
@@ -38,17 +23,8 @@ public final class CssInlineConfig {
 	/** Pre-allocate capacity for HTML nodes during parsing. */
 	private final int preallocateNodeCapacity;
 
-	/** Remove selectors that were successfully inlined from inline style blocks, or null when not set. */
-	private final Boolean removeInlinedSelectors;
-
 	/** Add HTML attributes that repeat inlined CSS for email clients that ignore it. */
 	private final boolean cssToAttributes;
-
-	/** Apply width HTML attributes from CSS width properties on supported elements. */
-	private final boolean applyWidthAttributes;
-
-	/** Apply height HTML attributes from CSS height properties on supported elements. */
-	private final boolean applyHeightAttributes;
 
 	/** Substitute var() references with the values of the custom properties they refer to and drop the --* declarations. */
 	private final boolean resolveCssVariables;
@@ -57,8 +33,6 @@ public final class CssInlineConfig {
 	private final String mediaType;
 	/** Keep class attributes in the output. */
 	private final boolean keepClasses;
-	/** Remove rules that match no element from the conditional at-rules (@media, @supports, ...) kept in the output, or null when not set. */
-	private final Boolean removeUnusedAtRules;
 	/** Keep id attributes in the output. */
 	private final boolean keepIds;
 	/** Keep !important in declarations inlined from stylesheets. */
@@ -76,32 +50,20 @@ public final class CssInlineConfig {
 	/** Lowercase name of which CSS that was not inlined stays in the output, or null for the default. */
 	private final String keepUninlinedCss;
 
-	private CssInlineConfig(Boolean inlineStyleTags, Boolean keepStyleTags, Boolean keepLinkTags,
-			Boolean keepAtRules, boolean minifyCss, Boolean loadRemoteStylesheets, String baseUrl, String extraCss,
-			int cacheSize, int preallocateNodeCapacity, Boolean removeInlinedSelectors,
-			boolean cssToAttributes, boolean applyWidthAttributes, boolean applyHeightAttributes,
-			boolean resolveCssVariables,
-			String mediaType, boolean keepClasses, Boolean removeUnusedAtRules, boolean keepIds, boolean keepImportant,
-			String rewriteUrlsAgainst, String[] templateSyntax, String[] templateDelimiters, String styleTags,
-			String linkTags, String keepUninlinedCss) {
-		this.inlineStyleTags = inlineStyleTags;
-		this.keepStyleTags = keepStyleTags;
-		this.keepLinkTags = keepLinkTags;
-		this.keepAtRules = keepAtRules;
+	private CssInlineConfig(boolean minifyCss, String baseUrl, String extraCss, int cacheSize,
+			int preallocateNodeCapacity, boolean cssToAttributes, boolean resolveCssVariables, String mediaType,
+			boolean keepClasses, boolean keepIds, boolean keepImportant, String rewriteUrlsAgainst,
+			String[] templateSyntax, String[] templateDelimiters, String styleTags, String linkTags,
+			String keepUninlinedCss) {
 		this.minifyCss = minifyCss;
-		this.loadRemoteStylesheets = loadRemoteStylesheets;
 		this.baseUrl = baseUrl;
 		this.extraCss = extraCss;
 		this.cacheSize = cacheSize;
 		this.preallocateNodeCapacity = preallocateNodeCapacity;
-		this.removeInlinedSelectors = removeInlinedSelectors;
 		this.cssToAttributes = cssToAttributes;
-		this.applyWidthAttributes = applyWidthAttributes;
-		this.applyHeightAttributes = applyHeightAttributes;
 		this.resolveCssVariables = resolveCssVariables;
 		this.mediaType = mediaType;
 		this.keepClasses = keepClasses;
-		this.removeUnusedAtRules = removeUnusedAtRules;
 		this.keepIds = keepIds;
 		this.keepImportant = keepImportant;
 		this.rewriteUrlsAgainst = rewriteUrlsAgainst;
@@ -118,24 +80,15 @@ public final class CssInlineConfig {
 
 	@Override
 	public String toString() {
-		return "CssInlineConfig{inlineStyleTags=" + inlineStyleTags
-				+ ", keepStyleTags=" + keepStyleTags
-				+ ", keepLinkTags=" + keepLinkTags
-				+ ", keepAtRules=" + keepAtRules
-				+ ", minifyCss=" + minifyCss
-				+ ", loadRemoteStylesheets=" + loadRemoteStylesheets
+		return "CssInlineConfig{minifyCss=" + minifyCss
 				+ ", baseUrl=" + baseUrl
 				+ ", extraCss=" + extraCss
 				+ ", cacheSize=" + cacheSize
 				+ ", preallocateNodeCapacity=" + preallocateNodeCapacity
-				+ ", removeInlinedSelectors=" + removeInlinedSelectors
 				+ ", cssToAttributes=" + cssToAttributes
-				+ ", applyWidthAttributes=" + applyWidthAttributes
-				+ ", applyHeightAttributes=" + applyHeightAttributes
 				+ ", resolveCssVariables=" + resolveCssVariables
 				+ ", mediaType=" + mediaType
 				+ ", keepClasses=" + keepClasses
-				+ ", removeUnusedAtRules=" + removeUnusedAtRules
 				+ ", keepIds=" + keepIds
 				+ ", keepImportant=" + keepImportant
 				+ ", rewriteUrlsAgainst=" + rewriteUrlsAgainst
@@ -150,24 +103,15 @@ public final class CssInlineConfig {
 	 * Builder for creating {@link CssInlineConfig} instances.
 	 */
 	public static final class Builder {
-		private Boolean inlineStyleTags = null;
-		private Boolean keepStyleTags = null;
-		private Boolean keepLinkTags = null;
-		private Boolean keepAtRules = null;
 		private boolean minifyCss = false;
-		private Boolean loadRemoteStylesheets = null;
 		private String baseUrl = null;
 		private String extraCss = null;
 		private int cacheSize = 0;
 		private int preallocateNodeCapacity = 32;
-		private Boolean removeInlinedSelectors = null;
 		private boolean cssToAttributes = false;
-		private boolean applyWidthAttributes = false;
-		private boolean applyHeightAttributes = false;
 		private boolean resolveCssVariables = false;
 		private String mediaType = null;
 		private boolean keepClasses = true;
-		private Boolean removeUnusedAtRules = null;
 		private boolean keepIds = true;
 		private boolean keepImportant = true;
 		private String rewriteUrlsAgainst = null;
@@ -224,60 +168,6 @@ public final class CssInlineConfig {
 		}
 
 		/**
-		 * Whether to inline CSS from "style" tags.
-		 * Sometimes HTML may include boilerplate styles that are not applicable
-		 * in every scenario and it is useful to ignore them and use extraCss instead.
-		 *
-		 * @param b true to inline CSS from style tags, false to ignore them
-		 * @return this builder instance for method chaining
-		 * @deprecated Use {@link #setStyleTags(TagHandling)}: {@link TagHandling#INLINE} for true, {@link TagHandling#REMOVE} or {@link TagHandling#KEEP} for false; set both {@link #setLinkTags(TagHandling)} and {@link #setKeepUninlinedCss(KeepUninlinedCss)}, their defaults change in 1.0
-		 */
-		@Deprecated
-		public Builder setInlineStyleTags(boolean b) {
-			this.inlineStyleTags = b;
-			return this;
-		}
-
-		/**
-		 * Keep "style" tags after inlining.
-		 *
-		 * @param b true to preserve style tags, false to remove them
-		 * @return this builder instance for method chaining
-		 * @deprecated Use {@link #setStyleTags(TagHandling)} with {@link TagHandling#KEEP} without inlining, or {@link #setKeepUninlinedCss(KeepUninlinedCss)} with {@link KeepUninlinedCss#ALL} with it ({@link KeepUninlinedCss#USED} with {@link #setRemoveUnusedAtRules(boolean)}); set both {@link #setLinkTags(TagHandling)} and {@link #setKeepUninlinedCss(KeepUninlinedCss)}, their defaults change in 1.0
-		 */
-		@Deprecated
-		public Builder setKeepStyleTags(boolean b) {
-			this.keepStyleTags = b;
-			return this;
-		}
-
-		/**
-		 * Keep "link" tags after inlining.
-		 *
-		 * @param b true to preserve link tags, false to remove them
-		 * @return this builder instance for method chaining
-		 * @deprecated Use {@link #setLinkTags(TagHandling)}: {@link TagHandling#KEEP} keeps the tag without loading the stylesheet, {@link TagHandling#INLINE} loads it and removes the tag; set both {@link #setLinkTags(TagHandling)} and {@link #setKeepUninlinedCss(KeepUninlinedCss)}, their defaults change in 1.0
-		 */
-		@Deprecated
-		public Builder setKeepLinkTags(boolean b) {
-			this.keepLinkTags = b;
-			return this;
-		}
-
-		/**
-		 * Keep "at-rules" after inlining.
-		 *
-		 * @param b true to preserve at-rules, false to remove them
-		 * @return this builder instance for method chaining
-		 * @deprecated Use {@link #setKeepUninlinedCss(KeepUninlinedCss)} with {@link KeepUninlinedCss#AT_RULES} ({@link KeepUninlinedCss#USED_AT_RULES} with {@link #setRemoveUnusedAtRules(boolean)}); set both {@link #setLinkTags(TagHandling)} and {@link #setKeepUninlinedCss(KeepUninlinedCss)}, their defaults change in 1.0
-		 */
-		@Deprecated
-		public Builder setKeepAtRules(boolean b) {
-			this.keepAtRules = b;
-			return this;
-		}
-
-		/**
 		 * Remove trailing semicolons and spaces between properties and values.
 		 *
 		 * @param b true to remove, false to keep them
@@ -285,19 +175,6 @@ public final class CssInlineConfig {
 		 */
 		public Builder setMinifyCss(boolean b) {
 			this.minifyCss = b;
-			return this;
-		}
-
-		/**
-		 * Whether remote stylesheets should be loaded or not.
-		 *
-		 * @param b true to load external stylesheets, false to ignore them
-		 * @return this builder instance for method chaining
-		 * @deprecated Use {@link #setLinkTags(TagHandling)}: {@link TagHandling#INLINE} for true, {@link TagHandling#REMOVE} or {@link TagHandling#KEEP} for false; set both {@link #setLinkTags(TagHandling)} and {@link #setKeepUninlinedCss(KeepUninlinedCss)}, their defaults change in 1.0
-		 */
-		@Deprecated
-		public Builder setLoadRemoteStylesheets(boolean b) {
-			this.loadRemoteStylesheets = b;
 			return this;
 		}
 
@@ -360,19 +237,6 @@ public final class CssInlineConfig {
 		}
 
 		/**
-		 * Remove selectors that were successfully inlined from inline style blocks.
-		 *
-		 * @param b true to remove inlined selectors, false to keep them
-		 * @return this builder instance for method chaining
-		 * @deprecated Use {@link #setKeepUninlinedCss(KeepUninlinedCss)} with {@link KeepUninlinedCss#ALL} ({@link KeepUninlinedCss#USED} with {@link #setRemoveUnusedAtRules(boolean)}); set both {@link #setLinkTags(TagHandling)} and {@link #setKeepUninlinedCss(KeepUninlinedCss)}, their defaults change in 1.0
-		 */
-		@Deprecated
-		public Builder setRemoveInlinedSelectors(boolean b) {
-			this.removeInlinedSelectors = b;
-			return this;
-		}
-
-		/**
 		 * Add HTML attributes that repeat inlined CSS, such as bgcolor and align, for email clients that
 		 * ignore it.
 		 *
@@ -381,36 +245,6 @@ public final class CssInlineConfig {
 		 */
 		public Builder setCssToAttributes(boolean b) {
 			this.cssToAttributes = b;
-			return this;
-		}
-
-		/**
-		 * Apply width HTML attributes from CSS width properties on supported elements.
-		 * This is useful for email compatibility with clients like Outlook that ignore CSS width.
-		 * Supported elements: table, td, th, img.
-		 *
-		 * @param b true to apply width attributes, false to skip them
-		 * @return this builder instance for method chaining
-		 * @deprecated Use {@link #setCssToAttributes(boolean)}
-		 */
-		@Deprecated
-		public Builder setApplyWidthAttributes(boolean b) {
-			this.applyWidthAttributes = b;
-			return this;
-		}
-
-		/**
-		 * Apply height HTML attributes from CSS height properties on supported elements.
-		 * This is useful for email compatibility with clients like Outlook that ignore CSS height.
-		 * Supported elements: table, td, th, img.
-		 *
-		 * @param b true to apply height attributes, false to skip them
-		 * @return this builder instance for method chaining
-		 * @deprecated Use {@link #setCssToAttributes(boolean)}
-		 */
-		@Deprecated
-		public Builder setApplyHeightAttributes(boolean b) {
-			this.applyHeightAttributes = b;
 			return this;
 		}
 
@@ -447,19 +281,6 @@ public final class CssInlineConfig {
 		 */
 		public Builder setKeepClasses(boolean b) {
 			this.keepClasses = b;
-			return this;
-		}
-
-		/**
-		 * Remove rules that match no element from the conditional at-rules (@media, @supports, ...) kept in the output.
-		 *
-		 * @param b true to remove unused rules, false to keep the at-rules as is
-		 * @return this builder instance for method chaining
-		 * @deprecated Use {@link #setKeepUninlinedCss(KeepUninlinedCss)} with {@link KeepUninlinedCss#USED_AT_RULES} or {@link KeepUninlinedCss#USED}; set both {@link #setLinkTags(TagHandling)} and {@link #setKeepUninlinedCss(KeepUninlinedCss)}, their defaults change in 1.0
-		 */
-		@Deprecated
-		public Builder setRemoveUnusedAtRules(boolean b) {
-			this.removeUnusedAtRules = b;
 			return this;
 		}
 
@@ -533,9 +354,8 @@ public final class CssInlineConfig {
 		 * @return a new immutable configuration instance
 		 */
 		public CssInlineConfig build() {
-			return new CssInlineConfig(inlineStyleTags, keepStyleTags, keepLinkTags, keepAtRules, minifyCss, loadRemoteStylesheets, baseUrl,
-					extraCss, cacheSize, preallocateNodeCapacity, removeInlinedSelectors, cssToAttributes, applyWidthAttributes, applyHeightAttributes,
-					resolveCssVariables, mediaType, keepClasses, removeUnusedAtRules, keepIds, keepImportant, rewriteUrlsAgainst,
+			return new CssInlineConfig(minifyCss, baseUrl, extraCss, cacheSize, preallocateNodeCapacity, cssToAttributes,
+					resolveCssVariables, mediaType, keepClasses, keepIds, keepImportant, rewriteUrlsAgainst,
 					templateSyntax.toArray(new String[0]), templateDelimiters.toArray(new String[0]), styleTags, linkTags,
 					keepUninlinedCss);
 		}

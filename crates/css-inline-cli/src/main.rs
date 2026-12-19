@@ -1,8 +1,7 @@
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     use core::fmt;
     use css_inline::{
-        CssInliner, DefaultChanges, InlineError, InlineOptions, KeepUninlinedCss, Replacement,
-        TagHandling, TemplateSyntax, Url,
+        CssInliner, InlineOptions, KeepUninlinedCss, TagHandling, TemplateSyntax, Url,
     };
     use std::{
         borrow::Cow,
@@ -14,10 +13,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         num::NonZeroUsize,
         path::PathBuf,
         str::FromStr,
-        sync::{
-            atomic::{AtomicI32, AtomicUsize, Ordering},
-            Mutex,
-        },
+        sync::atomic::{AtomicI32, AtomicUsize, Ordering},
         thread,
     };
 
@@ -56,22 +52,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         help: bool,
         version: bool,
         files: Vec<PathBuf>,
-        inline_style_tags: Option<bool>,
-        keep_style_tags: Option<bool>,
-        keep_link_tags: Option<bool>,
-        keep_at_rules: Option<bool>,
         base_url: Option<String>,
         extra_css: Option<String>,
         extra_css_files: Vec<PathBuf>,
         output_filename_prefix: Option<OsString>,
-        load_remote_stylesheets: Option<bool>,
         cache_size: Option<usize>,
         minify_css: bool,
-        remove_inlined_selectors: Option<bool>,
-        remove_unused_at_rules: Option<bool>,
         css_to_attributes: bool,
-        apply_width_attributes: bool,
-        apply_height_attributes: bool,
         resolve_css_variables: bool,
         media_type: Option<String>,
         keep_classes: bool,
@@ -90,22 +77,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 help: false,
                 version: false,
                 files: Vec::new(),
-                inline_style_tags: None,
-                keep_style_tags: None,
-                keep_link_tags: None,
-                keep_at_rules: None,
                 base_url: None,
                 extra_css: None,
                 extra_css_files: Vec::new(),
                 output_filename_prefix: None,
-                load_remote_stylesheets: None,
                 cache_size: None,
                 minify_css: false,
-                remove_inlined_selectors: None,
-                remove_unused_at_rules: None,
                 css_to_attributes: false,
-                apply_width_attributes: false,
-                apply_height_attributes: false,
                 resolve_css_variables: false,
                 media_type: None,
                 keep_classes: true,
@@ -139,6 +117,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         })
     }
 
+    /// The flags that replace a removed flag.
+    fn removed_flag_replacement(flag: &str) -> Option<&'static str> {
+        Some(match flag {
+            "inline-style-tags" => "`--style-tags`",
+            "keep-style-tags" => "`--style-tags=keep`, or `--keep-uninlined-css=all` with inlining",
+            "keep-link-tags" => "`--link-tags=keep`",
+            "keep-at-rules" => "`--keep-uninlined-css=at_rules`",
+            "load-remote-stylesheets" => "`--link-tags`",
+            "remove-inlined-selectors" => "`--keep-uninlined-css=all`",
+            "remove-unused-at-rules" => {
+                "`--keep-uninlined-css=used_at_rules` or `--keep-uninlined-css=used`"
+            }
+            "apply-width-attributes" | "apply-height-attributes" => "`--css-to-attributes`",
+            _ => return None,
+        })
+    }
+
     fn parse_args() -> Result<ParsedArgs, ParseError> {
         use lexopt::prelude::*;
 
@@ -158,15 +153,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     parsed.keep_uninlined_css =
                         Some(parse_value(parser.value()?, "keep-uninlined-css")?);
                 }
-                Long("keep-style-tags") => parsed.keep_style_tags = Some(true),
-                Long("keep-link-tags") => parsed.keep_link_tags = Some(true),
-                Long("keep-at-rules") => parsed.keep_at_rules = Some(true),
                 Long("minify-css") => parsed.minify_css = true,
-                Long("remove-inlined-selectors") => parsed.remove_inlined_selectors = Some(true),
-                Long("remove-unused-at-rules") => parsed.remove_unused_at_rules = Some(true),
                 Long("css-to-attributes") => parsed.css_to_attributes = true,
-                Long("apply-width-attributes") => parsed.apply_width_attributes = true,
-                Long("apply-height-attributes") => parsed.apply_height_attributes = true,
                 Long("resolve-css-variables") => parsed.resolve_css_variables = true,
                 Long("keep-classes") => {
                     parsed.keep_classes = parse_value(parser.value()?, "keep-classes")?;
@@ -176,16 +164,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 Long("keep-important") => {
                     parsed.keep_important = parse_value(parser.value()?, "keep-important")?;
-                }
-                Long("inline-style-tags") => {
-                    parsed.inline_style_tags =
-                        Some(parse_value(parser.value()?, "inline-style-tags")?);
-                }
-                Long("load-remote-stylesheets") => {
-                    parsed.load_remote_stylesheets = Some(match parser.optional_value() {
-                        Some(value) => parse_value(value, "load-remote-stylesheets")?,
-                        None => true,
-                    });
                 }
                 Long("base-url") => parsed.base_url = Some(parser.value()?.string()?),
                 Long("rewrite-urls-against") => {
@@ -211,6 +189,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     parsed.cache_size = Some(parse_value(parser.value()?, "cache-size")?);
                 }
                 Value(path) => parsed.files.push(path.into()),
+                Long(flag) => {
+                    return Err(match removed_flag_replacement(flag) {
+                        Some(replacement) => ParseError {
+                            message: format!(
+                                "Error parsing arguments: `--{flag}` was removed; use {replacement}"
+                            ),
+                        },
+                        None => arg.unexpected().into(),
+                    });
+                }
                 _ => return Err(arg.unexpected().into()),
             }
         }
@@ -240,41 +228,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             None
         } else {
             Some(buffer)
-        })
-    }
-
-    /// The deprecation message of a replaced flag, with the flags that replace every replaced flag.
-    fn replaced_flag_message(flag: &str, replacement: Replacement) -> String {
-        let style_tags = format!("--style-tags={}", replacement.style_tags);
-        let kept = format!("--keep-uninlined-css={}", replacement.keep_uninlined_css);
-        let mut message =
-            format!("WARNING: `{flag}` is deprecated; in place of the deprecated options, pass `");
-        if let Some(link_tags) = replacement.link_tags {
-            write!(message, "{style_tags} --link-tags={link_tags} {kept}`")
-                .expect("Failed to write to buffer");
-        } else {
-            write!(message, "{style_tags} {kept}` with `--link-tags=inline` (stylesheet loaded, `<link>` removed) or `--link-tags=keep` (`<link>` kept, not loaded)").expect("Failed to write to buffer");
-        }
-        if replacement.style_at_rules_without_inlining {
-            message.push_str("; `<style>` at-rules are no longer kept: `--style-tags=inline` keeps them and inlines the other rules");
-        }
-        message
-    }
-
-    /// The warning for defaults that change in 1.0 and changed the output.
-    fn default_changes_message(changes: DefaultChanges) -> Option<String> {
-        let mut flags = Vec::new();
-        if let Some(kept) = changes.keep_uninlined_css {
-            flags.push(format!("--keep-uninlined-css={kept}"));
-        }
-        if let Some(link_tags) = changes.link_tags {
-            flags.push(format!("--link-tags={link_tags}"));
-        }
-        (!flags.is_empty()).then(|| {
-            format!(
-                "WARNING: This output depends on defaults that change in css-inline 1.0; to keep it, pass `{}`",
-                flags.join(" ")
-            )
         })
     }
 
@@ -331,42 +284,12 @@ OPTIONS:
         and `--extra-css` keep it in a new "style" tag at the end of "head". The default value
         is `none`.
 
-    --inline-style-tags
-        Deprecated: use `--style-tags`. Whether to inline CSS from "style" tags. The default
-        value is `true`.
-
-    --keep-style-tags
-        Deprecated: use `--style-tags`. Keep "style" tags after inlining.
-
-    --keep-link-tags
-        Deprecated: use `--link-tags`. Keep "link" tags after inlining.
-
-    --keep-at-rules
-        Deprecated: use `--keep-uninlined-css=at_rules`. Keep "at-rules" after inlining.
-
     --minify-css
         Minify CSS by removing trailing semicolons and spaces between properties and values.
-
-    --remove-inlined-selectors
-        Deprecated: use `--keep-uninlined-css=all`. Remove selectors that were
-        successfully inlined from inline <style> blocks.
-
-    --remove-unused-at-rules
-        Deprecated: use `--keep-uninlined-css=used_at_rules` or `--keep-uninlined-css=used`.
-        Remove rules that match no element from the conditional at-rules (@media,
-        @supports, ...) kept in the output.
 
     --css-to-attributes
         Add HTML attributes that repeat inlined CSS, such as "bgcolor" and "align", for email
         clients that ignore it.
-
-    --apply-width-attributes
-        Deprecated: use `--css-to-attributes`. Apply width HTML attributes from CSS width
-        properties on supported elements (table, td, th, img).
-
-    --apply-height-attributes
-        Deprecated: use `--css-to-attributes`. Apply height HTML attributes from CSS height
-        properties on supported elements (table, td, th, img).
 
     --resolve-css-variables
         Substitute var() references with the values of the custom properties they refer to
@@ -390,11 +313,6 @@ OPTIONS:
     --rewrite-urls-against
         Rewrite relative URLs in "href", "src", "srcset", "poster" and "background" attributes
         and in CSS url() values to absolute URLs against this base, e.g. `https://example.com/`.
-
-    --load-remote-stylesheets
-        Deprecated: use `--link-tags`, e.g. `--link-tags=remove` for
-        `--load-remote-stylesheets=false`. Whether to load stylesheets from "link" tags.
-        The default value is `true`.
 
     --cache-size
         Set the cache size for remote stylesheets.
@@ -462,44 +380,17 @@ OPTIONS:
             }
         };
         let new_options = |base_url: Option<Url>| {
-            #[allow(deprecated)]
             let mut options = InlineOptions::default()
                 .minify_css(args.minify_css)
                 .base_url(base_url)
                 .extra_css(extra_css.as_deref().map(Cow::Borrowed))
                 .css_to_attributes(args.css_to_attributes)
-                .apply_width_attributes(args.apply_width_attributes)
-                .apply_height_attributes(args.apply_height_attributes)
                 .resolve_css_variables(args.resolve_css_variables)
                 .keep_classes(args.keep_classes)
                 .keep_ids(args.keep_ids)
                 .keep_important(args.keep_important)
                 .rewrite_urls_against(rewrite_urls_against.clone())
                 .template_syntax(args.template_syntax.iter().cloned());
-            #[allow(deprecated)]
-            {
-                if let Some(enabled) = args.inline_style_tags {
-                    options = options.inline_style_tags(enabled);
-                }
-                if let Some(enabled) = args.keep_style_tags {
-                    options = options.keep_style_tags(enabled);
-                }
-                if let Some(enabled) = args.keep_link_tags {
-                    options = options.keep_link_tags(enabled);
-                }
-                if let Some(enabled) = args.keep_at_rules {
-                    options = options.keep_at_rules(enabled);
-                }
-                if let Some(enabled) = args.load_remote_stylesheets {
-                    options = options.load_remote_stylesheets(enabled);
-                }
-                if let Some(enabled) = args.remove_inlined_selectors {
-                    options = options.remove_inlined_selectors(enabled);
-                }
-                if let Some(enabled) = args.remove_unused_at_rules {
-                    options = options.remove_unused_at_rules(enabled);
-                }
-            }
             if let Some(handling) = args.style_tags {
                 options = options.style_tags(handling);
             }
@@ -519,36 +410,7 @@ OPTIONS:
             options.media_type(args.media_type.as_deref().map(Cow::Borrowed))
         };
         let new_inliner = |base_url: Option<Url>| CssInliner::new(new_options(base_url));
-        let replacement = new_options(None).replacement();
-        for (flag, value) in [
-            ("--inline-style-tags", args.inline_style_tags),
-            ("--keep-style-tags", args.keep_style_tags),
-            ("--remove-inlined-selectors", args.remove_inlined_selectors),
-            ("--keep-at-rules", args.keep_at_rules),
-            ("--load-remote-stylesheets", args.load_remote_stylesheets),
-            ("--keep-link-tags", args.keep_link_tags),
-            ("--remove-unused-at-rules", args.remove_unused_at_rules),
-        ] {
-            if value.is_some() {
-                eprintln!("{}", replaced_flag_message(flag, replacement));
-            }
-        }
         let shared_inliner = new_inliner(base_url.clone());
-        // Calls with a per-file inliner merge what they found here.
-        let default_changes = Mutex::new(DefaultChanges::default());
-        let merge_default_changes = |inliner: &CssInliner<'_>| {
-            let found = inliner.default_changes();
-            let mut changes = default_changes
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            changes.keep_uninlined_css = changes.keep_uninlined_css.or(found.keep_uninlined_css);
-            changes.link_tags = changes.link_tags.or(found.link_tags);
-        };
-        // Conflicting options fail every document, so they are reported once, before any is read.
-        if let Err(error @ InlineError::ConflictingOptions { .. }) = shared_inliner.inline("") {
-            format_error(None, error);
-            std::process::exit(2);
-        }
         if args.files.is_empty() {
             let mut buffer = String::new();
             io::stdin().read_to_string(&mut buffer)?;
@@ -572,10 +434,7 @@ OPTIONS:
                         let directory = fs::canonicalize(file_path)?
                             .parent()
                             .and_then(|directory| Url::from_directory_path(directory).ok());
-                        let inliner = new_inliner(directory);
-                        let inlined = inliner.inline(&contents)?;
-                        merge_default_changes(&inliner);
-                        inlined
+                        new_inliner(directory).inline(&contents)?
                     };
                     let mut new_filename = args
                         .output_filename_prefix
@@ -612,13 +471,6 @@ OPTIONS:
                     });
                 }
             });
-        }
-        merge_default_changes(&shared_inliner);
-        let changes = default_changes
-            .into_inner()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if let Some(message) = default_changes_message(changes) {
-            eprintln!("{message}");
         }
     }
     std::process::exit(exit_code.into_inner());

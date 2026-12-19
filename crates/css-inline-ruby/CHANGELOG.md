@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### Removed
+
+- **BREAKING**: `apply_width_attributes` and `apply_height_attributes` options. Use `css_to_attributes`.
+- **BREAKING**: `inline_style_tags` and `keep_style_tags` options. Use `style_tags`, or `keep_uninlined_css: "all"` to keep the rules that were not inlined.
+- **BREAKING**: `remove_inlined_selectors` option. Use `keep_uninlined_css`.
+- **BREAKING**: `load_remote_stylesheets` and `keep_link_tags` options. Use `link_tags`.
+- **BREAKING**: `keep_at_rules` and `remove_unused_at_rules` options. Use `keep_uninlined_css`.
+- **BREAKING**: `CSSInline::UnsupportedFragmentOptionError`, which no option raises.
+- Warning for output that depends on the `keep_uninlined_css` and `link_tags` defaults.
+
 ## [0.29.1] - 2026-12-19
 
 ### Fixed

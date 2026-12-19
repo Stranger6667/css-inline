@@ -71,13 +71,7 @@ export function inlineManyFragments(
   return __inlineManyFragments(htmls, css, options);
 }
 /** Value of `code` on errors thrown when inlining fails. */
-export type ErrorCode =
-  | "MissingStylesheet"
-  | "Io"
-  | "Network"
-  | "UnsupportedFragmentOption"
-  | "ConflictingOptions"
-  | "InvalidUrl";
+export type ErrorCode = "MissingStylesheet" | "Io" | "Network" | "InvalidUrl";
 
 export function version(): string {
   return __version();

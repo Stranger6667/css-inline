@@ -10,10 +10,10 @@ mod templates;
 mod variables;
 
 pub(crate) use self::selectors::Specificity;
-pub(crate) use document::{Document, SkippedTags};
+pub(crate) use document::Document;
 pub(crate) use node::{NodeData, NodeId, Text};
 pub(crate) use parser::InliningMode;
-pub(crate) use serializer::{AttributeConversions, HeadStyle};
+pub(crate) use serializer::AttributeConversions;
 pub(crate) use templates::TemplateDelimiters;
 pub use templates::{ParseTemplateSyntaxError, TemplateSyntax};
 pub(crate) use variables::{contains_var, CssVariables};

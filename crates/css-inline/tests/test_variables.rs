@@ -1,8 +1,7 @@
-#![allow(deprecated)]
 #[macro_use]
 mod utils;
 
-use css_inline::{CssInliner, TemplateSyntax};
+use css_inline::{CssInliner, KeepUninlinedCss, TemplateSyntax};
 use test_case::test_case;
 
 fn resolve(html: &str) -> String {
@@ -597,17 +596,20 @@ fn fragment() {
 }
 
 #[test]
-fn keep_style_tags_leaves_block_untouched() {
-    let html = html!(":root{--c:red} p{color:var(--c)}", "<p>x</p>");
+fn kept_rules_stay_as_written() {
+    let html = html!(
+        ":root{--c:red} p{color:var(--c)} p:hover{color:var(--c)}",
+        "<p>x</p>"
+    );
     let inlined = CssInliner::options()
         .resolve_css_variables(true)
-        .keep_style_tags(true)
+        .keep_uninlined_css(KeepUninlinedCss::All)
         .build()
         .inline(&html)
         .unwrap();
     assert_eq!(
         inlined,
-        r#"<html><head><style>:root{--c:red} p{color:var(--c)}</style></head><body><p style="color: red;">x</p></body></html>"#
+        r#"<html><head><style>p:hover { color: var(--c); }</style></head><body><p style="color: red;">x</p></body></html>"#
     );
 }
 

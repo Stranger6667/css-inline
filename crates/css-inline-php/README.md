@@ -186,10 +186,7 @@ Every error thrown by inlining is a `CssInline\InlineError`, a subclass of `\Exc
 - `CssInline\MissingStylesheetError`: a stylesheet file does not exist
 - `CssInline\IoError`: a stylesheet file cannot be read
 - `CssInline\NetworkError`: a remote stylesheet cannot be loaded
-- `CssInline\UnsupportedFragmentOptionError`: `keepAtRules: true` with fragment inlining
 - `CssInline\InvalidUrlError`: invalid `baseUrl` or `rewriteUrlsAgainst`, thrown by the `CssInliner` constructor
-
-An option that `styleTags`, `linkTags` or `keepUninlinedCss` replace, such as `keepAtRules`, throws `\ValueError` when it contradicts them.
 
 ```php
 <?php
@@ -224,27 +221,20 @@ Reuse one instance across calls: it parses `extraCss` once and shares its styles
 - `styleTags`. What happens to `style` tags and their CSS: `'keep'` and `'remove'` keep or remove the tags without inlining, `'inline'` inlines and removes them. Default: `'inline'`
 - `linkTags`. What happens to `link` tags and their CSS, with the same values. Inlining loads stylesheets over the network or from local files: a `link` tag can point to any URL the process can reach or any file it can read, so use `'keep'` or `'remove'` for untrusted HTML. Default: `'inline'`
 - `keepUninlinedCss`. Which CSS that was not inlined stays in the output: `'none'`, `'at_rules'` (such as `@media` or `@font-face`), `'used_at_rules'` (at-rules without the rules inside them that match no element), `'all'` (every rule that was not inlined, such as `a:hover`) or `'used'` (`'all'` without rules that match no element). Inlined `style` tags keep it in place; inlined `link` tags and `extraCss` keep it in a new `style` tag at the end of `head`. Default: `'none'`
-- `inlineStyleTags`. **Deprecated**: use `styleTags`. Inline CSS from `style` tags. Default: `true`
-- `keepStyleTags`. **Deprecated**: use `styleTags`. Keep `style` tags after inlining. Default: `false`
-- `keepLinkTags`. **Deprecated**: use `linkTags`. Keep `link` tags after inlining. Default: `false`
-- `keepAtRules`. **Deprecated**: use `keepUninlinedCss: 'at_rules'`. Keep at-rules (rules starting with `@`) after inlining. Errors in fragment inlining. Default: `false`
 - `minifyCss`. Remove trailing semicolons and spaces between properties and values. Default: `false`
 - `baseUrl`. Base URL for relative stylesheet `link` hrefs. Use the `file://` scheme to load stylesheets from the filesystem. Default: `null`
 - `rewriteUrlsAgainst`. Rewrite relative URLs in `href`, `src`, `srcset`, `poster` and `background` attributes and in CSS `url()` values to absolute URLs against this base, e.g. `https://example.com/`. `url()` values from `link` stylesheets resolve against it too, not the stylesheet's own URL. Default: `null`
-- `loadRemoteStylesheets`. **Deprecated**: use `linkTags`; `linkTags: 'remove'` replaces `loadRemoteStylesheets: false`. Load stylesheets from `link` tags. Default: `true`
 - `cache`. Cache for external stylesheets, for example `new CssInline\StylesheetCache(size: 5)`. Default: `null`
 - `extraCss`. Extra CSS to inline. Default: `null`
 - `preallocateNodeCapacity`. **Advanced**. Number of HTML nodes to preallocate during parsing. Set it near your document's node count to avoid reallocations. Default: `32`
-- `removeInlinedSelectors`. **Deprecated**: use `keepUninlinedCss: 'all'`. Remove selectors from `<style>` blocks once inlined. Default: `false`
 - `cssToAttributes`. Add HTML attributes that repeat inlined CSS, such as `bgcolor` and `align`, for email clients that ignore it. Default: `false`
 - `resolveCssVariables`. Replace `var()` references with the values of the custom properties they refer to and drop the `--*` declarations. Default: `false`
-- `mediaType`. Inline rules from `@media` blocks whose query lists this media type or `all`, e.g. `@media print` or `@media screen, print` for `print`. Queries with media features, such as `print and (min-width: 600px)`, never apply. An inlined block is not kept as an at-rule. Ignored when `keepAtRules` is enabled and `style` tags are not inlined. `style` and `link` tags follow the same rule for their `media` attribute, matched against `screen` when this option is unset. Default: `null`
+- `mediaType`. Inline rules from `@media` blocks whose query lists this media type or `all`, e.g. `@media print` or `@media screen, print` for `print`. Queries with media features, such as `print and (min-width: 600px)`, never apply. An inlined block is not kept as an at-rule. `style` and `link` tags follow the same rule for their `media` attribute, matched against `screen` when this option is unset. Default: `null`
 - `keepClasses`. Keep `class` attributes in the output. When disabled, class selectors in kept `<style>` blocks and at-rules match nothing. Default: `true`
 - `keepIds`. Keep `id` attributes in the output. When disabled, id selectors in kept `<style>` blocks and at-rules match nothing. Default: `true`
 - `keepImportant`. Keep `!important` in declarations inlined from stylesheets. Default: `true`
 - `templateSyntax`. Keep template code in these syntaxes as written, for HTML that PHP or a template engine renders after inlining: `'php'`, `'blade'`, `'jinja'` (also Twig), `'handlebars'`, `'erb'`, `'freemarker'`. Default: `null`
 - `templateDelimiters`. Keep template code between these start and end delimiters as written, e.g. `[['{', '}']]` for Smarty or Latte. Default: `null`
-- `removeUnusedAtRules`. **Deprecated**: use `keepUninlinedCss: 'used_at_rules'` or `keepUninlinedCss: 'used'`. Remove rules that match no element from kept at-rules (`@media`, `@supports`, ...), along with blocks left empty. Matching ignores `:hover`, `::before` and similar. This also removes rules that target markup injected by an email client (e.g. Gmail's `u ~ div .x`). Default: `false`
 
 To skip CSS inlining for an HTML tag and keep its URLs as written by `rewriteUrlsAgainst`, add the `data-css-inline="ignore"` attribute to it:
 
@@ -342,6 +332,24 @@ $inliner->inline($html);
 ```
 
 Caching is disabled by default.
+
+## Migrating from 0.29
+
+The removed `CssInliner` parameters and their replacements:
+
+| 0.29                                                      | Replacement                               |
+|-----------------------------------------------------------|-------------------------------------------|
+| `inlineStyleTags: false`                                  | `styleTags: 'remove'`                     |
+| `inlineStyleTags: false, keepStyleTags: true`             | `styleTags: 'keep'`                       |
+| `keepStyleTags: true`                                     | `keepUninlinedCss: 'all'`                 |
+| `removeInlinedSelectors: true`                            | `keepUninlinedCss: 'all'`                 |
+| `removeInlinedSelectors: true, removeUnusedAtRules: true` | `keepUninlinedCss: 'used'`                |
+| `keepAtRules: true`                                       | `keepUninlinedCss: 'at_rules'`            |
+| `keepAtRules: true, removeUnusedAtRules: true`            | `keepUninlinedCss: 'used_at_rules'`       |
+| `loadRemoteStylesheets: false`                            | `linkTags: 'remove'`                      |
+| `loadRemoteStylesheets: false, keepLinkTags: true`        | `linkTags: 'keep'`                        |
+| `applyWidthAttributes: true, applyHeightAttributes: true` | `cssToAttributes: true`                   |
+| `CssInline\UnsupportedFragmentOptionError`                | Not needed: fragments accept every option |
 
 ## Migrating from emogrifier
 

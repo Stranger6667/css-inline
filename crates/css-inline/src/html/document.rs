@@ -5,7 +5,7 @@ use super::{
     node::{ElementData, Node, NodeData, NodeId, Text},
     parser,
     selectors::{ParseError, Selector},
-    serializer::{serialize_to, AttributeConversions, HeadStyle},
+    serializer::{serialize_to, AttributeConversions},
     templates::{TemplateDelimiters, Templates},
     variables::{contains_var, CssVariables},
     InliningMode,
@@ -27,14 +27,6 @@ use std::{
 /// Minimum input size (bytes) to build element indexes.
 /// For smaller inputs, linear scan is faster than hash map operations.
 const INDEX_SIZE_THRESHOLD: usize = 1024;
-
-/// Whether `style` and `link` tags for another medium were skipped without being kept as written,
-/// ignoring `style` tags with `data-css-inline="keep"`.
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct SkippedTags {
-    pub(crate) styles: bool,
-    pub(crate) links: bool,
-}
 
 /// HTML document representation.
 ///
@@ -300,38 +292,28 @@ impl<'i> Document<'i> {
         applies: impl Fn(&str) -> bool,
         keep_styles: bool,
         keep_links: bool,
-    ) -> SkippedTags {
+    ) {
         let nodes = &self.nodes;
         let kept = &mut self.kept_stylesheets;
-        let mut filter = |ids: &mut Vec<NodeId>, keep: bool, marks_keep: bool| {
-            let mut unkept = false;
+        let mut filter = |ids: &mut Vec<NodeId>, keep: bool| {
             ids.retain(|node_id| {
-                let element = nodes[node_id.get()].as_element();
-                let media =
-                    element.and_then(|element| element.attributes.get(local_name!("media")));
+                let media = nodes[node_id.get()]
+                    .as_element()
+                    .and_then(|element| element.attributes.get(local_name!("media")));
                 if media.is_none_or(&applies) {
                     return true;
                 }
                 if keep {
                     kept.push(*node_id);
-                } else {
-                    unkept |= !marks_keep
-                        || element.is_none_or(|element| {
-                            element.attributes.get_css_inline() != Some("keep")
-                        });
                 }
                 false
             });
-            unkept
         };
-        SkippedTags {
-            styles: filter(&mut self.styles, keep_styles, true),
-            // `data-css-inline="keep"` has no effect on `link` tags
-            links: filter(&mut self.linked_stylesheets, keep_links, false),
-        }
+        filter(&mut self.styles, keep_styles);
+        filter(&mut self.linked_stylesheets, keep_links);
     }
 
-    /// Keep this `style` node in the output whatever the `keep_style_tags` option says.
+    /// Keep this `style` node in the output whatever the `style_tags` option says.
     pub(crate) fn keep_stylesheet(&mut self, node: NodeId) {
         self.kept_stylesheets.push(node);
     }
@@ -769,8 +751,7 @@ impl<'i> Document<'i> {
         })
     }
 
-    /// Serialize the document to HTML. Returns whether a `<link rel="stylesheet">` tag was left
-    /// out.
+    /// Serialize the document to HTML.
     #[allow(clippy::too_many_arguments, clippy::fn_params_excessive_bools)]
     pub(crate) fn serialize<'a, W: Write>(
         &self,
@@ -779,7 +760,7 @@ impl<'i> Document<'i> {
         keep_style_tags: bool,
         keep_link_tags: bool,
         minify_css: bool,
-        head_style: Option<&HeadStyle>,
+        head_style: Option<&str>,
         mode: InliningMode,
         attributes: AttributeConversions,
         keep_classes: bool,
@@ -787,7 +768,7 @@ impl<'i> Document<'i> {
         keep_important: bool,
         rewrite_urls_against: Option<&'a Url>,
         variables: CssVariables,
-    ) -> Result<bool, InlineError> {
+    ) -> Result<(), InlineError> {
         serialize_to(
             self,
             writer,

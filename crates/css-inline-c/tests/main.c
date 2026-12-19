@@ -72,36 +72,18 @@ static void test_every_option_settable(void) {
   assert(make_html(html, SAMPLE_STYLE, SAMPLE_BODY));
   CssInlinerOptions *options = css_inliner_options_new();
   // Default values, so the output matches the default one
-  assert(css_inliner_options_set_inline_style_tags(options, true) ==
-         CSS_RESULT_OK);
-  assert(css_inliner_options_set_keep_style_tags(options, false) ==
-         CSS_RESULT_OK);
-  assert(css_inliner_options_set_keep_link_tags(options, false) ==
-         CSS_RESULT_OK);
-  assert(css_inliner_options_set_keep_at_rules(options, false) ==
-         CSS_RESULT_OK);
-  assert(css_inliner_options_set_load_remote_stylesheets(options, true) ==
-         CSS_RESULT_OK);
   assert(css_inliner_options_set_cache(options, 8) == CSS_RESULT_OK);
   assert(css_inliner_options_set_base_url(options, NULL) == CSS_RESULT_OK);
   assert(css_inliner_options_set_extra_css(options, NULL) == CSS_RESULT_OK);
   assert(css_inliner_options_set_preallocate_node_capacity(options, 64) ==
          CSS_RESULT_OK);
   assert(css_inliner_options_set_minify_css(options, false) == CSS_RESULT_OK);
-  assert(css_inliner_options_set_remove_inlined_selectors(options, false) ==
-         CSS_RESULT_OK);
   assert(css_inliner_options_set_css_to_attributes(options, false) ==
-         CSS_RESULT_OK);
-  assert(css_inliner_options_set_apply_width_attributes(options, false) ==
-         CSS_RESULT_OK);
-  assert(css_inliner_options_set_apply_height_attributes(options, false) ==
          CSS_RESULT_OK);
   assert(css_inliner_options_set_resolve_css_variables(options, false) ==
          CSS_RESULT_OK);
   assert(css_inliner_options_set_media_type(options, NULL) == CSS_RESULT_OK);
   assert(css_inliner_options_set_keep_classes(options, true) ==
-         CSS_RESULT_OK);
-  assert(css_inliner_options_set_remove_unused_at_rules(options, false) ==
          CSS_RESULT_OK);
   assert(css_inliner_options_set_keep_ids(options, true) == CSS_RESULT_OK);
   assert(css_inliner_options_set_keep_important(options, true) ==
@@ -111,6 +93,8 @@ static void test_every_option_settable(void) {
   assert(css_inliner_options_set_style_tags(options, "inline") ==
          CSS_RESULT_OK);
   assert(css_inliner_options_set_link_tags(options, "inline") ==
+         CSS_RESULT_OK);
+  assert(css_inliner_options_set_keep_uninlined_css(options, "none") ==
          CSS_RESULT_OK);
   CssInliner *inliner = NULL;
   assert(css_inliner_new(options, &inliner) == CSS_RESULT_OK);
@@ -304,25 +288,6 @@ static void test_inline_fragment(void) {
   css_inliner_options_free(options);
 }
 
-static void test_inline_fragment_keep_at_rules(void) {
-  CssInlinerOptions *options = css_inliner_options_new();
-  assert(css_inliner_options_set_keep_at_rules(options, true) == CSS_RESULT_OK);
-  char output[MAX_SIZE];
-  assert(css_inline_fragment_to(options, SAMPLE_FRAGMENT, SAMPLE_FRAGMENT_STYLE, output, sizeof(output)) ==
-         CSS_RESULT_UNSUPPORTED_FRAGMENT_OPTION);
-  css_inliner_options_free(options);
-}
-
-static void test_remove_inlined_selectors(void) {
-  char html[] = "<html><head><style>h1 { color: blue; } h2 { color: red; }</style></head><body><h1>Test</h1></body></html>";
-  CssInlinerOptions *options = css_inliner_options_new();
-  assert(css_inliner_options_set_remove_inlined_selectors(options, true) == CSS_RESULT_OK);
-  char output[MAX_SIZE];
-  assert(css_inline_to(options, html, output, sizeof(output)) == CSS_RESULT_OK);
-  assert(strcmp(output, "<html><head><style>h2 { color: red; }</style></head><body><h1 style=\"color: blue;\">Test</h1></body></html>") == 0);
-  css_inliner_options_free(options);
-}
-
 static void test_keep_classes(void) {
   char html[] = "<html><head><style>.a { color: blue; }</style></head><body><h1 class=\"a\">Test</h1></body></html>";
   CssInlinerOptions *options = css_inliner_options_new();
@@ -491,54 +456,6 @@ static void test_invalid_keep_uninlined_css(void) {
   css_inliner_options_free(options);
 }
 
-static void test_remove_unused_at_rules(void) {
-  char html[] = "<html><head><style>@media print { h1 { color: blue; } h2 { color: red; } }</style></head><body><h1>Test</h1></body></html>";
-  CssInlinerOptions *options = css_inliner_options_new();
-  assert(css_inliner_options_set_keep_at_rules(options, true) == CSS_RESULT_OK);
-  assert(css_inliner_options_set_remove_unused_at_rules(options, true) == CSS_RESULT_OK);
-  char output[MAX_SIZE];
-  assert(css_inline_to(options, html, output, sizeof(output)) == CSS_RESULT_OK);
-  assert(strcmp(output, "<html><head><style>@media print { h1 { color: blue; } } </style></head><body><h1>Test</h1></body></html>") == 0);
-  css_inliner_options_free(options);
-}
-
-#define KEEP_AT_RULES_HTML                                                     \
-  "<html><head><style>h1 { color: blue; } @media (max-width: 600px) { h1 { "  \
-  "color: red; } }</style></head><body><h1>T</h1></body></html>"
-
-static void test_keep_at_rules_without_new_options(void) {
-  CssInlinerOptions *options = css_inliner_options_new();
-  assert(css_inliner_options_set_keep_at_rules(options, true) == CSS_RESULT_OK);
-  char output[MAX_SIZE];
-  assert(css_inline_to(options, KEEP_AT_RULES_HTML, output, sizeof(output)) == CSS_RESULT_OK);
-  assert(strcmp(output, "<html><head><style>@media (max-width: 600px) { h1 { color: red; } } </style></head><body>" INLINED_H1 "</body></html>") == 0);
-  css_inliner_options_free(options);
-}
-
-static void test_keep_at_rules_with_new_options(void) {
-  CssInlinerOptions *options = css_inliner_options_new();
-  assert(css_inliner_options_set_keep_at_rules(options, true) == CSS_RESULT_OK);
-  assert(css_inliner_options_set_style_tags(options, "inline") == CSS_RESULT_OK);
-  char output[MAX_SIZE];
-  assert(css_inline_to(options, KEEP_AT_RULES_HTML, output, sizeof(output)) == CSS_RESULT_OK);
-  assert(strcmp(output, "<html><head><style>@media (max-width: 600px) { h1 { color: red; } }</style></head><body>" INLINED_H1 "</body></html>") == 0);
-  css_inliner_options_free(options);
-}
-
-static void test_conflicting_options(void) {
-  CssInlinerOptions *options = css_inliner_options_new();
-  assert(css_inliner_options_set_keep_at_rules(options, false) == CSS_RESULT_OK);
-  assert(css_inliner_options_set_keep_uninlined_css(options, "at_rules") == CSS_RESULT_OK);
-  char output[MAX_SIZE];
-  assert(css_inline_to(options, KEEP_AT_RULES_HTML, output, sizeof(output)) == CSS_RESULT_CONFLICTING_OPTIONS);
-  css_inliner_options_free(options);
-  options = css_inliner_options_new();
-  assert(css_inliner_options_set_keep_link_tags(options, true) == CSS_RESULT_OK);
-  assert(css_inliner_options_set_style_tags(options, "inline") == CSS_RESULT_OK);
-  assert(css_inline_to(options, KEEP_AT_RULES_HTML, output, sizeof(output)) == CSS_RESULT_CONFLICTING_OPTIONS);
-  css_inliner_options_free(options);
-}
-
 static void test_inliner_reuse_with_extra_css(void) {
   char extra_css[] = "h1 { color: blue; }";
   CssInlinerOptions *options = css_inliner_options_new();
@@ -677,8 +594,6 @@ int main(void) {
   test_extra_css_cleared_with_null();
   test_preallocate_node_capacity();
   test_inline_fragment();
-  test_inline_fragment_keep_at_rules();
-  test_remove_inlined_selectors();
   test_keep_classes();
   test_keep_ids();
   test_keep_important();
@@ -691,10 +606,6 @@ int main(void) {
   test_invalid_tag_handling();
   test_keep_uninlined_css();
   test_invalid_keep_uninlined_css();
-  test_remove_unused_at_rules();
-  test_keep_at_rules_without_new_options();
-  test_keep_at_rules_with_new_options();
-  test_conflicting_options();
   test_inliner_reuse_with_extra_css();
   test_inliner_fragment();
   test_inliner_invalid_options();

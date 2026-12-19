@@ -38,20 +38,19 @@ pub mod tests {
     }
 
     #[test]
-    fn keep_style_tags() {
+    fn keep_uninlined_css_all() {
         css_inline()
             .arg("tests/example.html")
-            .arg("--keep-style-tags")
-            .arg("--output-filename-prefix=inlined.keep-style-tags.")
+            .arg("--keep-uninlined-css=all")
+            .arg("--output-filename-prefix=inlined.keep-uninlined-css-all.")
             .assert()
             .success()
             .stdout("tests/example.html: SUCCESS\n");
-        let content = fs::read_to_string("tests/inlined.keep-style-tags.example.html").unwrap();
+        let content =
+            fs::read_to_string("tests/inlined.keep-uninlined-css-all.example.html").unwrap();
         assert_eq!(
             content,
-            "<html><head>\n    \n    \
-        <style>\n        h1 {\n            text-decoration: none;\n        }\n    </style>\n    \
-        <style>\n        .test-class {\n            color: #ffffff;\n        }\n\n        a {\n            color: #17bebb;\n        }\n    </style>\n\
+            "<html><head>\n    \n    \n    \n\
         </head>\n\
         <body>\n\
         <a class=\"test-class\" href=\"https://example.com\" style=\"color: #ffffff;\">Test</a>\n\
@@ -61,15 +60,16 @@ pub mod tests {
     }
 
     #[test]
-    fn keep_at_rules() {
+    fn keep_uninlined_css_at_rules() {
         css_inline()
             .arg("tests/example.html")
-            .arg("--keep-at-rules")
-            .arg("--output-filename-prefix=inlined.keep-at-rules.")
+            .arg("--keep-uninlined-css=at_rules")
+            .arg("--output-filename-prefix=inlined.keep-uninlined-css-at-rules.")
             .assert()
             .success()
             .stdout("tests/example.html: SUCCESS\n");
-        let content = fs::read_to_string("tests/inlined.keep-at-rules.example.html").unwrap();
+        let content =
+            fs::read_to_string("tests/inlined.keep-uninlined-css-at-rules.example.html").unwrap();
         assert_eq!(
             content,
             "<html><head>\n    \n    \n    \n\
@@ -130,10 +130,9 @@ pub mod tests {
     }
 
     #[test]
-    fn apply_dimension_attributes() {
+    fn css_to_attributes_dimensions() {
         css_inline()
-            .arg("--apply-width-attributes")
-            .arg("--apply-height-attributes")
+            .arg("--css-to-attributes")
             .write_stdin(r#"<html><head><style>img { width: 100px; height: 50px; }</style></head><body><img src="a.png"></body></html>"#)
             .assert()
             .success()
@@ -161,15 +160,15 @@ pub mod tests {
     }
 
     #[test]
-    fn dont_inline_styles() {
+    fn style_tags_remove() {
         css_inline()
             .arg("tests/example.html")
-            .arg("--inline-style-tags=false")
-            .arg("--output-filename-prefix=inlined.dont-inline-styles.")
+            .arg("--style-tags=remove")
+            .arg("--output-filename-prefix=inlined.style-tags-remove.")
             .assert()
             .success()
             .stdout("tests/example.html: SUCCESS\n");
-        let content = fs::read_to_string("tests/inlined.dont-inline-styles.example.html").unwrap();
+        let content = fs::read_to_string("tests/inlined.style-tags-remove.example.html").unwrap();
         assert_eq!(
             content,
             "<html><head>\n    \n    \n    \n\
@@ -182,16 +181,15 @@ pub mod tests {
     }
 
     #[test]
-    fn no_remote_stylesheets() {
+    fn link_tags_remove() {
         css_inline()
             .arg("tests/example.html")
-            .arg("--load-remote-stylesheets=false")
-            .arg("--output-filename-prefix=inlined.no-remote-stylesheets.")
+            .arg("--link-tags=remove")
+            .arg("--output-filename-prefix=inlined.link-tags-remove.")
             .assert()
             .success()
             .stdout("tests/example.html: SUCCESS\n");
-        let content =
-            fs::read_to_string("tests/inlined.no-remote-stylesheets.example.html").unwrap();
+        let content = fs::read_to_string("tests/inlined.link-tags-remove.example.html").unwrap();
         assert_eq!(
             content,
             "<html><head>\n    \n    \n    \n\
@@ -204,9 +202,8 @@ pub mod tests {
     }
 
     #[test_case(&[]; "default")]
-    #[test_case(&["--load-remote-stylesheets"]; "bare")]
-    #[test_case(&["--load-remote-stylesheets=true"]; "explicit true")]
-    fn load_remote_stylesheets(flags: &[&str]) {
+    #[test_case(&["--link-tags=inline"]; "inline")]
+    fn link_tags_inline(flags: &[&str]) {
         css_inline()
             .args(flags)
             .arg("--base-url=file://tests/")
@@ -311,7 +308,7 @@ pub mod tests {
             .code(1)
             .stdout("tests/example.html: SUCCESS\n")
             .stderr(format!(
-                "Filename: tests/missing.html\nStatus: ERROR\nDetails: {}\n{DEFAULT_CHANGES} `--link-tags=inline`\n",
+                "Filename: tests/missing.html\nStatus: ERROR\nDetails: {}\n",
                 not_found_message()
             ));
         assert!(fs::metadata("tests/inlined.multiple.example.html").is_ok());
@@ -360,25 +357,25 @@ pub mod tests {
     #[test]
     fn missing_stylesheet() {
         css_inline()
-            .arg("--load-remote-stylesheets")
+            .arg("--link-tags=inline")
             .arg("--base-url=file://tests/")
             .write_stdin(r#"<html><head><link href="missing.css" rel="stylesheet"></head><body></body></html>"#)
             .assert()
             .failure()
-            .stderr("WARNING: `--load-remote-stylesheets` is deprecated; in place of the deprecated options, pass `--style-tags=inline --link-tags=inline --keep-uninlined-css=none`\nStatus: ERROR\nDetails: Missing stylesheet file: tests/missing.css\n");
+            .stderr("Status: ERROR\nDetails: Missing stylesheet file: tests/missing.css\n");
     }
 
     #[test]
     fn missing_stylesheet_in_file() {
         let _ = fs::remove_file("tests/inlined.missing-stylesheet.html");
         css_inline()
-            .arg("--load-remote-stylesheets")
+            .arg("--link-tags=inline")
             .arg("--base-url=file://tests/")
             .arg("tests/missing-stylesheet.html")
             .assert()
             .failure()
             .stderr(
-                "WARNING: `--load-remote-stylesheets` is deprecated; in place of the deprecated options, pass `--style-tags=inline --link-tags=inline --keep-uninlined-css=none`\nFilename: tests/missing-stylesheet.html\nStatus: ERROR\nDetails: Missing stylesheet file: tests/missing.css\n",
+                "Filename: tests/missing-stylesheet.html\nStatus: ERROR\nDetails: Missing stylesheet file: tests/missing.css\n",
             );
         assert!(fs::metadata("tests/inlined.missing-stylesheet.html").is_err());
     }
@@ -456,28 +453,28 @@ pub mod tests {
     #[test_case(&["--unknown-flag"]; "unknown long")]
     #[test_case(&["-b"]; "unknown short")]
     #[test_case(&["--base-url"]; "missing value")]
-    #[test_case(&["--keep-style-tags=true"]; "unexpected value")]
-    #[test_case(&["--inline-style-tags=invalid"]; "invalid value")]
+    #[test_case(&["--minify-css=true"]; "unexpected value")]
+    #[test_case(&["--keep-classes=invalid"]; "invalid value")]
     fn usage_error_exit_code(args: &[&str]) {
         css_inline().args(args).assert().code(2);
     }
 
     #[test]
-    fn keep_link_tags_flag() {
+    fn link_tags_keep_in_file() {
         css_inline()
             .arg("tests/example.html")
-            .arg("--keep-link-tags")
-            .arg("--output-filename-prefix=inlined.keep-link-tags.")
+            .arg("--link-tags=keep")
+            .arg("--output-filename-prefix=inlined.link-tags-keep.")
             .assert()
             .success()
             .stdout("tests/example.html: SUCCESS\n");
     }
 
     #[test]
-    fn remove_inlined_selectors() {
+    fn keep_all_uninlined_css_in_place() {
         css_inline()
             .write_stdin(r#"<html><head><style>h1 { color: blue; } h2 { color: red; }</style></head><body><h1>Test</h1></body></html>"#)
-            .arg("--remove-inlined-selectors")
+            .arg("--keep-uninlined-css=all")
             .assert()
             .success()
             .stdout("<html><head><style>h2 { color: red; }</style></head><body><h1 style=\"color: blue;\">Test</h1></body></html>");
@@ -539,101 +536,6 @@ pub mod tests {
     }
 
     #[test]
-    fn keep_at_rules_with_new_options() {
-        css_inline()
-            .write_stdin(r#"<html><head><style>h1 { color: blue; } @media (max-width: 600px) { h1 { color: red; } }</style></head><body><h1>T</h1></body></html>"#)
-            .arg("--keep-at-rules")
-            .arg("--style-tags=inline")
-            .assert()
-            .success()
-            .stdout(r#"<html><head><style>@media (max-width: 600px) { h1 { color: red; } }</style></head><body><h1 style="color: blue;">T</h1></body></html>"#);
-    }
-
-    #[test_case(&["--keep-at-rules", "--keep-uninlined-css=none"], "WARNING: `--keep-at-rules` is deprecated; in place of the deprecated options, pass `--style-tags=inline --link-tags=inline --keep-uninlined-css=none`\n", "`keep_at_rules=true` conflicts with `keep_uninlined_css=\"none\"`; remove `keep_at_rules`"; "keep at rules")]
-    #[test_case(&["--keep-link-tags", "--style-tags=inline"], "WARNING: `--keep-link-tags` is deprecated; in place of the deprecated options, pass `--style-tags=inline --keep-uninlined-css=none` with `--link-tags=inline` (stylesheet loaded, `<link>` removed) or `--link-tags=keep` (`<link>` kept, not loaded)\n", "`keep_link_tags=true` without `load_remote_stylesheets=false` needs `link_tags`: \"inline\" loads the stylesheet and removes the `<link>`, \"keep\" keeps the `<link>` without loading it"; "keep link tags")]
-    fn conflicting_options(flags: &[&str], warning: &str, message: &str) {
-        css_inline()
-            .arg("tests/example.html")
-            .args(flags)
-            .arg("--output-filename-prefix=inlined.conflicting-options.")
-            .assert()
-            .code(2)
-            .stdout("")
-            .stderr(format!("{warning}Status: ERROR\nDetails: {message}\n"));
-    }
-
-    #[test_case(&["--inline-style-tags=false"], &["--inline-style-tags"], "--style-tags=remove --link-tags=inline --keep-uninlined-css=none", ""; "inline style tags")]
-    #[test_case(&["--keep-style-tags"], &["--keep-style-tags"], "--style-tags=inline --link-tags=inline --keep-uninlined-css=all", ""; "keep style tags")]
-    #[test_case(&["--remove-inlined-selectors", "--remove-unused-at-rules"], &["--remove-inlined-selectors", "--remove-unused-at-rules"], "--style-tags=inline --link-tags=inline --keep-uninlined-css=used", ""; "remove inlined selectors")]
-    #[test_case(&["--keep-at-rules"], &["--keep-at-rules"], "--style-tags=inline --link-tags=inline --keep-uninlined-css=at_rules", ""; "keep at rules")]
-    #[test_case(&["--keep-at-rules", "--remove-unused-at-rules"], &["--keep-at-rules", "--remove-unused-at-rules"], "--style-tags=inline --link-tags=inline --keep-uninlined-css=used_at_rules", ""; "remove unused at rules")]
-    #[test_case(&["--inline-style-tags=false", "--keep-at-rules"], &["--inline-style-tags", "--keep-at-rules"], "--style-tags=remove --link-tags=inline --keep-uninlined-css=at_rules", "; `<style>` at-rules are no longer kept: `--style-tags=inline` keeps them and inlines the other rules"; "at rules without inlining")]
-    #[test_case(&["--load-remote-stylesheets=false"], &["--load-remote-stylesheets"], "--style-tags=inline --link-tags=remove --keep-uninlined-css=none", ""; "load remote stylesheets")]
-    #[test_case(&["--keep-at-rules", "--style-tags=inline"], &["--keep-at-rules"], "--style-tags=inline --link-tags=inline --keep-uninlined-css=at_rules", ""; "with new options")]
-    fn deprecated_flags_print_their_replacement(
-        flags: &[&str],
-        deprecated: &[&str],
-        call: &str,
-        note: &str,
-    ) {
-        let expected: String = deprecated
-            .iter()
-            .map(|flag| {
-                format!("WARNING: `{flag}` is deprecated; in place of the deprecated options, pass `{call}`{note}\n")
-            })
-            .collect();
-        css_inline()
-            .args(flags)
-            .write_stdin("<h1>a</h1>")
-            .assert()
-            .success()
-            .stderr(expected);
-    }
-
-    const DEFAULT_CHANGES: &str =
-        "WARNING: This output depends on defaults that change in css-inline 1.0; to keep it, pass";
-    const MEDIA_RULE_HTML: &str = r#"<html><head><style>h1 { color: blue; } @media (max-width: 600px) { h1 { color: red; } }</style></head><body><h1>a</h1></body></html>"#;
-
-    #[test_case(&[], MEDIA_RULE_HTML, Some("--keep-uninlined-css=none"); "media rule")]
-    #[test_case(&["--style-tags=inline"], MEDIA_RULE_HTML, Some("--keep-uninlined-css=none"); "style tags without keep uninlined css")]
-    #[test_case(&[], r#"<link rel="stylesheet" media="print" href="print.css"><h1>a</h1>"#, Some("--keep-uninlined-css=none --link-tags=inline"); "link tag for print")]
-    #[test_case(&["--keep-uninlined-css=none"], MEDIA_RULE_HTML, None; "keep uninlined css")]
-    #[test_case(&[], "<h1>a</h1>", None; "nothing removed")]
-    fn default_changes_warning(flags: &[&str], html: &str, call: Option<&str>) {
-        css_inline()
-            .args(flags)
-            .write_stdin(html)
-            .assert()
-            .success()
-            .stderr(call.map_or(String::new(), |call| {
-                format!("{DEFAULT_CHANGES} `{call}`\n")
-            }));
-    }
-
-    #[test]
-    fn default_changes_warning_for_files() {
-        css_inline()
-            .arg("tests/example.html")
-            .arg("tests/variables.html")
-            .arg("--output-filename-prefix=inlined.default-changes.")
-            .assert()
-            .success()
-            .stderr(format!("{DEFAULT_CHANGES} `--link-tags=inline`\n"));
-    }
-
-    #[test]
-    fn default_changes_warning_with_set_options() {
-        css_inline()
-            .arg("tests/example.html")
-            .arg("--link-tags=inline")
-            .arg("--keep-uninlined-css=none")
-            .arg("--output-filename-prefix=inlined.default-changes-set.")
-            .assert()
-            .success()
-            .stderr("");
-    }
-
-    #[test]
     fn keep_classes() {
         css_inline()
             .write_stdin(r#"<html><head><style>.a { color: blue; }</style></head><body><h1 class="a">Test</h1></body></html>"#)
@@ -685,14 +587,13 @@ pub mod tests {
     }
 
     #[test]
-    fn remove_unused_at_rules() {
+    fn keep_used_at_rules() {
         css_inline()
             .write_stdin(r#"<html><head><style>@media print { h1 { color: blue; } h2 { color: red; } }</style></head><body><h1>Test</h1></body></html>"#)
-            .arg("--keep-at-rules")
-            .arg("--remove-unused-at-rules")
+            .arg("--keep-uninlined-css=used_at_rules")
             .assert()
             .success()
-            .stdout("<html><head><style>@media print { h1 { color: blue; } } </style></head><body><h1>Test</h1></body></html>");
+            .stdout("<html><head><style>@media print { h1 { color: blue; } }</style></head><body><h1>Test</h1></body></html>");
     }
 
     #[test]
@@ -722,13 +623,37 @@ pub mod tests {
             .stderr("Error parsing arguments: invalid option '--unknown-flag'\n");
     }
 
+    #[test_case(&["--inline-style-tags"], "--inline-style-tags", "`--style-tags`"; "inline style tags")]
+    #[test_case(&["--inline-style-tags=false"], "--inline-style-tags", "`--style-tags`"; "inline style tags with value")]
+    #[test_case(&["--inline-style-tags", "false"], "--inline-style-tags", "`--style-tags`"; "inline style tags with separate value")]
+    #[test_case(&["--keep-style-tags"], "--keep-style-tags", "`--style-tags=keep`, or `--keep-uninlined-css=all` with inlining"; "keep style tags")]
+    #[test_case(&["--keep-link-tags"], "--keep-link-tags", "`--link-tags=keep`"; "keep link tags")]
+    #[test_case(&["--keep-at-rules"], "--keep-at-rules", "`--keep-uninlined-css=at_rules`"; "keep at rules")]
+    #[test_case(&["--load-remote-stylesheets"], "--load-remote-stylesheets", "`--link-tags`"; "load remote stylesheets")]
+    #[test_case(&["--load-remote-stylesheets=false"], "--load-remote-stylesheets", "`--link-tags`"; "load remote stylesheets with value")]
+    #[test_case(&["--remove-inlined-selectors"], "--remove-inlined-selectors", "`--keep-uninlined-css=all`"; "remove inlined selectors")]
+    #[test_case(&["--remove-unused-at-rules"], "--remove-unused-at-rules", "`--keep-uninlined-css=used_at_rules` or `--keep-uninlined-css=used`"; "remove unused at rules")]
+    #[test_case(&["--apply-width-attributes"], "--apply-width-attributes", "`--css-to-attributes`"; "apply width attributes")]
+    #[test_case(&["--apply-height-attributes"], "--apply-height-attributes", "`--css-to-attributes`"; "apply height attributes")]
+    fn removed_flag(args: &[&str], flag: &str, replacement: &str) {
+        css_inline()
+            .args(args)
+            .write_stdin("<h1>a</h1>")
+            .assert()
+            .code(2)
+            .stdout("")
+            .stderr(format!(
+                "Error parsing arguments: `{flag}` was removed; use {replacement}\n"
+            ));
+    }
+
     #[test]
     fn invalid_boolean_value_for_flag() {
         css_inline()
-            .arg("--inline-style-tags=invalid")
+            .arg("--keep-classes=invalid")
             .assert()
             .failure()
-            .stderr("Failed to parse value 'invalid' for flag 'inline-style-tags': provided string was not `true` or `false`\n");
+            .stderr("Failed to parse value 'invalid' for flag 'keep-classes': provided string was not `true` or `false`\n");
     }
 
     #[test]

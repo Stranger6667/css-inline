@@ -1,6 +1,5 @@
-#![allow(deprecated)]
 use codspeed_criterion_compat::{black_box, criterion_group, criterion_main, Criterion};
-use css_inline::{inline_to, CssInliner, TemplateSyntax};
+use css_inline::{inline_to, CssInliner, KeepUninlinedCss, TemplateSyntax};
 use std::fs;
 
 #[derive(serde::Deserialize, Debug)]
@@ -39,7 +38,9 @@ fn inlining_remove_selectors(c: &mut Criterion) {
     .expect("Failed to load benchmarks");
     let benchmarks: Vec<Benchmark> =
         serde_json::from_str(&benchmarks_str).expect("Failed to load benchmarks");
-    let inliner = CssInliner::options().remove_inlined_selectors(true).build();
+    let inliner = CssInliner::options()
+        .keep_uninlined_css(KeepUninlinedCss::All)
+        .build();
     for benchmark in benchmarks.iter() {
         let html = black_box(&benchmark.html);
         c.bench_function(&format!("{}_remove_selectors", benchmark.name), |b| {

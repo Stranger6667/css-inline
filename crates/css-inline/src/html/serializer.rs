@@ -13,7 +13,7 @@ use crate::{html::ElementStyles, parser, InlineError, Url};
 use html5ever::{local_name, ns, tendril::StrTendril, LocalName, QualName};
 use memchr::{memchr, memchr2, memchr3, memchr3_iter, memmem};
 use smallvec::{smallvec, SmallVec};
-use std::{cell::Cell, io::Write};
+use std::io::Write;
 
 /// Which HTML attributes are added to repeat CSS for email clients that ignore it.
 #[derive(Clone, Copy, Default)]
@@ -235,7 +235,7 @@ pub(crate) fn serialize_to<'a, W: Write>(
     keep_style_tags: bool,
     keep_link_tags: bool,
     minify_css: bool,
-    head_style: Option<&HeadStyle>,
+    head_style: Option<&str>,
     mode: InliningMode,
     attributes: AttributeConversions,
     keep_classes: bool,
@@ -243,7 +243,7 @@ pub(crate) fn serialize_to<'a, W: Write>(
     keep_important: bool,
     rewrite_urls_against: Option<&'a Url>,
     variables: CssVariables,
-) -> Result<bool, InlineError> {
+) -> Result<(), InlineError> {
     let sink = Sink::new(
         document,
         NodeId::document_id(),
@@ -293,16 +293,7 @@ pub(crate) fn serialize_to<'a, W: Write>(
             sink.serialize(&mut ser)?;
         }
     }
-    Ok(sink.removed_link.get())
-}
-
-/// A new `<style>` tag in `<head>`.
-#[derive(Debug)]
-pub(crate) enum HeadStyle {
-    /// Written as the first child of `<head>`.
-    First(String),
-    /// Written as the last child of `<head>`.
-    Last(String),
+    Ok(())
 }
 
 /// Intermediary structure for serializing an HTML document.
@@ -313,13 +304,12 @@ struct Sink<'a> {
     keep_style_tags: bool,
     keep_link_tags: bool,
     minify_css: bool,
-    head_style: Option<&'a HeadStyle>,
+    /// A new `<style>` written as the last child of `<head>`.
+    head_style: Option<&'a str>,
     inlining_mode: InliningMode,
     attributes: AttributeConversions,
     keep_classes: bool,
     keep_ids: bool,
-    /// Whether a `<link rel="stylesheet">` tag was left out.
-    removed_link: Cell<bool>,
 }
 
 impl<'a> Sink<'a> {
@@ -330,7 +320,7 @@ impl<'a> Sink<'a> {
         keep_style_tags: bool,
         keep_link_tags: bool,
         minify_css: bool,
-        head_style: Option<&'a HeadStyle>,
+        head_style: Option<&'a str>,
         inlining_mode: InliningMode,
         attributes: AttributeConversions,
         keep_classes: bool,
@@ -347,7 +337,6 @@ impl<'a> Sink<'a> {
             attributes,
             keep_classes,
             keep_ids,
-            removed_link: Cell::new(false),
         }
     }
     #[inline]
@@ -359,9 +348,7 @@ impl<'a> Sink<'a> {
         } else if element.name.local == local_name!("link")
             && element.attributes.get(local_name!("rel")) == Some("stylesheet")
         {
-            let removed = !self.keep_link_tags && !self.document.is_kept_stylesheet(node);
-            self.removed_link.set(self.removed_link.get() || removed);
-            removed
+            !self.keep_link_tags && !self.document.is_kept_stylesheet(node)
         } else if element.name.local == local_name!("html") {
             matches!(self.inlining_mode, InliningMode::Fragment)
         } else {
@@ -390,7 +377,7 @@ impl<'a> Sink<'a> {
                 };
                 if let NodeData::Element { element, .. } = &self.document[node].data {
                     if element.name.local == local_name!("head") {
-                        if let Some(HeadStyle::Last(css)) = self.head_style {
+                        if let Some(css) = self.head_style {
                             serializer.write_at_rules_style(css)?;
                         }
                     }
@@ -434,14 +421,6 @@ impl<'a> Sink<'a> {
                     self.keep_ids,
                     self.document.templates.as_ref(),
                 )?;
-
-                if element.name.local == local_name!("head") {
-                    if let Some(HeadStyle::First(css)) = self.head_style {
-                        if !css.is_empty() {
-                            serializer.write_at_rules_style(css)?;
-                        }
-                    }
-                }
 
                 // The parser drops one newline right after these start tags, so a leading newline
                 // in the content needs another one in front to survive a re-parse.
@@ -1834,7 +1813,7 @@ mod tests {
     use crate::html::{CssVariables, DocumentStyleMap, InliningMode};
     use test_case::test_case;
 
-    use super::{AttributeConversions, Document, HeadStyle};
+    use super::{AttributeConversions, Document};
 
     fn serialize_body(body: &str) -> String {
         let html = format!("<html><head></head><body>{body}</body></html>");
@@ -2080,34 +2059,5 @@ mod tests {
         )
         .expect("Should not fail");
         assert_eq!(buffer, b"<!DOCTYPE html><html><head></head><body class=\"&quot;><img src=x onerror=alert(1)> &amp; &nbsp;\"></body></html>");
-    }
-
-    #[test]
-    fn test_keep_at_rules_tags() {
-        let doc = Document::parse_with_options(
-            "<html><head><style>h1 { color:red }</style></head>",
-            0,
-            InliningMode::Document,
-        );
-        let mut buffer = Vec::new();
-        doc.serialize(
-            &mut buffer,
-            DocumentStyleMap::default(),
-            false,
-            false,
-            false,
-            Some(&HeadStyle::First(String::from(
-                "@media (max-width: 600px) { h1 { font-size: 18px; } }",
-            ))),
-            InliningMode::Document,
-            AttributeConversions::default(),
-            true,
-            true,
-            true,
-            None,
-            CssVariables::Keep,
-        )
-        .expect("Should not fail");
-        assert_eq!(buffer, b"<html><head><style>@media (max-width: 600px) { h1 { font-size: 18px; } }</style></head><body></body></html>");
     }
 }

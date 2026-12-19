@@ -226,11 +226,6 @@ pub(crate) struct RuleParser<'d, 'i> {
     media_type: Option<&'d str>,
     /// Where the stylesheet being parsed starts in `source`.
     stylesheet_start: usize,
-    /// Whether to look for at-rules that kept at-rules would include.
-    finds_at_rules: bool,
-    /// Whether a rejected at-rule would be kept with the other kept at-rules: not `@charset` and
-    /// not an empty conditional group rule.
-    pub(crate) found_at_rule: bool,
 }
 
 impl<'d, 'i> RuleParser<'d, 'i> {
@@ -253,25 +248,6 @@ impl<'d, 'i> RuleParser<'d, 'i> {
             has_layers: mentions_layer(source),
             media_type,
             stylesheet_start: 0,
-            finds_at_rules: false,
-            found_at_rule: false,
-        }
-    }
-
-    /// Look for at-rules that kept at-rules would include in the stylesheets parsed next.
-    pub(crate) fn find_at_rules(&mut self, enabled: bool) {
-        self.finds_at_rules = enabled;
-    }
-
-    /// Note the rejected rule `rule`, which runs to the end of its block.
-    fn note_rejected(&mut self, rule: &str) {
-        if self.finds_at_rules
-            && !self.found_at_rule
-            && self.skipped == 0
-            && rule.starts_with('@')
-            && !is_dropped_at_rule(at_rule_text(rule))
-        {
-            self.found_at_rule = true;
         }
     }
 
@@ -341,12 +317,8 @@ pub(crate) struct ParsedStylesheet {
     rules: Vec<ParsedRule>,
     /// In the order of [`Layers`].
     layers: Vec<ParsedLayer>,
-    /// Empty unless requested at parse time.
-    spans: Vec<ParsedSpan>,
     /// Whether the source contains `var(`.
     pub(crate) has_variables: bool,
-    /// Whether the source has an at-rule that kept at-rules would include.
-    pub(crate) has_at_rules: bool,
 }
 
 #[derive(Debug)]
@@ -375,47 +347,15 @@ struct ParsedLayer {
     name: Option<Range<usize>>,
 }
 
-/// A [`Span`] with source ranges and layer ids local to the stylesheet.
-#[derive(Debug)]
-enum ParsedSpan {
-    AtRule {
-        range: Range<usize>,
-        layer: LayerId,
-    },
-    LayerStatement {
-        start: usize,
-        prelude: Range<usize>,
-        layers: Vec<LayerId>,
-    },
-    LayerBlock {
-        range: Range<usize>,
-        prelude: Range<usize>,
-        layer: LayerId,
-        created: bool,
-    },
-}
-
 impl ParsedStylesheet {
-    pub(crate) fn parse(
-        source: &str,
-        media_type: Option<&str>,
-        record_spans: bool,
-    ) -> ParsedStylesheet {
+    pub(crate) fn parse(source: &str, media_type: Option<&str>) -> ParsedStylesheet {
         let mut declarations = Vec::new();
         let mut rules = Vec::new();
-        let mut spans = Vec::new();
-        let mut rule_parser = RuleParser::new(
-            source,
-            &mut declarations,
-            &mut rules,
-            record_spans.then_some(&mut spans),
-            media_type,
-        );
-        rule_parser.find_at_rules(true);
+        let mut rule_parser =
+            RuleParser::new(source, &mut declarations, &mut rules, None, media_type);
         let mut parser = cssparser::Parser::new(source);
         let mut items = cssparser::StyleSheetParser::new(&mut parser, &mut rule_parser);
         collect_rules(&mut items);
-        let has_at_rules = rule_parser.found_at_rule;
         let layers = rule_parser.into_layers();
         let source_range = source.as_bytes().as_ptr_range();
         ParsedStylesheet {
@@ -446,93 +386,29 @@ impl ParsedStylesheet {
                     name: layer.name.map(|name| range_in(source, name)),
                 })
                 .collect(),
-            spans: spans
-                .into_iter()
-                .map(|span| match span {
-                    Span::AtRule { range, layer } => ParsedSpan::AtRule { range, layer },
-                    Span::LayerStatement {
-                        start,
-                        prelude,
-                        layers,
-                    } => ParsedSpan::LayerStatement {
-                        start,
-                        prelude: range_in(source, prelude),
-                        layers,
-                    },
-                    Span::LayerBlock {
-                        range,
-                        prelude,
-                        layer,
-                        created,
-                    } => ParsedSpan::LayerBlock {
-                        range,
-                        prelude: range_in(source, prelude),
-                        layer,
-                        created,
-                    },
-                })
-                .collect(),
             has_variables: contains_var(source.as_bytes()),
-            has_at_rules,
         }
     }
 
     /// Append the rules after `rules`, as if `source` followed the CSS they were parsed from.
-    /// Layers join those of the same name in `layers`. Spans are appended to `spans`, with
-    /// their ranges moved by `offset`, the position of `source` in the combined CSS.
+    /// Layers join those of the same name in `layers`.
     pub(crate) fn extend_into<'i>(
         &'i self,
         source: &'i str,
         declarations: &mut Vec<Declaration<'i>>,
         rules: &mut Vec<Rule<'i>>,
         layers: &mut Layers<'i>,
-        spans: Option<(&mut Vec<Span<'i>>, usize)>,
     ) {
         let mut layer_ids: Vec<LayerId> = Vec::with_capacity(self.layers.len());
-        // Whether the layer is new to `layers`.
-        let mut new_layers: Vec<bool> = Vec::with_capacity(self.layers.len());
         for layer in &self.layers {
             let parent = layer_ids.get(layer.parent).copied().unwrap_or(0);
-            let (id, new) = match &layer.name {
-                Some(name) => layers.register(parent, &source[name.clone()]),
+            let id = match &layer.name {
+                Some(name) => layers.register(parent, &source[name.clone()]).0,
                 // The root
-                None if layer_ids.is_empty() => (0, false),
-                None => (layers.push(parent, None), true),
+                None if layer_ids.is_empty() => 0,
+                None => layers.push(parent, None),
             };
             layer_ids.push(id);
-            new_layers.push(new);
-        }
-        if let Some((spans, offset)) = spans {
-            let shift = |range: &Range<usize>| {
-                range.start.saturating_add(offset)..range.end.saturating_add(offset)
-            };
-            spans.extend(self.spans.iter().map(|span| match span {
-                ParsedSpan::AtRule { range, layer } => Span::AtRule {
-                    range: shift(range),
-                    layer: layer_ids[*layer],
-                },
-                ParsedSpan::LayerStatement {
-                    start,
-                    prelude,
-                    layers,
-                } => Span::LayerStatement {
-                    start: start.saturating_add(offset),
-                    prelude: &source[prelude.clone()],
-                    layers: layers.iter().map(|&layer| layer_ids[layer]).collect(),
-                },
-                // A block creates its layer here only if no earlier CSS declared it.
-                ParsedSpan::LayerBlock {
-                    range,
-                    prelude,
-                    layer,
-                    created,
-                } => Span::LayerBlock {
-                    range: shift(range),
-                    prelude: &source[prelude.clone()],
-                    layer: layer_ids[*layer],
-                    created: *created && new_layers[*layer],
-                },
-            }));
         }
         let offset = declarations.len();
         declarations.extend(self.declarations.iter().map(|declaration| {
@@ -562,18 +438,15 @@ pub(crate) fn collect_rules<'i>(
     // The error carries the rule's start, past any whitespace and comments.
     let mut rejected = None;
     loop {
-        if let Some((before, rule)) = rejected.take() {
+        if let Some(rule) = rejected.take() {
             items.input.skip_whitespace();
             let end = items.parser.source_offset(items.input.position());
-            let text = items.input.slice_from(before);
-            items.parser.note_rejected(&text[offset_in(text, rule)..]);
             items.parser.record_at_rule(rule, end);
         }
-        let before = items.input.position();
         match items.next() {
             None => break,
             Some(Ok(())) => {}
-            Some(Err((_, rule, _))) => rejected = Some((before, rule)),
+            Some(Err((_, rule, _))) => rejected = Some(rule),
         }
     }
 }

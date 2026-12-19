@@ -5,8 +5,6 @@ export type ErrorCode =
   | "MissingStylesheet"
   | "Io"
   | "Network"
-  | "UnsupportedFragmentOption"
-  | "ConflictingOptions"
   | "InvalidUrl";
 /** Inliner that keeps its options, parsed `extraCss` and stylesheet cache across calls. */
 export declare class CssInliner {
@@ -53,43 +51,10 @@ export interface InlineOptions {
    * `used_at_rules`, `all` or `used`.
    */
   keepUninlinedCss?: 'none' | 'at_rules' | 'used_at_rules' | 'all' | 'used'
-  /**
-   * Whether to inline CSS from "style" tags.
-   *
-   * Sometimes HTML may include a lot of boilerplate styles, that are not applicable in every
-   * scenario, and it is useful to ignore them and use `extraCss` instead.
-   *
-   * @deprecated Use `styleTags`: `"inline"` for `true`, `"remove"` or `"keep"` for `false`; set both `linkTags` and `keepUninlinedCss`, their defaults change in 1.0
-   */
-  inlineStyleTags?: boolean
-  /**
-   * Keep "style" tags after inlining.
-   *
-   * @deprecated Use `styleTags: "keep"` without inlining, or `keepUninlinedCss: "all"` with it (`"used"` with `removeUnusedAtRules`); set both `linkTags` and `keepUninlinedCss`, their defaults change in 1.0
-   */
-  keepStyleTags?: boolean
-  /**
-   * Keep "link" tags after inlining.
-   *
-   * @deprecated Use `linkTags`: `"keep"` keeps the tag without loading the stylesheet, `"inline"` loads it and removes the tag; set both `linkTags` and `keepUninlinedCss`, their defaults change in 1.0
-   */
-  keepLinkTags?: boolean
-  /**
-   * Keep "at-rules" after inlining.
-   *
-   * @deprecated Use `keepUninlinedCss: "at_rules"` (`"used_at_rules"` with `removeUnusedAtRules`); set both `linkTags` and `keepUninlinedCss`, their defaults change in 1.0
-   */
-  keepAtRules?: boolean
   /** Remove trailing semicolons and spaces between properties and values. */
   minifyCss?: boolean
   /** Used for loading external stylesheets via relative URLs. */
   baseUrl?: string
-  /**
-   * Whether remote stylesheets should be loaded or not.
-   *
-   * @deprecated Use `linkTags`: `"inline"` for `true`, `"remove"` or `"keep"` for `false`; set both `linkTags` and `keepUninlinedCss`, their defaults change in 1.0
-   */
-  loadRemoteStylesheets?: boolean
   /** Additional CSS to inline. */
   extraCss?: string
   /**
@@ -98,34 +63,10 @@ export interface InlineOptions {
    */
   preallocateNodeCapacity?: number
   /**
-   * Remove selectors that were successfully inlined from inline `<style>` blocks.
-   *
-   * @deprecated Use `keepUninlinedCss: "all"` (`"used"` with `removeUnusedAtRules`); set both `linkTags` and `keepUninlinedCss`, their defaults change in 1.0
-   */
-  removeInlinedSelectors?: boolean
-  /**
    * Add HTML attributes that repeat inlined CSS, such as `bgcolor` and `align`, for email
    * clients that ignore it.
    */
   cssToAttributes?: boolean
-  /**
-   * Apply `width` HTML attributes from CSS `width` properties on supported elements.
-   *
-   * This is useful for email compatibility with clients like Outlook that ignore CSS width.
-   * Supported elements: `table`, `td`, `th`, `img`.
-   *
-   * @deprecated Use `cssToAttributes`
-   */
-  applyWidthAttributes?: boolean
-  /**
-   * Apply `height` HTML attributes from CSS `height` properties on supported elements.
-   *
-   * This is useful for email compatibility with clients like Outlook that ignore CSS height.
-   * Supported elements: `table`, `td`, `th`, `img`.
-   *
-   * @deprecated Use `cssToAttributes`
-   */
-  applyHeightAttributes?: boolean
   /**
    * Substitute `var()` references with the values of the custom properties they refer to
    * and drop the `--*` declarations from the inlined styles.
@@ -141,12 +82,6 @@ export interface InlineOptions {
   mediaType?: string
   /** Keep `class` attributes in the output. */
   keepClasses?: boolean
-  /**
-   * Remove rules that match no element from the conditional at-rules (`@media`, `@supports`, ...) kept in the output.
-   *
-   * @deprecated Use `keepUninlinedCss: "used_at_rules"` or `"used"`; set both `linkTags` and `keepUninlinedCss`, their defaults change in 1.0
-   */
-  removeUnusedAtRules?: boolean
   /** Keep `id` attributes in the output. */
   keepIds?: boolean
   /** Keep `!important` in declarations inlined from stylesheets. */

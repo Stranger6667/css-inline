@@ -1,8 +1,6 @@
 #![cfg(feature = "async")]
-#![allow(deprecated)]
 use css_inline::{
-    CssInliner, DefaultChanges, InlineError, RetrieveFuture, StylesheetResolver, TagHandling,
-    TemplateSyntax, Url,
+    CssInliner, InlineError, RetrieveFuture, StylesheetResolver, TagHandling, TemplateSyntax, Url,
 };
 use std::sync::{
     atomic::{AtomicUsize, Ordering},
@@ -64,29 +62,6 @@ async fn skips_stylesheets_for_other_media() {
     let inlined = inliner.inline_async(html).await.expect("Inlining failed");
     assert_eq!(resolver.hits.load(Ordering::SeqCst), 1);
     assert!(inlined.contains(r#"<h1>Big Text</h1><h2 style="color: red;">Smaller Text</h2>"#));
-}
-
-#[tokio::test]
-async fn default_changes_of_tags_for_other_media_kept_as_written() {
-    let inliner = CssInliner::options()
-        .keep_at_rules(true)
-        .resolver(Arc::new(Counting::default()))
-        .build();
-    let html = r#"<link href="a.css" rel="stylesheet" media="print"><h1>Big Text</h1>"#;
-    inliner.inline_async(html).await.expect("Inlining failed");
-    assert_eq!(inliner.default_changes(), DefaultChanges::default());
-}
-
-#[tokio::test]
-async fn default_changes_of_loaded_links() {
-    let inliner = CssInliner::options()
-        .resolver(Arc::new(Counting::default()))
-        .build();
-    inliner.inline_async(HTML).await.expect("Inlining failed");
-    assert_eq!(
-        inliner.default_changes().link_tags,
-        Some(TagHandling::Inline)
-    );
 }
 
 #[tokio::test]
@@ -191,26 +166,13 @@ async fn fetches_each_full_url_once() {
 }
 
 #[tokio::test]
-async fn skips_fetching_when_remote_stylesheets_are_disabled() {
+async fn skips_fetching_when_link_tags_are_not_inlined() {
     let resolver = Arc::new(Counting::default());
     let inliner = CssInliner::options()
-        .load_remote_stylesheets(false)
+        .link_tags(TagHandling::Remove)
         .resolver(resolver.clone())
         .build();
     inliner.inline_async(HTML).await.expect("Inlining failed");
-    assert_eq!(resolver.hits.load(Ordering::SeqCst), 0);
-}
-
-#[tokio::test]
-async fn conflicting_options_fail_before_fetching() {
-    let resolver = Arc::new(Counting::default());
-    let inliner = CssInliner::options()
-        .load_remote_stylesheets(true)
-        .link_tags(TagHandling::Keep)
-        .resolver(resolver.clone())
-        .build();
-    let error = inliner.inline_async(HTML).await.expect_err("Should fail");
-    assert!(matches!(error, InlineError::ConflictingOptions { .. }));
     assert_eq!(resolver.hits.load(Ordering::SeqCst), 0);
 }
 

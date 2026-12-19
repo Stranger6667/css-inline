@@ -155,27 +155,20 @@ Reuse one instance across calls: it parses `extra_css` once and shares its style
 - `style_tags`. What happens to `style` tags and their CSS: `"keep"` and `"remove"` keep or remove the tags without inlining, `"inline"` inlines and removes them. Default: `"inline"`
 - `link_tags`. What happens to `link` tags and their CSS, with the same values. Inlining loads stylesheets over the network or from local files: a `link` tag can point to any URL the process can reach or any file it can read, so use `"keep"` or `"remove"` for untrusted HTML. Default: `"inline"`
 - `keep_uninlined_css`. Which CSS that was not inlined stays in the output: `"none"`, `"at_rules"` (such as `@media` or `@font-face`), `"used_at_rules"` (at-rules without the rules inside them that match no element), `"all"` (every rule that was not inlined, such as `a:hover`) or `"used"` (`"all"` without rules that match no element). Inlined `style` tags keep it in place; inlined `link` tags and `extra_css` keep it in a new `style` tag at the end of `head`. Default: `"none"`
-- `inline_style_tags`. **Deprecated**: use `style_tags`. Inline CSS from `style` tags. Default: `True`
-- `keep_style_tags`. **Deprecated**: use `style_tags`. Keep `style` tags after inlining. Default: `False`
-- `keep_link_tags`. **Deprecated**: use `link_tags`. Keep `link` tags after inlining. Default: `False`
-- `keep_at_rules`. **Deprecated**: use `keep_uninlined_css="at_rules"`. Keep at-rules (starting with `@`) after inlining. Errors in fragment inlining. Default: `False`
 - `minify_css`. Remove trailing semicolons and spaces between properties and values. Default: `False`
 - `base_url`. Base URL for relative stylesheet `link` hrefs. Use the `file://` scheme to load stylesheets from the filesystem. Default: `None`
 - `rewrite_urls_against`. Rewrite relative URLs in `href`, `src`, `srcset`, `poster` and `background` attributes and in CSS `url()` values to absolute URLs against this base, e.g. `https://example.com/`. `url()` values from `link` stylesheets resolve against it too, not the stylesheet's own URL. Default: `None`
-- `load_remote_stylesheets`. **Deprecated**: use `link_tags`; `link_tags="remove"` replaces `load_remote_stylesheets=False`. Load stylesheets from `link` tags. Default: `True`
 - `cache`. Cache for external stylesheets, for example `StylesheetCache(size=5)`. Default: `None`
 - `extra_css`. Extra CSS to inline. Default: `None`
 - `preallocate_node_capacity`. **Advanced**. Number of HTML nodes to preallocate during parsing. Set it to your expected node count to avoid reallocations. Default: `32`
-- `remove_inlined_selectors`. **Deprecated**: use `keep_uninlined_css="all"`. Remove inlined selectors from `<style>` blocks. Default: `False`
 - `css_to_attributes`. Add HTML attributes that repeat inlined CSS, such as `bgcolor` and `align`, for email clients that ignore it. Default: `False`
 - `resolve_css_variables`. Replace `var()` references with the values of the custom properties they refer to and drop the `--*` declarations. Default: `False`
-- `media_type`. Inline rules from `@media` blocks whose query lists this media type or `all`, e.g. `@media print` or `@media screen, print` for `print`. Queries with media features, such as `print and (min-width: 600px)`, never apply. An inlined block is not kept as an at-rule. Ignored when `keep_at_rules` is enabled and `style` tags are not inlined. `style` and `link` tags follow the same rule for their `media` attribute, matched against `screen` when this option is unset. Default: `None`
+- `media_type`. Inline rules from `@media` blocks whose query lists this media type or `all`, e.g. `@media print` or `@media screen, print` for `print`. Queries with media features, such as `print and (min-width: 600px)`, never apply. An inlined block is not kept as an at-rule. `style` and `link` tags follow the same rule for their `media` attribute, matched against `screen` when this option is unset. Default: `None`
 - `keep_classes`. Keep `class` attributes in the output. When disabled, class selectors in kept `<style>` blocks and at-rules match nothing. Default: `True`
 - `keep_ids`. Keep `id` attributes in the output. When disabled, id selectors in kept `<style>` blocks and at-rules match nothing. Default: `True`
 - `keep_important`. Keep `!important` in declarations inlined from stylesheets. Default: `True`
 - `template_syntax`. Keep template code in these syntaxes as written, for HTML that a template engine renders after inlining: `"handlebars"`, `"jinja"` (also Django, Nunjucks, Twig, Liquid), `"erb"` (also EJS), `"php"`, `"blade"`, `"freemarker"`. Default: `None`
 - `template_delimiters`. Keep template code between these start and end delimiters as written, e.g. `[("{", "}")]` for Smarty. Default: `None`
-- `remove_unused_at_rules`. **Deprecated**: use `keep_uninlined_css="used_at_rules"` or `keep_uninlined_css="used"`. Remove rules that match no element from kept at-rules (`@media`, `@supports`, ...), along with blocks left empty. Matching ignores `:hover`, `::before` and similar. This also removes rules that target markup injected by an email client (e.g. Gmail's `u ~ div .x`). Default: `False`
 
 To skip CSS inlining for an HTML tag and keep its URLs as written by `rewrite_urls_against`, add the `data-css-inline="ignore"` attribute:
 
@@ -290,10 +283,7 @@ Every error raised by inlining is a `css_inline.InlineError`, a `ValueError` sub
 - `MissingStylesheetError`: a stylesheet file does not exist
 - `IoError`: a stylesheet file cannot be read
 - `NetworkError`: a remote stylesheet cannot be loaded
-- `UnsupportedFragmentOptionError`: `keep_at_rules=True` with fragment inlining
 - `InvalidUrlError`: invalid `base_url` or `rewrite_urls_against`
-
-An option that `style_tags`, `link_tags` or `keep_uninlined_css` replace, such as `keep_at_rules`, raises `InlineError` when it contradicts them.
 
 ```python
 import css_inline
@@ -319,6 +309,22 @@ inlined = css_inline.inline(document)
 tree = html.fromstring(inlined)
 inlined = etree.tostring(tree).decode(encoding="utf-8")
 ```
+
+## Migrating from 0.29
+
+| 0.29                                                         | Replacement                               |
+|--------------------------------------------------------------|-------------------------------------------|
+| `inline_style_tags=False`                                    | `style_tags="remove"`                     |
+| `inline_style_tags=False, keep_style_tags=True`              | `style_tags="keep"`                       |
+| `keep_style_tags=True`                                       | `keep_uninlined_css="all"`                |
+| `remove_inlined_selectors=True`                              | `keep_uninlined_css="all"`                |
+| `remove_inlined_selectors=True, remove_unused_at_rules=True` | `keep_uninlined_css="used"`               |
+| `keep_at_rules=True`                                         | `keep_uninlined_css="at_rules"`           |
+| `keep_at_rules=True, remove_unused_at_rules=True`            | `keep_uninlined_css="used_at_rules"`      |
+| `load_remote_stylesheets=False`                              | `link_tags="remove"`                      |
+| `load_remote_stylesheets=False, keep_link_tags=True`         | `link_tags="keep"`                        |
+| `apply_width_attributes=True, apply_height_attributes=True`  | `css_to_attributes=True`                  |
+| `UnsupportedFragmentOptionError`                             | Not needed: fragments accept every option |
 
 ## Migrating from premailer
 

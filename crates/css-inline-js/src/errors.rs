@@ -37,26 +37,12 @@ impl From<UrlError> for JsValue {
 pub(crate) struct InlineError(pub(crate) css_inline::InlineError);
 
 impl InlineError {
-    #[allow(deprecated)]
     fn code(&self) -> &'static str {
         match self.0 {
             css_inline::InlineError::MissingStylesheet { .. } => "MissingStylesheet",
             css_inline::InlineError::Io(_) => "Io",
             css_inline::InlineError::Network { .. } => "Network",
-            css_inline::InlineError::UnsupportedFragmentOption => "UnsupportedFragmentOption",
-            css_inline::InlineError::ConflictingOptions { .. } => "ConflictingOptions",
             _ => unreachable!("every `InlineError` variant has an error code"),
-        }
-    }
-
-    /// The error text, naming options as they are written in JavaScript.
-    #[allow(deprecated)]
-    fn message(&self) -> String {
-        match self.0 {
-            css_inline::InlineError::UnsupportedFragmentOption => {
-                "`keepAtRules` is not supported for fragment inlining".to_string()
-            }
-            _ => self.0.to_string(),
         }
     }
 }
@@ -64,14 +50,14 @@ impl InlineError {
 #[cfg(not(target_arch = "wasm32"))]
 impl From<InlineError> for JsError {
     fn from(error: InlineError) -> Self {
-        napi::Error::new(error.code(), error.message())
+        napi::Error::new(error.code(), error.0.to_string())
     }
 }
 
 #[cfg(target_arch = "wasm32")]
 impl From<InlineError> for JsValue {
     fn from(error: InlineError) -> Self {
-        error_with_code(&error.message(), Some(error.code()))
+        error_with_code(&error.0.to_string(), Some(error.code()))
     }
 }
 
