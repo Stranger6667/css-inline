@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.29.1] - 2026-12-19
+
 ### Fixed
 
 - Template code in `<style>` tags, and CSS after a comment in an `<svg>` `<style>`, lost with `keepUninlinedCss` other than `"none"`.
@@ -439,7 +441,8 @@
 
 - Initial public release
 
-[Unreleased]: https://github.com/Stranger6667/css-inline/compare/javascript-v0.29.0...HEAD
+[Unreleased]: https://github.com/Stranger6667/css-inline/compare/javascript-v0.29.1...HEAD
+[0.29.1]: https://github.com/Stranger6667/css-inline/compare/javascript-v0.29.0...javascript-v0.29.1
 [0.29.0]: https://github.com/Stranger6667/css-inline/compare/javascript-v0.28.0...javascript-v0.29.0
 [0.28.0]: https://github.com/Stranger6667/css-inline/compare/javascript-v0.27.0...javascript-v0.28.0
 [0.27.0]: https://github.com/Stranger6667/css-inline/compare/javascript-v0.26.0...javascript-v0.27.0
