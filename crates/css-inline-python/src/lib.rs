@@ -82,6 +82,7 @@ create_exception!(
 struct InlineErrorWrapper(rust_inline::InlineError);
 
 impl InlineErrorWrapper {
+    #[allow(deprecated)]
     fn with_message(&self, message: String) -> PyErr {
         match self.0 {
             rust_inline::InlineError::MissingStylesheet { .. } => {

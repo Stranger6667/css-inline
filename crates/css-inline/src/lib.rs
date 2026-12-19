@@ -1196,6 +1196,10 @@ impl std::fmt::Debug for CssInliner<'_> {
     }
 }
 
+/// Alias for [`CssInliner`].
+#[deprecated(since = "0.28.0", note = "Renamed to `CssInliner`")]
+pub type CSSInliner<'a> = CssInliner<'a>;
+
 const GROWTH_COEFFICIENT: f64 = 1.5;
 // A rough coefficient to calculate the number of individual declarations based on the total CSS size.
 // Stylesheets average 40-80 bytes per declaration.
@@ -1407,6 +1411,7 @@ impl<'a> CssInliner<'a> {
     }
 
     /// Kept `@`-rules go to `<head>`, which fragments do not have.
+    #[allow(deprecated)]
     fn check_fragment_options(&self) -> Result<()> {
         self.check_options()?;
         if self.settings.keep_at_rules {

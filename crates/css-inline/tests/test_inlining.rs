@@ -1782,6 +1782,17 @@ fn inline_fragment_empty() {
 }
 
 #[test]
+fn renamed_inliner_alias() {
+    let inliner = css_inline::CSSInliner::options().build();
+    assert_eq!(
+        inliner
+            .inline_fragment("<h1>a</h1>", "h1 { color: blue; }")
+            .unwrap(),
+        r#"<h1 style="color: blue;">a</h1>"#
+    );
+}
+
+#[test]
 fn inline_fragment_keep_at_rules() {
     let inliner = CssInliner::options().keep_at_rules(true).build();
     let error = inliner.inline_fragment(FRAGMENT, CSS).unwrap_err();

@@ -523,6 +523,7 @@ static INVALID_URL_ERROR: Lazy<ExceptionClass> =
 struct InlineErrorWrapper(rust_inline::InlineError);
 
 impl From<InlineErrorWrapper> for magnus::Error {
+    #[allow(deprecated)]
     fn from(error: InlineErrorWrapper) -> Self {
         let ruby = Ruby::get().expect("Always called from a Ruby thread");
         if let rust_inline::InlineError::ConflictingOptions { .. } = error.0 {

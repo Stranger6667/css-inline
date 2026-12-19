@@ -81,6 +81,7 @@ impl From<css_inline::InlineError> for Error {
 }
 
 impl Error {
+    #[allow(deprecated)]
     fn exception_class(&self) -> &'static JNIStr {
         match self {
             Error::Jni(_) => jni_str!("org/cssinline/CssInlineException"),
@@ -104,6 +105,7 @@ impl Error {
 }
 
 impl fmt::Display for Error {
+    #[allow(deprecated)]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Error::Jni(error) => error.fmt(f),

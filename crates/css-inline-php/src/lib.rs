@@ -48,6 +48,7 @@ pub struct UnsupportedFragmentOptionError;
 #[derive(Default)]
 pub struct InvalidUrlError;
 
+#[allow(deprecated)]
 fn from_error(error: css_inline::InlineError) -> PhpException {
     let message = error.to_string();
     match error {
