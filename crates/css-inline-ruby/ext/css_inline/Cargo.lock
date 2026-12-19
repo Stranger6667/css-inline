@@ -154,15 +154,16 @@ checksum = "a31eee39dddec8330830986fcd7625edb5a24ec90ea038215273bbc3adb08ac6"
 
 [[package]]
 name = "css-inline"
-version = "0.28.0"
+version = "0.29.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "250a624e0b052397f143a827a84c764ba8d9a330e01853a8078e5875226fcbf9"
+checksum = "50b7d2229e39b1fba6a98260e6344c13a35bc7bcc9e80e5b6fa3aaeaccbbc7e8"
 dependencies = [
  "cssparser",
  "hashbrown",
  "html5ever",
  "lru",
  "memchr",
+ "percent-encoding",
  "precomputed-hash",
  "reqwest",
  "rustc-hash",
@@ -175,7 +176,7 @@ dependencies = [
 
 [[package]]
 name = "css-inline-ruby"
-version = "0.28.0"
+version = "0.29.0"
 dependencies = [
  "css-inline",
  "magnus",
@@ -1200,9 +1201,9 @@ dependencies = [
 
 [[package]]
 name = "selectors"
-version = "0.43.0"
+version = "0.44.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "474a2075f58859e8482495e1a2ae9634754ee383ad09a3c4093b8d9a51910fa3"
+checksum = "d6845295259c08120cd6e56c8f4e1ac45b121c9ea348ab7d437dda0cd9917a4a"
 dependencies = [
  "bitflags",
  "cssparser",
@@ -1259,9 +1260,9 @@ dependencies = [
 
 [[package]]
 name = "servo_arc"
-version = "0.6.0"
+version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9f121f129345b5201873a0e253f630413d750b9d799613e2873fb768e592c2a7"
+checksum = "826e62d583cf9fb7bdd724d1ec07db694839b807a20cf343fe3a7fb9b1fdfe82"
 dependencies = [
  "stable_deref_trait",
 ]

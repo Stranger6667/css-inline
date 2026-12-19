@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-19
+
 ### Added
 
 - `link_tags` (`"inline"`, `"keep"` or `"remove"`) and `style_tags` in `inline_options`, replacing the deprecated `keep_link_tags` and `keep_style_tags`.
@@ -44,7 +46,8 @@
 
 - ActionMailer interceptor that inlines CSS into outgoing HTML mail with `css_inline`.
 
-[Unreleased]: https://github.com/Stranger6667/css-inline/compare/ruby-v0.28.0...HEAD
+[Unreleased]: https://github.com/Stranger6667/css-inline/compare/ruby-v0.29.0...HEAD
+[0.29.0]: https://github.com/Stranger6667/css-inline/compare/ruby-v0.28.0...ruby-v0.29.0
 [0.28.0]: https://github.com/Stranger6667/css-inline/compare/ruby-v0.27.1...ruby-v0.28.0
 [0.27.1]: https://github.com/Stranger6667/css-inline/compare/ruby-v0.27.0...ruby-v0.27.1
 [0.27.0]: https://github.com/Stranger6667/css-inline/compare/ruby-v0.26.0...ruby-v0.27.0
