@@ -91,9 +91,10 @@ RSpec.describe CSSInline::Rails do
 
     # As with `config.css_inline = config_for(:css_inline)`.
     it "reads a config.css_inline the application assigns anew" do
-      output = deliver_from_fresh_app(app_config: "config.css_inline = {inline_options: {keep_style_tags: true}}")
+      output = deliver_from_fresh_app(app_config: "config.css_inline = {inline_options: {style_tags: \"keep\"}}")
 
-      expect(output).to include("<style>", 'style="color: red;"')
+      expect(output).to include("<style>h1 { color: red; }</style>")
+      expect(output).not_to include('style="color: red;"')
     end
   end
 
@@ -190,14 +191,16 @@ RSpec.describe CSSInline::Rails do
 
     it "reads inline_options with string keys, as YAML config gives them" do
       described_class.config[:inline_options] = {"keep_style_tags" => true}
+      html = sample_html.sub("</style>", "h1:hover { color: blue; }</style>")
 
-      expect(described_class.inline(sample_html)).to include("<style>")
+      expect(described_class.inline(html)).to include("<style>h1:hover { color: blue; }</style>")
     end
 
     it "passes inline_options through to css_inline" do
       described_class.config[:inline_options] = {keep_style_tags: true}
+      html = sample_html.sub("</style>", "h1:hover { color: blue; }</style>")
 
-      expect(described_class.inline(sample_html)).to include("<style>")
+      expect(described_class.inline(html)).to include("<style>h1:hover { color: blue; }</style>")
     end
 
     it "combines configured extra_css with resolved stylesheets" do
@@ -261,12 +264,25 @@ RSpec.describe CSSInline::Rails do
         .to raise_error(ArgumentError, "unknown tag handling `inline_keep`, expected one of: keep, remove, inline")
     end
 
-    it "keeps link tags with keep_link_tags: true" do
-      described_class.config[:inline_options] = {keep_link_tags: true}
+    it "keeps link tags with keep_link_tags: true and link_tags: keep" do
+      described_class.config[:inline_options] = {keep_link_tags: true, link_tags: "keep"}
       described_class.config[:strategies] = []
 
       expect(described_class.inline(linked_html("https://fonts.example.com/font.css")))
         .to include('href="https://fonts.example.com/font.css"')
+    end
+
+    {
+      {keep_link_tags: true} => "`keep_link_tags=true` needs `link_tags`: \"inline\" inlines the stylesheet and removes the `<link>`, \"keep\" keeps the `<link>` without inlining it",
+      {keep_link_tags: true, link_tags: "inline"} => "`keep_link_tags=true` conflicts with `link_tags=\"inline\"`; remove `keep_link_tags`",
+      {keep_at_rules: false, keep_uninlined_css: "at_rules"} => "`keep_at_rules=false` conflicts with `keep_uninlined_css=\"at_rules\"`; remove `keep_at_rules`"
+    }.each do |inline_options, message|
+      it "rejects #{inline_options}" do
+        described_class.config[:inline_options] = inline_options
+        described_class.config[:strategies] = []
+
+        expect { described_class.inline(sample_html) }.to raise_error(ArgumentError, message)
+      end
     end
 
     describe "with url_options" do

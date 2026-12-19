@@ -259,6 +259,7 @@ All inlining functions and option setters return a `CssResult`. `CSS_RESULT_OK` 
 | `CSS_RESULT_INVALID_TEMPLATE_SYNTAX` | `template_syntax` is not a known syntax name, or a template delimiter is `NULL` or not UTF-8 |
 | `CSS_RESULT_INVALID_TAG_HANDLING` | `style_tags` or `link_tags` is not a known name or not UTF-8 |
 | `CSS_RESULT_INVALID_KEEP_UNINLINED_CSS` | `keep_uninlined_css` is not a known name or not UTF-8 |
+| `CSS_RESULT_CONFLICTING_OPTIONS` | An option that `style_tags`, `link_tags` or `keep_uninlined_css` replace, such as `keep_at_rules`, contradicts them |
 
 ### Configuration
 

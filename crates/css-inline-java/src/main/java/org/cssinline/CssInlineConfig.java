@@ -8,23 +8,23 @@ import java.util.Objects;
 
 /** Configuration options for CSS inlining. */
 public final class CssInlineConfig {
-	/** Whether to inline CSS from "style" tags. */
-	private final boolean inlineStyleTags;
+	/** Whether to inline CSS from "style" tags, or null when not set. */
+	private final Boolean inlineStyleTags;
 
-	/** Keep "style" tags after inlining. */
-	private final boolean keepStyleTags;
+	/** Keep "style" tags after inlining, or null when not set. */
+	private final Boolean keepStyleTags;
 
-	/** Keep "link" tags after inlining. */
-	private final boolean keepLinkTags;
+	/** Keep "link" tags after inlining, or null when not set. */
+	private final Boolean keepLinkTags;
 
-	/** Keep "at-rules" after inlining. */
-	private final boolean keepAtRules;
+	/** Keep "at-rules" after inlining, or null when not set. */
+	private final Boolean keepAtRules;
 
 	/** Remove trailing semicolons and spaces between properties and values. */
 	private final boolean minifyCss;
 
-	/** Whether remote stylesheets should be loaded or not. */
-	private final boolean loadRemoteStylesheets;
+	/** Whether remote stylesheets should be loaded or not, or null when not set. */
+	private final Boolean loadRemoteStylesheets;
 
 	/** Used for loading external stylesheets via relative URLs. */
 	private final String baseUrl;
@@ -38,8 +38,8 @@ public final class CssInlineConfig {
 	/** Pre-allocate capacity for HTML nodes during parsing. */
 	private final int preallocateNodeCapacity;
 
-	/** Remove selectors that were successfully inlined from inline style blocks. */
-	private final boolean removeInlinedSelectors;
+	/** Remove selectors that were successfully inlined from inline style blocks, or null when not set. */
+	private final Boolean removeInlinedSelectors;
 
 	/** Add HTML attributes that repeat inlined CSS for email clients that ignore it. */
 	private final boolean cssToAttributes;
@@ -57,8 +57,8 @@ public final class CssInlineConfig {
 	private final String mediaType;
 	/** Keep class attributes in the output. */
 	private final boolean keepClasses;
-	/** Remove rules that match no element from the conditional at-rules (@media, @supports, ...) kept in the output. */
-	private final boolean removeUnusedAtRules;
+	/** Remove rules that match no element from the conditional at-rules (@media, @supports, ...) kept in the output, or null when not set. */
+	private final Boolean removeUnusedAtRules;
 	/** Keep id attributes in the output. */
 	private final boolean keepIds;
 	/** Keep !important in declarations inlined from stylesheets. */
@@ -76,12 +76,12 @@ public final class CssInlineConfig {
 	/** Lowercase name of which CSS that was not inlined stays in the output, or null for the default. */
 	private final String keepUninlinedCss;
 
-	private CssInlineConfig(boolean inlineStyleTags, boolean keepStyleTags, boolean keepLinkTags,
-			boolean keepAtRules, boolean minifyCss, boolean loadRemoteStylesheets, String baseUrl, String extraCss,
-			int cacheSize, int preallocateNodeCapacity, boolean removeInlinedSelectors,
+	private CssInlineConfig(Boolean inlineStyleTags, Boolean keepStyleTags, Boolean keepLinkTags,
+			Boolean keepAtRules, boolean minifyCss, Boolean loadRemoteStylesheets, String baseUrl, String extraCss,
+			int cacheSize, int preallocateNodeCapacity, Boolean removeInlinedSelectors,
 			boolean cssToAttributes, boolean applyWidthAttributes, boolean applyHeightAttributes,
 			boolean resolveCssVariables,
-			String mediaType, boolean keepClasses, boolean removeUnusedAtRules, boolean keepIds, boolean keepImportant,
+			String mediaType, boolean keepClasses, Boolean removeUnusedAtRules, boolean keepIds, boolean keepImportant,
 			String rewriteUrlsAgainst, String[] templateSyntax, String[] templateDelimiters, String styleTags,
 			String linkTags, String keepUninlinedCss) {
 		this.inlineStyleTags = inlineStyleTags;
@@ -150,24 +150,24 @@ public final class CssInlineConfig {
 	 * Builder for creating {@link CssInlineConfig} instances.
 	 */
 	public static final class Builder {
-		private boolean inlineStyleTags = true;
-		private boolean keepStyleTags = false;
-		private boolean keepLinkTags = false;
-		private boolean keepAtRules = false;
+		private Boolean inlineStyleTags = null;
+		private Boolean keepStyleTags = null;
+		private Boolean keepLinkTags = null;
+		private Boolean keepAtRules = null;
 		private boolean minifyCss = false;
-		private boolean loadRemoteStylesheets = true;
+		private Boolean loadRemoteStylesheets = null;
 		private String baseUrl = null;
 		private String extraCss = null;
 		private int cacheSize = 0;
 		private int preallocateNodeCapacity = 32;
-		private boolean removeInlinedSelectors = false;
+		private Boolean removeInlinedSelectors = null;
 		private boolean cssToAttributes = false;
 		private boolean applyWidthAttributes = false;
 		private boolean applyHeightAttributes = false;
 		private boolean resolveCssVariables = false;
 		private String mediaType = null;
 		private boolean keepClasses = true;
-		private boolean removeUnusedAtRules = false;
+		private Boolean removeUnusedAtRules = null;
 		private boolean keepIds = true;
 		private boolean keepImportant = true;
 		private String rewriteUrlsAgainst = null;

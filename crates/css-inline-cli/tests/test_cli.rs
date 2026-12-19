@@ -539,6 +539,30 @@ pub mod tests {
     }
 
     #[test]
+    fn keep_at_rules_with_new_options() {
+        css_inline()
+            .write_stdin(r#"<html><head><style>h1 { color: blue; } @media (max-width: 600px) { h1 { color: red; } }</style></head><body><h1>T</h1></body></html>"#)
+            .arg("--keep-at-rules")
+            .arg("--style-tags=inline")
+            .assert()
+            .success()
+            .stdout(r#"<html><head><style>@media (max-width: 600px) { h1 { color: red; } }</style></head><body><h1 style="color: blue;">T</h1></body></html>"#);
+    }
+
+    #[test_case(&["--keep-at-rules", "--keep-uninlined-css=none"], "`keep_at_rules=true` conflicts with `keep_uninlined_css=\"none\"`; remove `keep_at_rules`"; "keep at rules")]
+    #[test_case(&["--keep-link-tags", "--style-tags=inline"], "`keep_link_tags=true` without `load_remote_stylesheets=false` needs `link_tags`: \"inline\" loads the stylesheet and removes the `<link>`, \"keep\" keeps the `<link>` without loading it"; "keep link tags")]
+    fn conflicting_options(flags: &[&str], message: &str) {
+        css_inline()
+            .arg("tests/example.html")
+            .args(flags)
+            .arg("--output-filename-prefix=inlined.conflicting-options.")
+            .assert()
+            .code(2)
+            .stdout("")
+            .stderr(format!("Status: ERROR\nDetails: {message}\n"));
+    }
+
+    #[test]
     fn keep_classes() {
         css_inline()
             .write_stdin(r#"<html><head><style>.a { color: blue; }</style></head><body><h1 class="a">Test</h1></body></html>"#)

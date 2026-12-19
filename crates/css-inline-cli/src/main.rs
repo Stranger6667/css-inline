@@ -1,7 +1,7 @@
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     use core::fmt;
     use css_inline::{
-        CssInliner, InlineOptions, KeepUninlinedCss, TagHandling, TemplateSyntax, Url,
+        CssInliner, InlineError, InlineOptions, KeepUninlinedCss, TagHandling, TemplateSyntax, Url,
     };
     use std::{
         borrow::Cow,
@@ -52,19 +52,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         help: bool,
         version: bool,
         files: Vec<PathBuf>,
-        inline_style_tags: bool,
-        keep_style_tags: bool,
-        keep_link_tags: bool,
-        keep_at_rules: bool,
+        inline_style_tags: Option<bool>,
+        keep_style_tags: Option<bool>,
+        keep_link_tags: Option<bool>,
+        keep_at_rules: Option<bool>,
         base_url: Option<String>,
         extra_css: Option<String>,
         extra_css_files: Vec<PathBuf>,
         output_filename_prefix: Option<OsString>,
-        load_remote_stylesheets: bool,
+        load_remote_stylesheets: Option<bool>,
         cache_size: Option<usize>,
         minify_css: bool,
-        remove_inlined_selectors: bool,
-        remove_unused_at_rules: bool,
+        remove_inlined_selectors: Option<bool>,
+        remove_unused_at_rules: Option<bool>,
         css_to_attributes: bool,
         apply_width_attributes: bool,
         apply_height_attributes: bool,
@@ -86,19 +86,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 help: false,
                 version: false,
                 files: Vec::new(),
-                inline_style_tags: true,
-                keep_style_tags: false,
-                keep_link_tags: false,
-                keep_at_rules: false,
+                inline_style_tags: None,
+                keep_style_tags: None,
+                keep_link_tags: None,
+                keep_at_rules: None,
                 base_url: None,
                 extra_css: None,
                 extra_css_files: Vec::new(),
                 output_filename_prefix: None,
-                load_remote_stylesheets: true,
+                load_remote_stylesheets: None,
                 cache_size: None,
                 minify_css: false,
-                remove_inlined_selectors: false,
-                remove_unused_at_rules: false,
+                remove_inlined_selectors: None,
+                remove_unused_at_rules: None,
                 css_to_attributes: false,
                 apply_width_attributes: false,
                 apply_height_attributes: false,
@@ -154,12 +154,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     parsed.keep_uninlined_css =
                         Some(parse_value(parser.value()?, "keep-uninlined-css")?);
                 }
-                Long("keep-style-tags") => parsed.keep_style_tags = true,
-                Long("keep-link-tags") => parsed.keep_link_tags = true,
-                Long("keep-at-rules") => parsed.keep_at_rules = true,
+                Long("keep-style-tags") => parsed.keep_style_tags = Some(true),
+                Long("keep-link-tags") => parsed.keep_link_tags = Some(true),
+                Long("keep-at-rules") => parsed.keep_at_rules = Some(true),
                 Long("minify-css") => parsed.minify_css = true,
-                Long("remove-inlined-selectors") => parsed.remove_inlined_selectors = true,
-                Long("remove-unused-at-rules") => parsed.remove_unused_at_rules = true,
+                Long("remove-inlined-selectors") => parsed.remove_inlined_selectors = Some(true),
+                Long("remove-unused-at-rules") => parsed.remove_unused_at_rules = Some(true),
                 Long("css-to-attributes") => parsed.css_to_attributes = true,
                 Long("apply-width-attributes") => parsed.apply_width_attributes = true,
                 Long("apply-height-attributes") => parsed.apply_height_attributes = true,
@@ -174,13 +174,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     parsed.keep_important = parse_value(parser.value()?, "keep-important")?;
                 }
                 Long("inline-style-tags") => {
-                    parsed.inline_style_tags = parse_value(parser.value()?, "inline-style-tags")?;
+                    parsed.inline_style_tags =
+                        Some(parse_value(parser.value()?, "inline-style-tags")?);
                 }
                 Long("load-remote-stylesheets") => {
-                    parsed.load_remote_stylesheets = match parser.optional_value() {
+                    parsed.load_remote_stylesheets = Some(match parser.optional_value() {
                         Some(value) => parse_value(value, "load-remote-stylesheets")?,
                         None => true,
-                    };
+                    });
                 }
                 Long("base-url") => parsed.base_url = Some(parser.value()?.string()?),
                 Long("rewrite-urls-against") => {
@@ -423,16 +424,9 @@ OPTIONS:
         let new_inliner = |base_url: Option<Url>| {
             #[allow(deprecated)]
             let mut options = InlineOptions::default()
-                .inline_style_tags(args.inline_style_tags)
-                .keep_style_tags(args.keep_style_tags)
-                .keep_link_tags(args.keep_link_tags)
-                .keep_at_rules(args.keep_at_rules)
                 .minify_css(args.minify_css)
                 .base_url(base_url)
-                .load_remote_stylesheets(args.load_remote_stylesheets)
                 .extra_css(extra_css.as_deref().map(Cow::Borrowed))
-                .remove_inlined_selectors(args.remove_inlined_selectors)
-                .remove_unused_at_rules(args.remove_unused_at_rules)
                 .css_to_attributes(args.css_to_attributes)
                 .apply_width_attributes(args.apply_width_attributes)
                 .apply_height_attributes(args.apply_height_attributes)
@@ -442,6 +436,30 @@ OPTIONS:
                 .keep_important(args.keep_important)
                 .rewrite_urls_against(rewrite_urls_against.clone())
                 .template_syntax(args.template_syntax.iter().cloned());
+            #[allow(deprecated)]
+            {
+                if let Some(enabled) = args.inline_style_tags {
+                    options = options.inline_style_tags(enabled);
+                }
+                if let Some(enabled) = args.keep_style_tags {
+                    options = options.keep_style_tags(enabled);
+                }
+                if let Some(enabled) = args.keep_link_tags {
+                    options = options.keep_link_tags(enabled);
+                }
+                if let Some(enabled) = args.keep_at_rules {
+                    options = options.keep_at_rules(enabled);
+                }
+                if let Some(enabled) = args.load_remote_stylesheets {
+                    options = options.load_remote_stylesheets(enabled);
+                }
+                if let Some(enabled) = args.remove_inlined_selectors {
+                    options = options.remove_inlined_selectors(enabled);
+                }
+                if let Some(enabled) = args.remove_unused_at_rules {
+                    options = options.remove_unused_at_rules(enabled);
+                }
+            }
             if let Some(handling) = args.style_tags {
                 options = options.style_tags(handling);
             }
@@ -462,6 +480,11 @@ OPTIONS:
             CssInliner::new(options)
         };
         let shared_inliner = new_inliner(base_url.clone());
+        // Conflicting options fail every document, so they are reported once, before any is read.
+        if let Err(error @ InlineError::ConflictingOptions { .. }) = shared_inliner.inline("") {
+            format_error(None, error);
+            std::process::exit(2);
+        }
         if args.files.is_empty() {
             let mut buffer = String::new();
             io::stdin().read_to_string(&mut buffer)?;

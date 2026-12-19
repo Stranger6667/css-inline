@@ -14,6 +14,7 @@ use std::{any::Any, borrow::Cow, num::NonZeroUsize};
 trait JNIExt {
     fn get_rust_string(&mut self, obj: &JString) -> JNIResult<String>;
     fn get_bool_field(&mut self, obj: &JObject, name: &JNIStr) -> JNIResult<bool>;
+    fn get_bool_field_opt(&mut self, obj: &JObject, name: &JNIStr) -> JNIResult<Option<bool>>;
     fn get_int_field(&mut self, obj: &JObject, name: &JNIStr) -> JNIResult<i32>;
     fn get_string_field_opt(&mut self, obj: &JObject, name: &JNIStr) -> JNIResult<Option<String>>;
 }
@@ -25,6 +26,19 @@ impl<'a> JNIExt for Env<'a> {
 
     fn get_bool_field(&mut self, obj: &JObject, name: &JNIStr) -> JNIResult<bool> {
         self.get_field(obj, name, jni_sig!("Z"))?.z()
+    }
+
+    fn get_bool_field_opt(&mut self, obj: &JObject, name: &JNIStr) -> JNIResult<Option<bool>> {
+        let value = self
+            .get_field(obj, name, jni_sig!("Ljava/lang/Boolean;"))?
+            .l()?;
+        if value.is_null() {
+            Ok(None)
+        } else {
+            self.call_method(&value, jni_str!("booleanValue"), jni_sig!("()Z"), &[])?
+                .z()
+                .map(Some)
+        }
     }
 
     fn get_int_field(&mut self, obj: &JObject, name: &JNIStr) -> JNIResult<i32> {
@@ -79,6 +93,9 @@ impl Error {
             }
             Error::Inline(css_inline::InlineError::UnsupportedFragmentOption) => {
                 jni_str!("org/cssinline/UnsupportedFragmentOptionException")
+            }
+            Error::Inline(css_inline::InlineError::ConflictingOptions { .. }) => {
+                jni_str!("java/lang/IllegalArgumentException")
             }
             Error::Inline(_) => unreachable!("every `InlineError` variant has an exception class"),
             Error::InvalidUrl { .. } => jni_str!("org/cssinline/InvalidUrlException"),
@@ -160,21 +177,22 @@ fn get_string_array_field(
 }
 
 fn build_inliner(env: &mut Env, cfg: &JObject) -> Result<CssInliner<'static>, Error> {
-    let inline_style_tags = env.get_bool_field(cfg, jni_str!("inlineStyleTags"))?;
-    let keep_style_tags = env.get_bool_field(cfg, jni_str!("keepStyleTags"))?;
-    let keep_link_tags = env.get_bool_field(cfg, jni_str!("keepLinkTags"))?;
-    let keep_at_rules = env.get_bool_field(cfg, jni_str!("keepAtRules"))?;
+    let inline_style_tags = env.get_bool_field_opt(cfg, jni_str!("inlineStyleTags"))?;
+    let keep_style_tags = env.get_bool_field_opt(cfg, jni_str!("keepStyleTags"))?;
+    let keep_link_tags = env.get_bool_field_opt(cfg, jni_str!("keepLinkTags"))?;
+    let keep_at_rules = env.get_bool_field_opt(cfg, jni_str!("keepAtRules"))?;
     let minify_css = env.get_bool_field(cfg, jni_str!("minifyCss"))?;
-    let load_remote_stylesheets = env.get_bool_field(cfg, jni_str!("loadRemoteStylesheets"))?;
+    let load_remote_stylesheets = env.get_bool_field_opt(cfg, jni_str!("loadRemoteStylesheets"))?;
     let cache_size = env.get_int_field(cfg, jni_str!("cacheSize"))?;
     let preallocate_node_capacity = env.get_int_field(cfg, jni_str!("preallocateNodeCapacity"))?;
-    let remove_inlined_selectors = env.get_bool_field(cfg, jni_str!("removeInlinedSelectors"))?;
+    let remove_inlined_selectors =
+        env.get_bool_field_opt(cfg, jni_str!("removeInlinedSelectors"))?;
     let css_to_attributes = env.get_bool_field(cfg, jni_str!("cssToAttributes"))?;
     let apply_width_attributes = env.get_bool_field(cfg, jni_str!("applyWidthAttributes"))?;
     let apply_height_attributes = env.get_bool_field(cfg, jni_str!("applyHeightAttributes"))?;
     let resolve_css_variables = env.get_bool_field(cfg, jni_str!("resolveCssVariables"))?;
     let keep_classes = env.get_bool_field(cfg, jni_str!("keepClasses"))?;
-    let remove_unused_at_rules = env.get_bool_field(cfg, jni_str!("removeUnusedAtRules"))?;
+    let remove_unused_at_rules = env.get_bool_field_opt(cfg, jni_str!("removeUnusedAtRules"))?;
     let keep_ids = env.get_bool_field(cfg, jni_str!("keepIds"))?;
     let keep_important = env.get_bool_field(cfg, jni_str!("keepImportant"))?;
 
@@ -189,21 +207,14 @@ fn build_inliner(env: &mut Env, cfg: &JObject) -> Result<CssInliner<'static>, Er
     let keep_uninlined_css = env.get_string_field_opt(cfg, jni_str!("keepUninlinedCss"))?;
     #[allow(deprecated)]
     let mut builder = CssInliner::options()
-        .inline_style_tags(inline_style_tags)
-        .keep_style_tags(keep_style_tags)
-        .keep_link_tags(keep_link_tags)
-        .keep_at_rules(keep_at_rules)
         .minify_css(minify_css)
-        .load_remote_stylesheets(load_remote_stylesheets)
         .extra_css(extra_css.map(Cow::Owned))
         .preallocate_node_capacity(preallocate_node_capacity as usize)
-        .remove_inlined_selectors(remove_inlined_selectors)
         .css_to_attributes(css_to_attributes)
         .apply_width_attributes(apply_width_attributes)
         .apply_height_attributes(apply_height_attributes)
         .resolve_css_variables(resolve_css_variables)
         .keep_classes(keep_classes)
-        .remove_unused_at_rules(remove_unused_at_rules)
         .keep_ids(keep_ids)
         .keep_important(keep_important)
         .media_type(media_type.map(Cow::Owned))
@@ -222,6 +233,31 @@ fn build_inliner(env: &mut Env, cfg: &JObject) -> Result<CssInliner<'static>, Er
                         .map(|[start, end]| TemplateSyntax::custom(start.as_str(), end.as_str())),
                 ),
         );
+
+    #[allow(deprecated)]
+    {
+        if let Some(enabled) = inline_style_tags {
+            builder = builder.inline_style_tags(enabled);
+        }
+        if let Some(enabled) = keep_style_tags {
+            builder = builder.keep_style_tags(enabled);
+        }
+        if let Some(enabled) = keep_link_tags {
+            builder = builder.keep_link_tags(enabled);
+        }
+        if let Some(enabled) = keep_at_rules {
+            builder = builder.keep_at_rules(enabled);
+        }
+        if let Some(enabled) = load_remote_stylesheets {
+            builder = builder.load_remote_stylesheets(enabled);
+        }
+        if let Some(enabled) = remove_inlined_selectors {
+            builder = builder.remove_inlined_selectors(enabled);
+        }
+        if let Some(enabled) = remove_unused_at_rules {
+            builder = builder.remove_unused_at_rules(enabled);
+        }
+    }
 
     if let Some(name) = style_tags {
         builder = builder.style_tags(

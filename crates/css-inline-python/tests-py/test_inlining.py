@@ -1,4 +1,5 @@
 import asyncio
+import re
 import subprocess
 import sys
 from contextlib import suppress
@@ -597,6 +598,46 @@ def test_no_deprecation_warning_by_default(recwarn):
     css_inline.inline(TAG_HANDLING_HTML)
     css_inline.CSSInliner()
     assert not recwarn.list
+
+
+KEEP_AT_RULES_HTML = (
+    "<html><head><style>h1 { color: blue; } @media (max-width: 600px) { h1 { color: red; } }</style></head>"
+    "<body><h1>T</h1></body></html>"
+)
+
+
+def test_keep_at_rules_without_new_options():
+    assert css_inline.inline(KEEP_AT_RULES_HTML, keep_at_rules=True) == (
+        "<html><head><style>@media (max-width: 600px) { h1 { color: red; } } </style></head>"
+        '<body><h1 style="color: blue;">T</h1></body></html>'
+    )
+
+
+def test_keep_at_rules_with_new_options():
+    assert css_inline.inline(KEEP_AT_RULES_HTML, keep_at_rules=True, style_tags="inline") == css_inline.inline(
+        KEEP_AT_RULES_HTML, keep_uninlined_css="at_rules"
+    )
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "message"),
+    [
+        (
+            {"keep_at_rules": False, "keep_uninlined_css": "at_rules"},
+            '`keep_at_rules=false` conflicts with `keep_uninlined_css="at_rules"`; remove `keep_at_rules`',
+        ),
+        (
+            {"keep_link_tags": True, "style_tags": "inline"},
+            "`keep_link_tags=true` without `load_remote_stylesheets=false` needs `link_tags`",
+        ),
+    ],
+)
+@pytest.mark.filterwarnings("ignore::DeprecationWarning")
+def test_deprecated_options_conflicting_with_new_options(kwargs, message):
+    with pytest.raises(ValueError, match=re.escape(message)):
+        css_inline.inline(KEEP_AT_RULES_HTML, **kwargs)
+    with pytest.raises(ValueError, match=re.escape(message)):
+        css_inline.CSSInliner(**kwargs).inline(KEEP_AT_RULES_HTML)
 
 
 ABSOLUTE_URLS_HTML = '<html><head></head><body><a href="page.html"><img src="/logo.png"></a></body></html>'

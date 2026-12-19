@@ -289,6 +289,42 @@ for (const [value, head] of [
   });
 }
 
+const keepAtRulesHtml =
+  "<html><head><style>h1 { color: blue; } @media (max-width: 600px) { h1 { color: red; } }</style></head><body><h1>T</h1></body></html>";
+
+test("keepAtRules without new options", (t) => {
+  t.is(
+    inline(keepAtRulesHtml, { keepAtRules: true }),
+    `<html><head><style>@media (max-width: 600px) { h1 { color: red; } } </style></head><body>${inlinedH1}</body></html>`,
+  );
+});
+
+test("keepAtRules with new options", (t) => {
+  t.is(
+    inline(keepAtRulesHtml, { keepAtRules: true, styleTags: "inline" }),
+    inline(keepAtRulesHtml, { keepUninlinedCss: "at_rules" }),
+  );
+});
+
+for (const [options, message] of [
+  [
+    { keepAtRules: false, keepUninlinedCss: "at_rules" },
+    '`keep_at_rules=false` conflicts with `keep_uninlined_css="at_rules"`; remove `keep_at_rules`',
+  ],
+  [
+    { keepLinkTags: true, styleTags: "inline" },
+    '`keep_link_tags=true` without `load_remote_stylesheets=false` needs `link_tags`: "inline" loads the stylesheet and removes the `<link>`, "keep" keeps the `<link>` without loading it',
+  ],
+] as const) {
+  test(`conflicting options ${Object.keys(options).join(" ")}`, (t) => {
+    const error = t.throws(() => {
+      inline(keepAtRulesHtml, options);
+    });
+    t.is(error.code, "ConflictingOptions");
+    t.is(error.message, message);
+  });
+}
+
 for (const option of ["keepUninlinedCss"]) {
   test(`unknown ${option} value`, (t) => {
     const error = t.throws(() => {

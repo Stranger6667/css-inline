@@ -575,6 +575,47 @@ class CssInlineTest extends TestCase
         new CssInliner(keepUninlinedCss: 'some');
     }
 
+    private const KEEP_AT_RULES_HTML = '<html><head><style>h1 { color: blue; } @media (max-width: 600px) { h1 { color: red; } }</style></head><body><h1>T</h1></body></html>';
+
+    public function testKeepAtRulesWithoutNewOptions(): void
+    {
+        $inliner = new CssInliner(keepAtRules: true);
+
+        $this->assertEquals(
+            '<html><head><style>@media (max-width: 600px) { h1 { color: red; } } </style></head><body><h1 style="color: blue;">T</h1></body></html>',
+            $inliner->inline(self::KEEP_AT_RULES_HTML)
+        );
+    }
+
+    public function testKeepAtRulesWithNewOptions(): void
+    {
+        $inliner = new CssInliner(keepAtRules: true, styleTags: 'inline');
+
+        $this->assertEquals(
+            (new CssInliner(keepUninlinedCss: 'at_rules'))->inline(self::KEEP_AT_RULES_HTML),
+            $inliner->inline(self::KEEP_AT_RULES_HTML)
+        );
+    }
+
+    public static function conflictingOptionsProvider(): array
+    {
+        return [
+            [['keepAtRules' => false, 'keepUninlinedCss' => 'at_rules'], '`keep_at_rules=false` conflicts with `keep_uninlined_css="at_rules"`; remove `keep_at_rules`'],
+            [['keepLinkTags' => true, 'styleTags' => 'inline'], '`keep_link_tags=true` without `load_remote_stylesheets=false` needs `link_tags`: "inline" loads the stylesheet and removes the `<link>`, "keep" keeps the `<link>` without loading it'],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('conflictingOptionsProvider')]
+    public function testConflictingOptions(array $options, string $message): void
+    {
+        $inliner = new CssInliner(...$options);
+
+        $this->expectException(\ValueError::class);
+        $this->expectExceptionMessage($message);
+
+        $inliner->inline(self::KEEP_AT_RULES_HTML);
+    }
+
     public function testResolveCssVariablesDefault(): void
     {
         $inliner = new CssInliner();

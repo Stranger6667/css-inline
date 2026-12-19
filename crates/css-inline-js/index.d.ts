@@ -6,6 +6,7 @@ export type ErrorCode =
   | "Io"
   | "Network"
   | "UnsupportedFragmentOption"
+  | "ConflictingOptions"
   | "InvalidUrl";
 /** Inliner that keeps its options, parsed `extraCss` and stylesheet cache across calls. */
 export declare class CssInliner {

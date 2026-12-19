@@ -6,4 +6,5 @@ export type ErrorCode =
   | "Io"
   | "Network"
   | "UnsupportedFragmentOption"
+  | "ConflictingOptions"
   | "InvalidUrl";

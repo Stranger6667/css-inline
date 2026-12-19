@@ -9,6 +9,7 @@
 - `cssToAttributes` option to add HTML attributes that repeat inlined CSS, such as `bgcolor` and `align`, for email clients that ignore it.
 - `styleTags` and `linkTags` options to choose what happens to `<style>` and `<link>` tags and their CSS: keep, remove or inline.
 - `keepUninlinedCss` option to choose which CSS that was not inlined stays in the output, such as `@media` or `:hover` rules.
+- `ConflictingOptions` error code for options that `styleTags`, `linkTags` or `keepUninlinedCss` replace, such as `keepAtRules`, set to values that contradict them.
 
 ### Deprecated
 

@@ -40,15 +40,12 @@ module CSSInline
     # default `rewrite_urls_against`, so relative links work in mail clients.
     def self.inline(html, url_options: nil)
       options = config.fetch(:inline_options, {}).to_h.symbolize_keys
-      unless options.key?(:keep_uninlined_css) || options.key?(:keep_at_rules)
-        options[:keep_uninlined_css] = "at_rules"
-      end
+      options[:keep_uninlined_css] = keep_uninlined_css_for(options) unless options.key?(:keep_uninlined_css)
       # Linked stylesheets come from the strategies as `extra_css`; css_inline never loads them.
       options.delete(:load_remote_stylesheets)
-      keep_link_tags = options.delete(:keep_link_tags)
-      link_tags = options[:link_tags]&.to_s || (keep_link_tags ? "keep" : "inline")
-      feeds_links = link_tags == "inline" || (keep_link_tags && !options.key?(:link_tags))
-      options[:link_tags] = (link_tags == "inline") ? "remove" : link_tags
+      link_tags = link_tags_for(options.delete(:keep_link_tags), options[:link_tags]&.to_s)
+      feeds_links = link_tags == "inline"
+      options[:link_tags] = feeds_links ? "remove" : link_tags
       unless options.key?(:rewrite_urls_against)
         base_url = base_url_for(url_options)
         options[:rewrite_urls_against] = base_url if base_url
@@ -59,6 +56,37 @@ module CSSInline
       options[:extra_css] = extra_css unless extra_css.empty?
       inliner_for(options).inline(html)
     end
+
+    # The value the deprecated style options give, with `keep_at_rules: true`
+    # when it is not set.
+    def self.keep_uninlined_css_for(options)
+      unused = options[:remove_unused_at_rules] == true
+      if options[:inline_style_tags] != false && (options[:remove_inlined_selectors] == true || options[:keep_style_tags] == true)
+        unused ? "used" : "all"
+      elsif options[:keep_at_rules] != false
+        unused ? "used_at_rules" : "at_rules"
+      else
+        "none"
+      end
+    end
+    private_class_method :keep_uninlined_css_for
+
+    # No `link_tags` value both keeps a `<link>` and inlines its stylesheet.
+    def self.link_tags_for(keep_link_tags, link_tags)
+      if keep_link_tags.nil?
+        link_tags || "inline"
+      elsif keep_link_tags
+        if link_tags.nil?
+          raise ArgumentError, "`keep_link_tags=true` needs `link_tags`: \"inline\" inlines the stylesheet and removes the `<link>`, \"keep\" keeps the `<link>` without inlining it"
+        end
+        raise ArgumentError, "`keep_link_tags=true` conflicts with `link_tags=\"#{link_tags}\"`; remove `keep_link_tags`" unless link_tags == "keep"
+        link_tags
+      else
+        raise ArgumentError, "`keep_link_tags=false` conflicts with `link_tags=\"keep\"`; remove `keep_link_tags`" if link_tags == "keep"
+        link_tags || "inline"
+      end
+    end
+    private_class_method :link_tags_for
 
     # Emails that share a layout share options, so their stylesheets are parsed
     # once instead of per email.
