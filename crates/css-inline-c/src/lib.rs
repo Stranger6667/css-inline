@@ -44,6 +44,7 @@ pub enum CssResult {
 }
 
 impl From<InlineError> for CssResult {
+    #[allow(deprecated)]
     fn from(value: InlineError) -> Self {
         match value {
             InlineError::Io(_) => CssResult::IoError,

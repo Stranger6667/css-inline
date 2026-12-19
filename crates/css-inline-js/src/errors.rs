@@ -37,6 +37,7 @@ impl From<UrlError> for JsValue {
 pub(crate) struct InlineError(pub(crate) css_inline::InlineError);
 
 impl InlineError {
+    #[allow(deprecated)]
     fn code(&self) -> &'static str {
         match self.0 {
             css_inline::InlineError::MissingStylesheet { .. } => "MissingStylesheet",
@@ -49,6 +50,7 @@ impl InlineError {
     }
 
     /// The error text, naming options as they are written in JavaScript.
+    #[allow(deprecated)]
     fn message(&self) -> String {
         match self.0 {
             css_inline::InlineError::UnsupportedFragmentOption => {

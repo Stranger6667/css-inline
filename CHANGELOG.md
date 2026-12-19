@@ -32,7 +32,6 @@
 - **BREAKING**: implicit `lru` feature.
 - **BREAKING**: `StylesheetResolver::unsupported`.
 - **BREAKING**: `css_inline::error` module path. Use `css_inline::InlineError`.
-- **BREAKING**: deprecated `CSSInliner` alias. Use `CssInliner`.
 - **BREAKING**: the `css-inline` binary and the `cli` feature from the `css-inline` crate. Install the binary with `cargo install css-inline-cli`.
 
 ### Deprecated
@@ -47,6 +46,7 @@
 - `--load-remote-stylesheets` and `--keep-link-tags` CLI options in favor of `--link-tags`.
 - `InlineOptions::keep_at_rules` and `InlineOptions::remove_unused_at_rules` in favor of `InlineOptions::keep_uninlined_css`.
 - `--keep-at-rules` and `--remove-unused-at-rules` CLI options in favor of `--keep-uninlined-css`.
+- `InlineError::UnsupportedFragmentOption`, as fragment inlining keeps at-rules with `KeepUninlinedCss::AtRules`.
 
 ### Fixed
 

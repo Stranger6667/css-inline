@@ -28,6 +28,10 @@ pub enum InlineError {
         location: String,
     },
     /// `keep_at_rules` is enabled in fragment inlining.
+    #[deprecated(
+        since = "0.29.0",
+        note = "Fragment inlining keeps at-rules with `keep_uninlined_css` set to `KeepUninlinedCss::AtRules`"
+    )]
     UnsupportedFragmentOption,
     /// An option that `style_tags`, `link_tags` or `keep_uninlined_css` replace, such as
     /// `keep_at_rules`, contradicts them, or `keep_link_tags` needs `link_tags` to choose between
@@ -71,6 +75,7 @@ impl From<io::Error> for InlineError {
 
 impl Error for InlineError {
     // `Display` already prints the wrapped error, so the chain continues from its source
+    #[allow(deprecated)]
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
             InlineError::Io(error) => error.source(),
@@ -83,6 +88,7 @@ impl Error for InlineError {
 }
 
 impl Display for InlineError {
+    #[allow(deprecated)]
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         match self {
             Self::Io(error) => error.fmt(f),
