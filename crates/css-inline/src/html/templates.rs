@@ -171,6 +171,13 @@ impl TemplateDelimiters {
             probes,
         })
     }
+
+    /// Template blocks in `text`, such as the content of a `<style>` tag.
+    pub(crate) fn blocks_in(&self, text: &str) -> Vec<Range<usize>> {
+        let mut blocks = Vec::new();
+        Scanner::new(text.as_bytes(), self).find_text_blocks(0..text.len(), &mut blocks);
+        blocks.into_iter().map(|block| block.range).collect()
+    }
 }
 
 /// Template blocks of the input, written back in place of their placeholders.
