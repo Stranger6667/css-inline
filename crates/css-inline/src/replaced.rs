@@ -184,8 +184,32 @@ fn conflict(option: Replaced, value: bool, new_option: &str, new_value: &str) ->
     format!("`{name}={value}` conflicts with `{new_option}=\"{new_value}\"`; remove `{name}`")
 }
 
+/// The `style_tags`, `link_tags` and `keep_uninlined_css` values that give the result of the
+/// deprecated options set in [`InlineOptions`], from [`InlineOptions::replacement`]. Options among
+/// these three that are set keep their values.
+// Public for the bindings.
+#[doc(hidden)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Replacement {
+    /// What happens to `<style>` tags.
+    pub style_tags: TagHandling,
+    /// What happens to `<link rel="stylesheet">` tags. `None` for `keep_link_tags(true)` without
+    /// `load_remote_stylesheets(false)`, which loads the stylesheet and keeps the tag: choose
+    /// [`TagHandling::Inline`] to load it and remove the tag, or [`TagHandling::Keep`] to keep the
+    /// tag without loading it.
+    pub link_tags: Option<TagHandling>,
+    /// Which CSS that was not inlined stays in the output.
+    pub keep_uninlined_css: KeepUninlinedCss,
+    /// `inline_style_tags(false)` with `keep_at_rules(true)` and without `keep_style_tags(true)`
+    /// keeps the at-rules of `<style>` tags without inlining their other rules, which no
+    /// replacement does: these at-rules are removed. [`TagHandling::Inline`] keeps them and
+    /// inlines the other rules.
+    pub style_at_rules_without_inlining: bool,
+}
+
 /// The values the replaced options give where the new options are not set.
-fn from_replaced(options: &InlineOptions<'_>) -> Result<Resolved, String> {
+pub(crate) fn replacement(options: &InlineOptions<'_>) -> Replacement {
     let inline_style_tags = options.inline_style_tags.unwrap_or(true);
     let keep_style_tags = options.keep_style_tags.unwrap_or(false);
     let remove_inlined_selectors = options.remove_inlined_selectors.unwrap_or(false);
@@ -220,13 +244,25 @@ fn from_replaced(options: &InlineOptions<'_>) -> Result<Resolved, String> {
     } else {
         KeepUninlinedCss::None
     };
-    let link_tags = options.link_tags.or(link_tags).ok_or_else(|| {
+    Replacement {
+        style_tags: options.style_tags.unwrap_or(style_tags),
+        link_tags: options.link_tags.or(link_tags),
+        keep_uninlined_css: options.keep_uninlined_css.unwrap_or(keep_uninlined_css),
+        style_at_rules_without_inlining: !inline_style_tags && !keep_style_tags && keep_at_rules,
+    }
+}
+
+/// The values the replaced options give where the new options are not set; an error when
+/// `link_tags` has no value.
+fn from_replaced(options: &InlineOptions<'_>) -> Result<Resolved, String> {
+    let replacement = replacement(options);
+    let link_tags = replacement.link_tags.ok_or_else(|| {
         "`keep_link_tags=true` without `load_remote_stylesheets=false` needs `link_tags`: \"inline\" loads the stylesheet and removes the `<link>`, \"keep\" keeps the `<link>` without loading it".to_string()
     })?;
     Ok(Resolved {
-        style_tags: options.style_tags.unwrap_or(style_tags),
+        style_tags: replacement.style_tags,
         link_tags,
-        keep_uninlined_css: options.keep_uninlined_css.unwrap_or(keep_uninlined_css),
+        keep_uninlined_css: replacement.keep_uninlined_css,
     })
 }
 

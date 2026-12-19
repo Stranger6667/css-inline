@@ -84,24 +84,24 @@ final class StylesheetCache
 final class CssInliner
 {
     /**
-     * @param bool|null $inlineStyleTags @deprecated Use $styleTags. Whether to inline CSS from "style" tags
-     * @param bool|null $keepStyleTags @deprecated Use $styleTags. Keep "style" tags after inlining
-     * @param bool|null $keepLinkTags @deprecated Use $linkTags. Keep "link" tags after inlining
-     * @param bool|null $keepAtRules Keep "at-rules" (e.g., @media) after inlining
+     * @param bool|null $inlineStyleTags @deprecated Use $styleTags: 'inline' for true, 'remove' or 'keep' for false; set both $linkTags and $keepUninlinedCss, their defaults change in 1.0. Whether to inline CSS from "style" tags
+     * @param bool|null $keepStyleTags @deprecated Use $styleTags 'keep' without inlining, or $keepUninlinedCss 'all' with it ('used' with $removeUnusedAtRules); set both $linkTags and $keepUninlinedCss, their defaults change in 1.0. Keep "style" tags after inlining
+     * @param bool|null $keepLinkTags @deprecated Use $linkTags: 'keep' keeps the tag without loading the stylesheet, 'inline' loads it and removes the tag; set both $linkTags and $keepUninlinedCss, their defaults change in 1.0. Keep "link" tags after inlining
+     * @param bool|null $keepAtRules @deprecated Use $keepUninlinedCss 'at_rules' ('used_at_rules' with $removeUnusedAtRules); set both $linkTags and $keepUninlinedCss, their defaults change in 1.0. Keep "at-rules" (e.g., @media) after inlining
      * @param bool $minifyCss Remove trailing semicolons and spaces
-     * @param bool|null $loadRemoteStylesheets @deprecated Use $linkTags. Whether to load remote stylesheets
+     * @param bool|null $loadRemoteStylesheets @deprecated Use $linkTags: 'inline' for true, 'remove' or 'keep' for false; set both $linkTags and $keepUninlinedCss, their defaults change in 1.0. Whether to load remote stylesheets
      * @param string|null $baseUrl Base URL for resolving relative URLs
      * @param string|null $extraCss Additional CSS to inline
      * @param int $preallocateNodeCapacity Pre-allocate capacity for HTML nodes
      * @param StylesheetCache|null $cache Cache for external stylesheets
-     * @param bool|null $removeInlinedSelectors @deprecated Use $keepUninlinedCss. Remove selectors that were successfully inlined from style blocks
+     * @param bool|null $removeInlinedSelectors @deprecated Use $keepUninlinedCss 'all' ('used' with $removeUnusedAtRules); set both $linkTags and $keepUninlinedCss, their defaults change in 1.0. Remove selectors that were successfully inlined from style blocks
      * @param bool $cssToAttributes Add HTML attributes that repeat inlined CSS, such as bgcolor and align, for email clients that ignore it
      * @param bool $applyWidthAttributes @deprecated Use $cssToAttributes. Add width HTML attributes from CSS width properties on supported elements
      * @param bool $applyHeightAttributes @deprecated Use $cssToAttributes. Add height HTML attributes from CSS height properties on supported elements
      * @param bool $resolveCssVariables Replace var() references with the values of the custom properties they refer to and drop the --* declarations
      * @param string|null $mediaType Inline rules from @media blocks that apply to this media type
      * @param bool $keepClasses Keep class attributes in the output
-     * @param bool|null $removeUnusedAtRules Remove rules that match no element from the conditional at-rules (@media, @supports, ...) kept in the output
+     * @param bool|null $removeUnusedAtRules @deprecated Use $keepUninlinedCss 'used_at_rules' or 'used'; set both $linkTags and $keepUninlinedCss, their defaults change in 1.0. Remove rules that match no element from the conditional at-rules (@media, @supports, ...) kept in the output
      * @param bool $keepIds Keep id attributes in the output
      * @param bool $keepImportant Keep !important in declarations inlined from stylesheets
      * @param string|null $rewriteUrlsAgainst Rewrite relative URLs to absolute ones against this base

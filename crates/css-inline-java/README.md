@@ -125,7 +125,7 @@ public class ConfigExample {
 - **`setInlineStyleTags(boolean)`** - **Deprecated**: use `setStyleTags`. Inline CSS from `<style>` tags (default: `true`)
 - **`setKeepStyleTags(boolean)`** - **Deprecated**: use `setStyleTags`. Keep `<style>` tags after inlining (default: `false`)
 - **`setKeepLinkTags(boolean)`** - **Deprecated**: use `setLinkTags`. Keep `<link>` tags after inlining (default: `false`)
-- **`setKeepAtRules(boolean)`** - Keep `at-rules` (starting with `@`) after inlining; errors in fragment inlining (default: `false`)
+- **`setKeepAtRules(boolean)`** - **Deprecated**: use `setKeepUninlinedCss(KeepUninlinedCss.AT_RULES)`. Keep `at-rules` (starting with `@`) after inlining; errors in fragment inlining (default: `false`)
 - **`setMinifyCss(boolean)`** - Remove trailing semicolons and spaces between properties and values (default: `false`)
 - **`setBaseUrl(String)`** - Base URL for relative stylesheet `link` hrefs (default: `null`)
 - **`setRewriteUrlsAgainst(String)`** - Rewrite relative URLs in `href`, `src`, `srcset`, `poster` and `background` attributes and in CSS `url()` values to absolute URLs against this base, e.g. `https://example.com/`. `url()` values from `link` stylesheets resolve against it too, not the stylesheet's own URL (default: `null`)
@@ -141,7 +141,7 @@ public class ConfigExample {
 - **`setKeepImportant(boolean)`** - Keep `!important` in declarations inlined from stylesheets (default: `true`)
 - **`setTemplateSyntax(TemplateSyntax...)`** - Keep template code in these syntaxes as written, for HTML that a template engine renders after inlining: `HANDLEBARS`, `JINJA` (also Django, Nunjucks, Twig, Liquid), `ERB` (also EJS), `PHP`, `BLADE`, `FREEMARKER` (default: none)
 - **`addTemplateDelimiters(String, String)`** - Keep template code between these start and end delimiters as written, e.g. `"{"` and `"}"` for Smarty; call it once per pair (default: none)
-- **`setRemoveUnusedAtRules(boolean)`** - Remove rules that match no element from kept at-rules (`@media`, `@supports`, ...), along with blocks left empty. Needs `setKeepAtRules`; with `setKeepUninlinedCss` use `KeepUninlinedCss.USED_AT_RULES` or `KeepUninlinedCss.USED` instead. Matching ignores `:hover`, `::before` and similar. This also removes rules that target markup injected by an email client (e.g. Gmail's `u ~ div .x`) (default: `false`)
+- **`setRemoveUnusedAtRules(boolean)`** - **Deprecated**: use `setKeepUninlinedCss(KeepUninlinedCss.USED_AT_RULES)` or `setKeepUninlinedCss(KeepUninlinedCss.USED)`. Remove rules that match no element from kept at-rules (`@media`, `@supports`, ...), along with blocks left empty. Matching ignores `:hover`, `::before` and similar. This also removes rules that target markup injected by an email client (e.g. Gmail's `u ~ div .x`) (default: `false`)
 
 To inline many documents with the same configuration, create one `CssInliner` and reuse it. It parses `extraCss` once and keeps its stylesheet cache across calls. It is thread-safe; close it to free native memory. `setCacheSize(int)` sets how many external stylesheets it caches (default: `0`, no cache); the static `CssInline` methods throw `IllegalArgumentException` on a config with a cache size:
 
@@ -255,12 +255,11 @@ The tag stays even when `setStyleTags` removes `style` tags.
 </body>
 ```
 
-At-rules such as `@media` cannot go into a `style` attribute, so the inliner removes them by default. `setKeepAtRules(true)` keeps them in `style` tags and inlines the rest.
-The `style` tags that hold these at-rules stay even when `style` tags are otherwise removed.
+At-rules such as `@media` cannot go into a `style` attribute, so the inliner removes them by default. `setKeepUninlinedCss(KeepUninlinedCss.AT_RULES)` keeps them in their `style` tags and inlines the rest.
 
 ```html
 <head>
-  <!-- With setKeepAtRules(true), "color:blue" will get inlined into <h1> but @media will be kept in <style> -->
+  <!-- With setKeepUninlinedCss(KeepUninlinedCss.AT_RULES), "color:blue" will get inlined into <h1> but @media will be kept in <style> -->
   <style>h1 { color: blue; } @media (max-width: 600px) { h1 { font-size: 18px; } }</style>
 </head>
 <body>

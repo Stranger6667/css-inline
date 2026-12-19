@@ -13,6 +13,10 @@
 - `keep_style_tags: true` to keep in its `<style>` block only the rules that were not inlined, as `keep_uninlined_css: "all"` does.
 - `keep_link_tags: true` without `link_tags` to an `ArgumentError`, as no value both keeps a `<link>` and inlines its stylesheet. Set `link_tags: "keep"` to keep the tag or `link_tags: "inline"` to inline the stylesheet.
 
+### Deprecated
+
+- `inline_style_tags`, `keep_style_tags`, `remove_inlined_selectors`, `keep_at_rules`, `remove_unused_at_rules`, `keep_link_tags` and `load_remote_stylesheets` in `inline_options` in favor of `style_tags`, `link_tags` and `keep_uninlined_css`.
+
 ## [0.28.0] - 2026-12-14
 
 ### Changed

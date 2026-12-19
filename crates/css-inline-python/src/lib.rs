@@ -23,7 +23,16 @@
     rust_2018_compatibility,
     rust_2021_compatibility
 )]
-use std::{borrow::Cow, num::NonZeroUsize, sync::Arc};
+use std::{
+    borrow::Cow,
+    ffi::CString,
+    fmt::Write,
+    num::NonZeroUsize,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, AtomicU8, Ordering},
+    },
+};
 
 use ::css_inline as rust_inline;
 use pyo3::{create_exception, exceptions, prelude::*, types::PyString, wrap_pyfunction};
@@ -169,39 +178,60 @@ fn template_syntax(
     Ok(syntax)
 }
 
-#[allow(clippy::too_many_arguments)]
+/// Options replaced by `style_tags`, `link_tags` and `keep_uninlined_css`.
+const REPLACED_OPTIONS: [&str; 7] = [
+    "inline_style_tags",
+    "keep_style_tags",
+    "remove_inlined_selectors",
+    "keep_at_rules",
+    "load_remote_stylesheets",
+    "keep_link_tags",
+    "remove_unused_at_rules",
+];
+
+/// Replaced options already warned about, one bit each in `REPLACED_OPTIONS` order.
+static WARNED_REPLACED_OPTIONS: AtomicU8 = AtomicU8::new(0);
+static WARNED_DEFAULT_CHANGES: AtomicBool = AtomicBool::new(false);
+
+/// The deprecation message of a replaced option, with the call that replaces every replaced option.
+fn replaced_option_message(option: &str, replacement: rust_inline::Replacement) -> String {
+    let style_tags = format!("style_tags=\"{}\"", replacement.style_tags);
+    let kept = format!("keep_uninlined_css=\"{}\"", replacement.keep_uninlined_css);
+    let mut message =
+        format!("`{option}` is deprecated; in place of the deprecated options, pass `");
+    if let Some(link_tags) = replacement.link_tags {
+        write!(message, "{style_tags}, link_tags=\"{link_tags}\", {kept}`")
+            .expect("Failed to write to buffer");
+    } else {
+        write!(message, "{style_tags}, {kept}` with `link_tags=\"inline\"` (stylesheet loaded, `<link>` removed) or `link_tags=\"keep\"` (`<link>` kept, not loaded)")
+            .expect("Failed to write to buffer");
+    }
+    if replacement.style_at_rules_without_inlining {
+        message.push_str(
+            "; `<style>` at-rules are no longer kept: `style_tags=\"inline\"` keeps them and inlines the other rules",
+        );
+    }
+    message
+}
+
+/// Warn about each replaced option passed, once per process, and about the dimension options.
 fn warn_deprecated_options(
     py: Python<'_>,
-    inline_style_tags: Option<bool>,
-    keep_style_tags: Option<bool>,
-    remove_inlined_selectors: Option<bool>,
-    keep_link_tags: Option<bool>,
-    load_remote_stylesheets: Option<bool>,
+    options: &rust_inline::InlineOptions<'_>,
+    replaced: [Option<bool>; 7],
     apply_width_attributes: Option<bool>,
     apply_height_attributes: Option<bool>,
 ) -> PyResult<()> {
-    let category = py.get_type::<exceptions::PyDeprecationWarning>();
+    let category = py.get_type::<exceptions::PyFutureWarning>();
+    let replacement = options.replacement();
+    for (index, (option, value)) in REPLACED_OPTIONS.iter().zip(replaced).enumerate() {
+        let bit = 1 << index;
+        if value.is_some() && WARNED_REPLACED_OPTIONS.fetch_or(bit, Ordering::Relaxed) & bit == 0 {
+            let message = CString::new(replaced_option_message(option, replacement))?;
+            PyErr::warn(py, &category, &message, 1)?;
+        }
+    }
     for (used, message) in [
-        (
-            inline_style_tags.is_some(),
-            c"`inline_style_tags` is deprecated, use `style_tags`",
-        ),
-        (
-            keep_style_tags.is_some(),
-            c"`keep_style_tags` is deprecated, use `style_tags`",
-        ),
-        (
-            remove_inlined_selectors.is_some(),
-            c"`remove_inlined_selectors` is deprecated, use `keep_uninlined_css`",
-        ),
-        (
-            keep_link_tags.is_some(),
-            c"`keep_link_tags` is deprecated, use `link_tags`",
-        ),
-        (
-            load_remote_stylesheets.is_some(),
-            c"`load_remote_stylesheets` is deprecated, use `link_tags`",
-        ),
         (
             apply_width_attributes.is_some(),
             c"`apply_width_attributes` is deprecated, use `css_to_attributes`",
@@ -216,6 +246,31 @@ fn warn_deprecated_options(
         }
     }
     Ok(())
+}
+
+/// Warn, once per process, when a default that changes in 1.0 changed the output of a call.
+fn warn_default_changes(py: Python<'_>, inliner: &rust_inline::CssInliner<'_>) -> PyResult<()> {
+    let changes = inliner.default_changes();
+    let mut call = Vec::new();
+    if let Some(kept) = changes.keep_uninlined_css {
+        call.push(format!("keep_uninlined_css=\"{kept}\""));
+    }
+    if let Some(link_tags) = changes.link_tags {
+        call.push(format!("link_tags=\"{link_tags}\""));
+    }
+    if call.is_empty() || WARNED_DEFAULT_CHANGES.swap(true, Ordering::Relaxed) {
+        return Ok(());
+    }
+    let message = CString::new(format!(
+        "This output depends on defaults that change in css-inline 1.0; to keep it, pass `{}`",
+        call.join(", ")
+    ))?;
+    PyErr::warn(
+        py,
+        &py.get_type::<exceptions::PyFutureWarning>(),
+        &message,
+        1,
+    )
 }
 
 /// What happens to `<style>` or `<link>` tags, from its name.
@@ -306,16 +361,6 @@ struct CSSInliner {
 
 macro_rules! inliner {
     ($py:expr, $style_tags:expr, $link_tags:expr, $keep_uninlined_css:expr, $inline_style_tags:expr, $keep_style_tags:expr, $keep_link_tags:expr, $keep_at_rules:expr, $minify_css:expr, $base_url:expr, $load_remote_stylesheets:expr, $cache:expr, $extra_css:expr, $preallocate_node_capacity:expr, $remove_inlined_selectors:expr, $css_to_attributes:expr, $apply_width_attributes:expr, $apply_height_attributes:expr, $resolve_css_variables:expr, $media_type:expr, $keep_classes:expr, $remove_unused_at_rules:expr, $keep_ids:expr, $keep_important:expr, $rewrite_urls_against:expr, $template_syntax:expr, $template_delimiters:expr) => {{
-        $crate::warn_deprecated_options(
-            $py,
-            $inline_style_tags,
-            $keep_style_tags,
-            $remove_inlined_selectors,
-            $keep_link_tags,
-            $load_remote_stylesheets,
-            $apply_width_attributes,
-            $apply_height_attributes,
-        )?;
         #[allow(deprecated)]
         let mut options = rust_inline::InlineOptions::default()
             .minify_css($minify_css.unwrap_or(false))
@@ -369,6 +414,21 @@ macro_rules! inliner {
         if let Some(kept) = $crate::keep_uninlined_css($keep_uninlined_css)? {
             options = options.keep_uninlined_css(kept);
         }
+        $crate::warn_deprecated_options(
+            $py,
+            &options,
+            [
+                $inline_style_tags,
+                $keep_style_tags,
+                $remove_inlined_selectors,
+                $keep_at_rules,
+                $load_remote_stylesheets,
+                $keep_link_tags,
+                $remove_unused_at_rules,
+            ],
+            $apply_width_attributes,
+            $apply_height_attributes,
+        )?;
         rust_inline::CssInliner::new(options)
     }};
 }
@@ -448,9 +508,11 @@ impl CSSInliner {
     /// Inline CSS in the given HTML document
     fn inline(&self, py: Python<'_>, html: String) -> PyResult<String> {
         let inner = Arc::clone(&self.inner);
-        Ok(py
+        let inlined = py
             .detach(move || inner.inline(&html))
-            .map_err(InlineErrorWrapper)?)
+            .map_err(InlineErrorWrapper)?;
+        warn_default_changes(py, &self.inner)?;
+        Ok(inlined)
     }
 
     /// `inline_fragment(html, css)`
@@ -458,9 +520,11 @@ impl CSSInliner {
     /// Inline CSS into the given HTML fragment
     fn inline_fragment(&self, py: Python<'_>, html: String, css: String) -> PyResult<String> {
         let inner = Arc::clone(&self.inner);
-        Ok(py
+        let inlined = py
             .detach(move || inner.inline_fragment(&html, &css))
-            .map_err(InlineErrorWrapper)?)
+            .map_err(InlineErrorWrapper)?;
+        warn_default_changes(py, &self.inner)?;
+        Ok(inlined)
     }
 
     /// `inline_async(html)`
@@ -470,7 +534,9 @@ impl CSSInliner {
     #[cfg(not(target_arch = "wasm32"))]
     async fn inline_async(&self, html: String) -> PyResult<String> {
         let inner = Arc::clone(&self.inner);
-        run_on_runtime(async move { inner.inline_async(&html).await }).await
+        let inlined = run_on_runtime(async move { inner.inline_async(&html).await }).await?;
+        Python::attach(|py| warn_default_changes(py, &self.inner))?;
+        Ok(inlined)
     }
 
     /// `inline_fragment_async(html, css)`
@@ -480,7 +546,10 @@ impl CSSInliner {
     #[cfg(not(target_arch = "wasm32"))]
     async fn inline_fragment_async(&self, html: String, css: String) -> PyResult<String> {
         let inner = Arc::clone(&self.inner);
-        run_on_runtime(async move { inner.inline_fragment_async(&html, &css).await }).await
+        let inlined =
+            run_on_runtime(async move { inner.inline_fragment_async(&html, &css).await }).await?;
+        Python::attach(|py| warn_default_changes(py, &self.inner))?;
+        Ok(inlined)
     }
 
     /// `inline_many(htmls)`
@@ -569,9 +638,12 @@ fn inline(
         template_syntax,
         template_delimiters
     );
-    Ok(py
+    let inliner = &inliner;
+    let output = py
         .detach(move || inliner.inline(&html))
-        .map_err(InlineErrorWrapper)?)
+        .map_err(InlineErrorWrapper)?;
+    warn_default_changes(py, inliner)?;
+    Ok(output)
 }
 
 /// `inline_fragment(html, css, *, style_tags=None, link_tags=None, keep_uninlined_css=None, inline_style_tags=None, keep_style_tags=None, keep_link_tags=None, keep_at_rules=None, minify_css=False, base_url=None, load_remote_stylesheets=None, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=None, css_to_attributes=False, apply_width_attributes=False, apply_height_attributes=False, resolve_css_variables=False, media_type=None, keep_classes=True, remove_unused_at_rules=None, keep_ids=True, keep_important=True, rewrite_urls_against=None, template_syntax=None, template_delimiters=None)`
@@ -641,9 +713,12 @@ fn inline_fragment(
         template_syntax,
         template_delimiters
     );
-    Ok(py
+    let inliner = &inliner;
+    let output = py
         .detach(move || inliner.inline_fragment(&html, &css))
-        .map_err(InlineErrorWrapper)?)
+        .map_err(InlineErrorWrapper)?;
+    warn_default_changes(py, inliner)?;
+    Ok(output)
 }
 
 /// `inline_many(htmls, *, style_tags=None, link_tags=None, keep_uninlined_css=None, inline_style_tags=None, keep_style_tags=None, keep_link_tags=None, keep_at_rules=None, minify_css=False, base_url=None, load_remote_stylesheets=None, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=None, css_to_attributes=False, apply_width_attributes=False, apply_height_attributes=False, resolve_css_variables=False, media_type=None, keep_classes=True, remove_unused_at_rules=None, keep_ids=True, keep_important=True, rewrite_urls_against=None, template_syntax=None, template_delimiters=None)`
@@ -735,7 +810,9 @@ fn inline_many_impl(
 ) -> PyResult<Vec<String>> {
     let htmls = extract_htmls(htmls)?;
     let results = py.detach(move || htmls.par_iter().map(|html| inliner.inline(html)).collect());
-    collect_batch(results)
+    let output = collect_batch(results)?;
+    warn_default_changes(py, inliner)?;
+    Ok(output)
 }
 
 /// `inline_many_fragments(htmls, css, *, style_tags=None, link_tags=None, keep_uninlined_css=None, inline_style_tags=None, keep_style_tags=None, keep_link_tags=None, keep_at_rules=None, minify_css=False, base_url=None, load_remote_stylesheets=None, extra_css=None, preallocate_node_capacity=32, remove_inlined_selectors=None, css_to_attributes=False, apply_width_attributes=False, apply_height_attributes=False, resolve_css_variables=False, media_type=None, keep_classes=True, remove_unused_at_rules=None, keep_ids=True, keep_important=True, rewrite_urls_against=None, template_syntax=None, template_delimiters=None)`
@@ -821,7 +898,9 @@ fn inline_many_fragments_impl(
             .map(|html| inliner.inline_fragment(html, &css))
             .collect()
     });
-    collect_batch(results)
+    let output = collect_batch(results)?;
+    warn_default_changes(py, inliner)?;
+    Ok(output)
 }
 
 /// Fast CSS inlining written in Rust

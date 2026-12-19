@@ -213,7 +213,7 @@ unsafe fn optional_url(value: *const c_char) -> Result<Option<Url>, CssResult> {
 }
 
 /// @brief Whether to inline CSS from "style" tags.
-/// @deprecated Use css_inliner_options_set_style_tags().
+/// @deprecated Use css_inliner_options_set_style_tags(): `"inline"` for true, `"remove"` or `"keep"` for false; set both css_inliner_options_set_link_tags() and css_inliner_options_set_keep_uninlined_css(), their defaults change in 1.0.
 /// @return CSS_RESULT_NULL_OPTIONS if @p options is NULL.
 #[allow(clippy::missing_safety_doc)]
 #[unsafe(no_mangle)]
@@ -225,7 +225,7 @@ pub unsafe extern "C" fn css_inliner_options_set_inline_style_tags(
 }
 
 /// @brief Keep "style" tags after inlining.
-/// @deprecated Use css_inliner_options_set_style_tags().
+/// @deprecated Use css_inliner_options_set_style_tags() with `"keep"` without inlining, or css_inliner_options_set_keep_uninlined_css() with `"all"` with it (`"used"` with css_inliner_options_set_remove_unused_at_rules()); set both css_inliner_options_set_link_tags() and css_inliner_options_set_keep_uninlined_css(), their defaults change in 1.0.
 /// @return CSS_RESULT_NULL_OPTIONS if @p options is NULL.
 #[allow(clippy::missing_safety_doc)]
 #[unsafe(no_mangle)]
@@ -237,7 +237,7 @@ pub unsafe extern "C" fn css_inliner_options_set_keep_style_tags(
 }
 
 /// @brief Keep "link" tags after inlining.
-/// @deprecated Use css_inliner_options_set_link_tags().
+/// @deprecated Use css_inliner_options_set_link_tags(): `"keep"` keeps the tag without loading the stylesheet, `"inline"` loads it and removes the tag; set both css_inliner_options_set_link_tags() and css_inliner_options_set_keep_uninlined_css(), their defaults change in 1.0.
 /// @return CSS_RESULT_NULL_OPTIONS if @p options is NULL.
 #[allow(clippy::missing_safety_doc)]
 #[unsafe(no_mangle)]
@@ -249,6 +249,7 @@ pub unsafe extern "C" fn css_inliner_options_set_keep_link_tags(
 }
 
 /// @brief Keep "at-rules" after inlining.
+/// @deprecated Use css_inliner_options_set_keep_uninlined_css() with `"at_rules"` (`"used_at_rules"` with css_inliner_options_set_remove_unused_at_rules()); set both css_inliner_options_set_link_tags() and css_inliner_options_set_keep_uninlined_css(), their defaults change in 1.0.
 /// @return CSS_RESULT_NULL_OPTIONS if @p options is NULL.
 #[allow(clippy::missing_safety_doc)]
 #[unsafe(no_mangle)]
@@ -260,7 +261,7 @@ pub unsafe extern "C" fn css_inliner_options_set_keep_at_rules(
 }
 
 /// @brief Whether remote stylesheets should be loaded or not.
-/// @deprecated Use css_inliner_options_set_link_tags().
+/// @deprecated Use css_inliner_options_set_link_tags(): `"inline"` for true, `"remove"` or `"keep"` for false; set both css_inliner_options_set_link_tags() and css_inliner_options_set_keep_uninlined_css(), their defaults change in 1.0.
 /// @return CSS_RESULT_NULL_OPTIONS if @p options is NULL.
 #[allow(clippy::missing_safety_doc)]
 #[unsafe(no_mangle)]
@@ -341,7 +342,7 @@ pub unsafe extern "C" fn css_inliner_options_set_minify_css(
 }
 
 /// @brief Remove selectors that were successfully inlined from inline `<style>` blocks.
-/// @deprecated Use css_inliner_options_set_keep_uninlined_css() with `all`.
+/// @deprecated Use css_inliner_options_set_keep_uninlined_css() with `"all"` (`"used"` with css_inliner_options_set_remove_unused_at_rules()); set both css_inliner_options_set_link_tags() and css_inliner_options_set_keep_uninlined_css(), their defaults change in 1.0.
 /// @return CSS_RESULT_NULL_OPTIONS if @p options is NULL.
 #[allow(clippy::missing_safety_doc)]
 #[unsafe(no_mangle)]
@@ -428,6 +429,7 @@ pub unsafe extern "C" fn css_inliner_options_set_keep_classes(
 }
 
 /// @brief Remove rules that match no element from the conditional at-rules (`@media`, `@supports`, ...) kept in the output.
+/// @deprecated Use css_inliner_options_set_keep_uninlined_css() with `"used_at_rules"` or `"used"`; set both css_inliner_options_set_link_tags() and css_inliner_options_set_keep_uninlined_css(), their defaults change in 1.0.
 /// @return CSS_RESULT_NULL_OPTIONS if @p options is NULL.
 #[allow(clippy::missing_safety_doc)]
 #[unsafe(no_mangle)]

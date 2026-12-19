@@ -16,6 +16,7 @@
 - `setInlineStyleTags` and `setKeepStyleTags` in favor of `setStyleTags`.
 - `setRemoveInlinedSelectors` in favor of `setKeepUninlinedCss`.
 - `setLoadRemoteStylesheets` and `setKeepLinkTags` in favor of `setLinkTags`.
+- `setKeepAtRules` and `setRemoveUnusedAtRules` in favor of `setKeepUninlinedCss`.
 
 ### Fixed
 

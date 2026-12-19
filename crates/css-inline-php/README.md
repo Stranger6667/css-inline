@@ -227,7 +227,7 @@ Reuse one instance across calls: it parses `extraCss` once and shares its styles
 - `inlineStyleTags`. **Deprecated**: use `styleTags`. Inline CSS from `style` tags. Default: `true`
 - `keepStyleTags`. **Deprecated**: use `styleTags`. Keep `style` tags after inlining. Default: `false`
 - `keepLinkTags`. **Deprecated**: use `linkTags`. Keep `link` tags after inlining. Default: `false`
-- `keepAtRules`. Keep at-rules (rules starting with `@`) after inlining. Errors in fragment inlining. Default: `false`
+- `keepAtRules`. **Deprecated**: use `keepUninlinedCss: 'at_rules'`. Keep at-rules (rules starting with `@`) after inlining. Errors in fragment inlining. Default: `false`
 - `minifyCss`. Remove trailing semicolons and spaces between properties and values. Default: `false`
 - `baseUrl`. Base URL for relative stylesheet `link` hrefs. Use the `file://` scheme to load stylesheets from the filesystem. Default: `null`
 - `rewriteUrlsAgainst`. Rewrite relative URLs in `href`, `src`, `srcset`, `poster` and `background` attributes and in CSS `url()` values to absolute URLs against this base, e.g. `https://example.com/`. `url()` values from `link` stylesheets resolve against it too, not the stylesheet's own URL. Default: `null`
@@ -244,7 +244,7 @@ Reuse one instance across calls: it parses `extraCss` once and shares its styles
 - `keepImportant`. Keep `!important` in declarations inlined from stylesheets. Default: `true`
 - `templateSyntax`. Keep template code in these syntaxes as written, for HTML that PHP or a template engine renders after inlining: `'php'`, `'blade'`, `'jinja'` (also Twig), `'handlebars'`, `'erb'`, `'freemarker'`. Default: `null`
 - `templateDelimiters`. Keep template code between these start and end delimiters as written, e.g. `[['{', '}']]` for Smarty or Latte. Default: `null`
-- `removeUnusedAtRules`. Remove rules that match no element from kept at-rules (`@media`, `@supports`, ...), along with blocks left empty. Needs `keepAtRules`; with `keepUninlinedCss` use `'used_at_rules'` or `'used'` instead. Matching ignores `:hover`, `::before` and similar. This also removes rules that target markup injected by an email client (e.g. Gmail's `u ~ div .x`). Default: `false`
+- `removeUnusedAtRules`. **Deprecated**: use `keepUninlinedCss: 'used_at_rules'` or `keepUninlinedCss: 'used'`. Remove rules that match no element from kept at-rules (`@media`, `@supports`, ...), along with blocks left empty. Matching ignores `:hover`, `::before` and similar. This also removes rules that target markup injected by an email client (e.g. Gmail's `u ~ div .x`). Default: `false`
 
 To skip CSS inlining for an HTML tag and keep its URLs as written by `rewriteUrlsAgainst`, add the `data-css-inline="ignore"` attribute to it:
 
@@ -284,13 +284,12 @@ The tag stays even when `styleTags` removes `style` tags.
 </body>
 ```
 
-Another option is `keepAtRules: true`. A `style` attribute cannot hold at-rules, so `css_inline` removes them by default.
-With `keepAtRules: true`, it inlines regular rules and keeps at-rules, such as `@media` queries, in `style` tags.
-These tags stay even when `style` tags are otherwise removed.
+Another option is `keepUninlinedCss: 'at_rules'`. A `style` attribute cannot hold at-rules, so `css_inline` removes them by default.
+With `keepUninlinedCss: 'at_rules'`, it inlines regular rules and keeps at-rules, such as `@media` queries, in their `style` tags.
 
 ```html
 <head>
-  <!-- With keepAtRules: true, "color: blue" goes into the <h1> style attribute and @media stays in <style> -->
+  <!-- With keepUninlinedCss: 'at_rules', "color: blue" goes into the <h1> style attribute and @media stays in <style> -->
   <style>h1 { color: blue; } @media (max-width: 600px) { h1 { font-size: 18px; } }</style>
 </head>
 <body>

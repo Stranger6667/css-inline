@@ -28,6 +28,14 @@ use std::{
 /// For smaller inputs, linear scan is faster than hash map operations.
 const INDEX_SIZE_THRESHOLD: usize = 1024;
 
+/// Whether `style` and `link` tags for another medium were skipped without being kept as written,
+/// ignoring `style` tags with `data-css-inline="keep"`.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct SkippedTags {
+    pub(crate) styles: bool,
+    pub(crate) links: bool,
+}
+
 /// HTML document representation.
 ///
 /// A `Document` holds a collection of nodes, with each node representing an HTML element.
@@ -182,11 +190,18 @@ impl<'i> Document<'i> {
     }
 
     /// The text of each `style` tag, sharing its buffer with the document or the input.
-    pub(crate) fn style_texts(&self) -> impl Iterator<Item = Text> + '_ {
-        self.style_contents().map(|(_, css)| match css {
-            StyleContent::Text(text) => text.clone(),
-            StyleContent::Joined(css) => Text::Owned(StrTendril::from(css)),
+    pub(crate) fn style_texts(&self) -> impl Iterator<Item = (NodeId, Text)> + '_ {
+        self.style_contents().map(|(node_id, css)| match css {
+            StyleContent::Text(text) => (node_id, text.clone()),
+            StyleContent::Joined(css) => (node_id, Text::Owned(StrTendril::from(css))),
         })
+    }
+
+    /// Whether this `style` node has `data-css-inline="keep"`.
+    pub(crate) fn is_marked_keep(&self, node: NodeId) -> bool {
+        self[node]
+            .as_element()
+            .is_some_and(|element| element.attributes.get_css_inline() == Some("keep"))
     }
 
     fn style_contents(&self) -> impl Iterator<Item = (NodeId, StyleContent<'_>)> + '_ {
@@ -237,25 +252,35 @@ impl<'i> Document<'i> {
         applies: impl Fn(&str) -> bool,
         keep_styles: bool,
         keep_links: bool,
-    ) {
+    ) -> SkippedTags {
         let nodes = &self.nodes;
         let kept = &mut self.kept_stylesheets;
-        let mut filter = |ids: &mut Vec<NodeId>, keep: bool| {
+        let mut filter = |ids: &mut Vec<NodeId>, keep: bool, marks_keep: bool| {
+            let mut unkept = false;
             ids.retain(|node_id| {
-                let media = nodes[node_id.get()]
-                    .as_element()
-                    .and_then(|element| element.attributes.get(local_name!("media")));
+                let element = nodes[node_id.get()].as_element();
+                let media =
+                    element.and_then(|element| element.attributes.get(local_name!("media")));
                 if media.is_none_or(&applies) {
                     return true;
                 }
                 if keep {
                     kept.push(*node_id);
+                } else {
+                    unkept |= !marks_keep
+                        || element.is_none_or(|element| {
+                            element.attributes.get_css_inline() != Some("keep")
+                        });
                 }
                 false
             });
+            unkept
         };
-        filter(&mut self.styles, keep_styles);
-        filter(&mut self.linked_stylesheets, keep_links);
+        SkippedTags {
+            styles: filter(&mut self.styles, keep_styles, true),
+            // `data-css-inline="keep"` has no effect on `link` tags
+            links: filter(&mut self.linked_stylesheets, keep_links, false),
+        }
     }
 
     /// Keep this `style` node in the output whatever the `keep_style_tags` option says.
@@ -696,7 +721,8 @@ impl<'i> Document<'i> {
         })
     }
 
-    /// Serialize the document to HTML string.
+    /// Serialize the document to HTML. Returns whether a `<link rel="stylesheet">` tag was left
+    /// out.
     #[allow(clippy::too_many_arguments, clippy::fn_params_excessive_bools)]
     pub(crate) fn serialize<'a, W: Write>(
         &self,
@@ -713,7 +739,7 @@ impl<'i> Document<'i> {
         keep_important: bool,
         rewrite_urls_against: Option<&'a Url>,
         variables: CssVariables,
-    ) -> Result<(), InlineError> {
+    ) -> Result<bool, InlineError> {
         serialize_to(
             self,
             writer,

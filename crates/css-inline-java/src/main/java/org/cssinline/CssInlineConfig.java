@@ -230,7 +230,7 @@ public final class CssInlineConfig {
 		 *
 		 * @param b true to inline CSS from style tags, false to ignore them
 		 * @return this builder instance for method chaining
-		 * @deprecated Use {@link #setStyleTags(TagHandling)}
+		 * @deprecated Use {@link #setStyleTags(TagHandling)}: {@link TagHandling#INLINE} for true, {@link TagHandling#REMOVE} or {@link TagHandling#KEEP} for false; set both {@link #setLinkTags(TagHandling)} and {@link #setKeepUninlinedCss(KeepUninlinedCss)}, their defaults change in 1.0
 		 */
 		@Deprecated
 		public Builder setInlineStyleTags(boolean b) {
@@ -243,7 +243,7 @@ public final class CssInlineConfig {
 		 *
 		 * @param b true to preserve style tags, false to remove them
 		 * @return this builder instance for method chaining
-		 * @deprecated Use {@link #setStyleTags(TagHandling)}
+		 * @deprecated Use {@link #setStyleTags(TagHandling)} with {@link TagHandling#KEEP} without inlining, or {@link #setKeepUninlinedCss(KeepUninlinedCss)} with {@link KeepUninlinedCss#ALL} with it ({@link KeepUninlinedCss#USED} with {@link #setRemoveUnusedAtRules(boolean)}); set both {@link #setLinkTags(TagHandling)} and {@link #setKeepUninlinedCss(KeepUninlinedCss)}, their defaults change in 1.0
 		 */
 		@Deprecated
 		public Builder setKeepStyleTags(boolean b) {
@@ -256,7 +256,7 @@ public final class CssInlineConfig {
 		 *
 		 * @param b true to preserve link tags, false to remove them
 		 * @return this builder instance for method chaining
-		 * @deprecated Use {@link #setLinkTags(TagHandling)}
+		 * @deprecated Use {@link #setLinkTags(TagHandling)}: {@link TagHandling#KEEP} keeps the tag without loading the stylesheet, {@link TagHandling#INLINE} loads it and removes the tag; set both {@link #setLinkTags(TagHandling)} and {@link #setKeepUninlinedCss(KeepUninlinedCss)}, their defaults change in 1.0
 		 */
 		@Deprecated
 		public Builder setKeepLinkTags(boolean b) {
@@ -269,7 +269,9 @@ public final class CssInlineConfig {
 		 *
 		 * @param b true to preserve at-rules, false to remove them
 		 * @return this builder instance for method chaining
+		 * @deprecated Use {@link #setKeepUninlinedCss(KeepUninlinedCss)} with {@link KeepUninlinedCss#AT_RULES} ({@link KeepUninlinedCss#USED_AT_RULES} with {@link #setRemoveUnusedAtRules(boolean)}); set both {@link #setLinkTags(TagHandling)} and {@link #setKeepUninlinedCss(KeepUninlinedCss)}, their defaults change in 1.0
 		 */
+		@Deprecated
 		public Builder setKeepAtRules(boolean b) {
 			this.keepAtRules = b;
 			return this;
@@ -291,7 +293,7 @@ public final class CssInlineConfig {
 		 *
 		 * @param b true to load external stylesheets, false to ignore them
 		 * @return this builder instance for method chaining
-		 * @deprecated Use {@link #setLinkTags(TagHandling)}
+		 * @deprecated Use {@link #setLinkTags(TagHandling)}: {@link TagHandling#INLINE} for true, {@link TagHandling#REMOVE} or {@link TagHandling#KEEP} for false; set both {@link #setLinkTags(TagHandling)} and {@link #setKeepUninlinedCss(KeepUninlinedCss)}, their defaults change in 1.0
 		 */
 		@Deprecated
 		public Builder setLoadRemoteStylesheets(boolean b) {
@@ -362,7 +364,7 @@ public final class CssInlineConfig {
 		 *
 		 * @param b true to remove inlined selectors, false to keep them
 		 * @return this builder instance for method chaining
-		 * @deprecated Use {@link #setKeepUninlinedCss(KeepUninlinedCss)} with {@link KeepUninlinedCss#ALL}
+		 * @deprecated Use {@link #setKeepUninlinedCss(KeepUninlinedCss)} with {@link KeepUninlinedCss#ALL} ({@link KeepUninlinedCss#USED} with {@link #setRemoveUnusedAtRules(boolean)}); set both {@link #setLinkTags(TagHandling)} and {@link #setKeepUninlinedCss(KeepUninlinedCss)}, their defaults change in 1.0
 		 */
 		@Deprecated
 		public Builder setRemoveInlinedSelectors(boolean b) {
@@ -453,7 +455,9 @@ public final class CssInlineConfig {
 		 *
 		 * @param b true to remove unused rules, false to keep the at-rules as is
 		 * @return this builder instance for method chaining
+		 * @deprecated Use {@link #setKeepUninlinedCss(KeepUninlinedCss)} with {@link KeepUninlinedCss#USED_AT_RULES} or {@link KeepUninlinedCss#USED}; set both {@link #setLinkTags(TagHandling)} and {@link #setKeepUninlinedCss(KeepUninlinedCss)}, their defaults change in 1.0
 		 */
+		@Deprecated
 		public Builder setRemoveUnusedAtRules(boolean b) {
 			this.removeUnusedAtRules = b;
 			return this;

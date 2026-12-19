@@ -1,7 +1,9 @@
 import asyncio
+import json
 import re
 import subprocess
 import sys
+import textwrap
 from contextlib import suppress
 
 import pytest
@@ -480,10 +482,10 @@ def test_css_to_attributes():
 )
 def test_dimension_attributes_deprecated(option, attribute):
     html = "<html><head><style>img { width: 100px; height: 50px; }</style></head><body><img></body></html>"
-    with pytest.warns(DeprecationWarning, match="css_to_attributes"):
+    with pytest.warns(FutureWarning, match="css_to_attributes"):
         result = css_inline.inline(html, **{option: True})
     assert f'{attribute}="' in result
-    with pytest.warns(DeprecationWarning, match="css_to_attributes"):
+    with pytest.warns(FutureWarning, match="css_to_attributes"):
         css_inline.CSSInliner(**{option: True})
 
 
@@ -553,26 +555,120 @@ def test_unknown_keep_uninlined_css():
         css_inline.CSSInliner(keep_uninlined_css="some")
 
 
+def warnings_in_new_process(code):
+    script = "\n".join(
+        [
+            "import json, warnings",
+            "import css_inline",
+            "with warnings.catch_warnings(record=True) as caught:",
+            "    warnings.simplefilter('always')",
+            textwrap.indent(code, "    "),
+            "print(json.dumps([[w.category.__name__, str(w.message)] for w in caught]))",
+        ]
+    )
+    completed = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, check=True)
+    return [tuple(caught) for caught in json.loads(completed.stdout)]
+
+
+def deprecated(option, call, note=""):
+    return ("FutureWarning", f"`{option}` is deprecated; in place of the deprecated options, pass `{call}`{note}")
+
+
+AT_RULES_WITHOUT_INLINING = (
+    '; `<style>` at-rules are no longer kept: `style_tags="inline"` keeps them and inlines the other rules'
+)
+
+
 @pytest.mark.parametrize(
-    ("kwargs", "equivalent"),
+    ("kwargs", "expected"),
     [
-        ({"inline_style_tags": False}, {"style_tags": "remove"}),
-        ({"inline_style_tags": False, "keep_style_tags": True}, {"style_tags": "keep"}),
-        ({"remove_inlined_selectors": True}, {"keep_uninlined_css": "all"}),
-        ({"load_remote_stylesheets": False}, {"link_tags": "remove"}),
-        ({"load_remote_stylesheets": False, "keep_link_tags": True}, {"link_tags": "keep"}),
+        (
+            {"inline_style_tags": False},
+            [deprecated("inline_style_tags", 'style_tags="remove", link_tags="inline", keep_uninlined_css="none"')],
+        ),
+        (
+            {"inline_style_tags": False, "keep_style_tags": True},
+            [
+                deprecated(option, 'style_tags="keep", link_tags="inline", keep_uninlined_css="none"')
+                for option in ("inline_style_tags", "keep_style_tags")
+            ],
+        ),
+        (
+            {"keep_style_tags": True},
+            [deprecated("keep_style_tags", 'style_tags="inline", link_tags="inline", keep_uninlined_css="all"')],
+        ),
+        (
+            {"remove_inlined_selectors": True, "remove_unused_at_rules": True},
+            [
+                deprecated(option, 'style_tags="inline", link_tags="inline", keep_uninlined_css="used"')
+                for option in ("remove_inlined_selectors", "remove_unused_at_rules")
+            ],
+        ),
+        (
+            {"keep_at_rules": True},
+            [deprecated("keep_at_rules", 'style_tags="inline", link_tags="inline", keep_uninlined_css="at_rules"')],
+        ),
+        (
+            {"keep_at_rules": True, "remove_unused_at_rules": True},
+            [
+                deprecated(option, 'style_tags="inline", link_tags="inline", keep_uninlined_css="used_at_rules"')
+                for option in ("keep_at_rules", "remove_unused_at_rules")
+            ],
+        ),
+        (
+            {"keep_at_rules": False},
+            [deprecated("keep_at_rules", 'style_tags="inline", link_tags="inline", keep_uninlined_css="none"')],
+        ),
+        (
+            {"inline_style_tags": False, "keep_at_rules": True},
+            [
+                deprecated(
+                    option,
+                    'style_tags="remove", link_tags="inline", keep_uninlined_css="at_rules"',
+                    AT_RULES_WITHOUT_INLINING,
+                )
+                for option in ("inline_style_tags", "keep_at_rules")
+            ],
+        ),
+        (
+            {"load_remote_stylesheets": False},
+            [
+                deprecated(
+                    "load_remote_stylesheets", 'style_tags="inline", link_tags="remove", keep_uninlined_css="none"'
+                )
+            ],
+        ),
+        (
+            {"keep_link_tags": True},
+            [
+                deprecated(
+                    "keep_link_tags",
+                    'style_tags="inline", keep_uninlined_css="none"',
+                    ' with `link_tags="inline"` (stylesheet loaded, `<link>` removed) '
+                    'or `link_tags="keep"` (`<link>` kept, not loaded)',
+                )
+            ],
+        ),
+        (
+            {"keep_at_rules": True, "style_tags": "inline"},
+            [deprecated("keep_at_rules", 'style_tags="inline", link_tags="inline", keep_uninlined_css="at_rules"')],
+        ),
     ],
 )
-def test_tag_options_deprecated(kwargs, equivalent):
-    (replacement,) = equivalent
-    html = TAG_HANDLING_HTML
-    if replacement == "link_tags":
-        html = html.replace("<head>", f"<head>{TAG_HANDLING_LINK}")
-    with pytest.warns(DeprecationWarning, match=f"is deprecated, use `{replacement}`"):
-        result = css_inline.inline(html, **kwargs)
-    assert result == css_inline.inline(html, **equivalent)
-    with pytest.warns(DeprecationWarning, match=replacement):
-        css_inline.CSSInliner(**kwargs)
+def test_deprecated_options_print_their_replacement(kwargs, expected):
+    assert warnings_in_new_process(f"css_inline.CSSInliner(**{kwargs!r})") == expected
+
+
+def test_deprecation_warning_once_per_option():
+    caught = warnings_in_new_process(
+        "css_inline.inline('<h1>a</h1>', keep_at_rules=True)\n"
+        "css_inline.CSSInliner(keep_at_rules=False, remove_unused_at_rules=True)\n"
+        "css_inline.inline_many(['<h1>a</h1>'], remove_unused_at_rules=False)\n"
+    )
+    assert [message.split(";")[0] for _, message in caught] == [
+        "`keep_at_rules` is deprecated",
+        "`remove_unused_at_rules` is deprecated",
+    ]
 
 
 @pytest.mark.parametrize(
@@ -583,15 +679,70 @@ def test_tag_options_deprecated(kwargs, equivalent):
         ("remove_inlined_selectors", False),
         ("keep_link_tags", False),
         ("load_remote_stylesheets", True),
-        ("apply_width_attributes", False),
-        ("apply_height_attributes", False),
+        ("keep_at_rules", False),
+        ("remove_unused_at_rules", False),
     ],
 )
 def test_deprecated_option_with_default_value_warns(option, default):
-    with pytest.warns(DeprecationWarning, match=f"`{option}` is deprecated"):
-        css_inline.inline(TAG_HANDLING_HTML, **{option: default})
-    with pytest.warns(DeprecationWarning, match=f"`{option}` is deprecated"):
-        css_inline.CSSInliner(**{option: default})
+    caught = warnings_in_new_process(f"css_inline.CSSInliner(**{{{option!r}: {default!r}}})")
+    assert caught == [deprecated(option, 'style_tags="inline", link_tags="inline", keep_uninlined_css="none"')]
+
+
+DEFAULT_CHANGES = (
+    "FutureWarning",
+    "This output depends on defaults that change in css-inline 1.0; to keep it, pass `{}`",
+)
+MEDIA_RULE_HTML = (
+    "<html><head><style>h1 { color: blue; } @media (max-width: 600px) { h1 { color: red; } }</style></head>"
+    "<body><h1>a</h1></body></html>"
+)
+PRINT_LINK_HTML = (
+    '<html><head><link rel="stylesheet" media="print" href="print.css"></head><body><h1>a</h1></body></html>'
+)
+LOADED_LINK_HTML = (
+    '<html><head><link rel="stylesheet" href="../css-inline/tests/external.css"></head><body><h1>a</h1></body></html>'
+)
+
+
+@pytest.mark.parametrize(
+    ("html", "kwargs", "call"),
+    [
+        (MEDIA_RULE_HTML, {}, 'keep_uninlined_css="none"'),
+        (PRINT_LINK_HTML, {}, 'keep_uninlined_css="none", link_tags="inline"'),
+        (LOADED_LINK_HTML, {}, 'link_tags="inline"'),
+        (MEDIA_RULE_HTML, {"style_tags": "inline"}, 'keep_uninlined_css="none"'),
+        (PRINT_LINK_HTML, {"keep_uninlined_css": "none"}, 'link_tags="inline"'),
+        (MEDIA_RULE_HTML, {"keep_uninlined_css": "none"}, None),
+        (MEDIA_RULE_HTML, {"keep_at_rules": False}, None),
+        (PRINT_LINK_HTML, {"link_tags": "inline", "keep_uninlined_css": "none"}, None),
+    ],
+)
+def test_default_changes_warning(html, kwargs, call):
+    caught = warnings_in_new_process(f"css_inline.inline({html!r}, **{kwargs!r})")
+    caught = [warning for warning in caught if "is deprecated" not in warning[1]]
+    assert caught == ([] if call is None else [(DEFAULT_CHANGES[0], DEFAULT_CHANGES[1].format(call))])
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        "css_inline.inline(HTML)",
+        "css_inline.inline_fragment(HTML, '')",
+        "css_inline.inline_many([HTML])",
+        "css_inline.inline_many_fragments([HTML], '')",
+        "css_inline.CSSInliner().inline(HTML)",
+        "css_inline.CSSInliner().inline_fragment(HTML, '')",
+        "css_inline.CSSInliner().inline_many([HTML])",
+        "css_inline.CSSInliner().inline_many_fragments([HTML], '')",
+        "import asyncio; asyncio.run(css_inline.CSSInliner().inline_async(HTML))",
+        "import asyncio; asyncio.run(css_inline.CSSInliner().inline_fragment_async(HTML, ''))",
+    ],
+)
+def test_default_changes_warning_once_per_process(code):
+    caught = warnings_in_new_process(
+        f"HTML = {MEDIA_RULE_HTML!r}\n{code}\n{code}\ncss_inline.inline({PRINT_LINK_HTML!r})"
+    )
+    assert caught == [(DEFAULT_CHANGES[0], DEFAULT_CHANGES[1].format('keep_uninlined_css="none"'))]
 
 
 def test_no_deprecation_warning_by_default(recwarn):
@@ -632,7 +783,7 @@ def test_keep_at_rules_with_new_options():
         ),
     ],
 )
-@pytest.mark.filterwarnings("ignore::DeprecationWarning")
+@pytest.mark.filterwarnings("ignore::FutureWarning")
 def test_deprecated_options_conflicting_with_new_options(kwargs, message):
     with pytest.raises(ValueError, match=re.escape(message)):
         css_inline.inline(KEEP_AT_RULES_HTML, **kwargs)

@@ -179,17 +179,19 @@ pub struct Options {
     /// Sometimes HTML may include a lot of boilerplate styles, that are not applicable in every
     /// scenario, and it is useful to ignore them and use `extraCss` instead.
     ///
-    /// @deprecated Use `styleTags`
+    /// @deprecated Use `styleTags`: `"inline"` for `true`, `"remove"` or `"keep"` for `false`; set both `linkTags` and `keepUninlinedCss`, their defaults change in 1.0
     pub inline_style_tags: Option<bool>,
     /// Keep "style" tags after inlining.
     ///
-    /// @deprecated Use `styleTags`
+    /// @deprecated Use `styleTags: "keep"` without inlining, or `keepUninlinedCss: "all"` with it (`"used"` with `removeUnusedAtRules`); set both `linkTags` and `keepUninlinedCss`, their defaults change in 1.0
     pub keep_style_tags: Option<bool>,
     /// Keep "link" tags after inlining.
     ///
-    /// @deprecated Use `linkTags`
+    /// @deprecated Use `linkTags`: `"keep"` keeps the tag without loading the stylesheet, `"inline"` loads it and removes the tag; set both `linkTags` and `keepUninlinedCss`, their defaults change in 1.0
     pub keep_link_tags: Option<bool>,
     /// Keep "at-rules" after inlining.
+    ///
+    /// @deprecated Use `keepUninlinedCss: "at_rules"` (`"used_at_rules"` with `removeUnusedAtRules`); set both `linkTags` and `keepUninlinedCss`, their defaults change in 1.0
     pub keep_at_rules: Option<bool>,
     /// Remove trailing semicolons and spaces between properties and values.
     pub minify_css: Option<bool>,
@@ -197,7 +199,7 @@ pub struct Options {
     pub base_url: Option<String>,
     /// Whether remote stylesheets should be loaded or not.
     ///
-    /// @deprecated Use `linkTags`
+    /// @deprecated Use `linkTags`: `"inline"` for `true`, `"remove"` or `"keep"` for `false`; set both `linkTags` and `keepUninlinedCss`, their defaults change in 1.0
     pub load_remote_stylesheets: Option<bool>,
     /// Additional CSS to inline.
     pub extra_css: Option<String>,
@@ -206,7 +208,7 @@ pub struct Options {
     pub preallocate_node_capacity: Option<u32>,
     /// Remove selectors that were successfully inlined from inline `<style>` blocks.
     ///
-    /// @deprecated Use `keepUninlinedCss: "all"`
+    /// @deprecated Use `keepUninlinedCss: "all"` (`"used"` with `removeUnusedAtRules`); set both `linkTags` and `keepUninlinedCss`, their defaults change in 1.0
     pub remove_inlined_selectors: Option<bool>,
     /// Add HTML attributes that repeat inlined CSS, such as `bgcolor` and `align`, for email
     /// clients that ignore it.
@@ -237,6 +239,8 @@ pub struct Options {
     /// Keep `class` attributes in the output.
     pub keep_classes: Option<bool>,
     /// Remove rules that match no element from the conditional at-rules (`@media`, `@supports`, ...) kept in the output.
+    ///
+    /// @deprecated Use `keepUninlinedCss: "used_at_rules"` or `"used"`; set both `linkTags` and `keepUninlinedCss`, their defaults change in 1.0
     pub remove_unused_at_rules: Option<bool>,
     /// Keep `id` attributes in the output.
     pub keep_ids: Option<bool>,

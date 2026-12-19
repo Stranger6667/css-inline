@@ -192,7 +192,7 @@ fn main() -> css_inline::Result<()> {
 - `inline_style_tags`. **Deprecated**: use `style_tags`. Inline CSS from `style` tags. Default: `true`
 - `keep_style_tags`. **Deprecated**: use `style_tags`. Keep `style` tags after inlining. Default: `false`
 - `keep_link_tags`. **Deprecated**: use `link_tags`. Keep `link` tags after inlining. Default: `false`
-- `keep_at_rules`. Keep at-rules (starting with `@`) after inlining. Fragment inlining returns an error when this is `true`. Default: `false`
+- `keep_at_rules`. **Deprecated**: use `keep_uninlined_css(KeepUninlinedCss::AtRules)`. Keep at-rules (starting with `@`) after inlining. Fragment inlining returns an error when this is `true`. Default: `false`
 - `minify_css`. Remove trailing semicolons and spaces between properties and values. Default: `false`
 - `base_url`. Base URL for relative stylesheet `link` hrefs. Use the `file://` scheme to load stylesheets from the filesystem. Default: `None`
 - `rewrite_urls_against`. Rewrite relative URLs in `href`, `src`, `srcset`, `poster` and `background` attributes and in CSS `url()` values to absolute URLs against this base, e.g. `https://example.com/`. `url()` values from `link` stylesheets resolve against it too, not the stylesheet's own URL. Default: `None`
@@ -208,7 +208,7 @@ fn main() -> css_inline::Result<()> {
 - `keep_ids`. Keep `id` attributes in the output. When disabled, id selectors in kept `<style>` blocks and at-rules match nothing. Default: `true`
 - `keep_important`. Keep `!important` in declarations inlined from stylesheets. Default: `true`
 - `template_syntax`. Keep template code in these syntaxes as written, for HTML that a template engine renders after inlining. Presets: `Handlebars`, `Jinja` (also Django, Nunjucks, Twig, Liquid), `Erb` (also EJS), `Php`, `Blade`, `Freemarker`; `TemplateSyntax::custom(start, end)` for other delimiters. Default: none
-- `remove_unused_at_rules`. Remove rules that match no element from kept at-rules (`@media`, `@supports`, ...), along with blocks left empty. Needs `keep_at_rules`; with `keep_uninlined_css` use `UsedAtRules` or `Used` instead. Matching ignores `:hover`, `::before` and similar. This also removes rules that target markup injected by an email client (e.g. Gmail's `u ~ div .x`). Default: `false`
+- `remove_unused_at_rules`. **Deprecated**: use `keep_uninlined_css(KeepUninlinedCss::UsedAtRules)` or `keep_uninlined_css(KeepUninlinedCss::Used)`. Remove rules that match no element from kept at-rules (`@media`, `@supports`, ...), along with blocks left empty. Matching ignores `:hover`, `::before` and similar. This also removes rules that target markup injected by an email client (e.g. Gmail's `u ~ div .x`). Default: `false`
 
 The HTML parser moves text out of tables and reads `<` as the start of a tag, so template code breaks unless you list its syntax:
 
@@ -269,13 +269,12 @@ The tag stays even when `style_tags` removes `style` tags.
 ```
 
 A `style` attribute cannot hold at-rules, so `css-inline` drops them by default.
-Set `keep_at_rules` to `true` to inline regular rules and keep at-rules such as `@media` in a `style` tag.
-That tag stays even when `style` tags are otherwise removed.
+Set `keep_uninlined_css` to `KeepUninlinedCss::AtRules` to inline regular rules and keep at-rules such as `@media` in their `style` tag.
 `@layer` is the exception: rules inside cascade layers are inlined with layer precedence, and at-rules nested in a layer are kept wrapped in it.
 
 ```html
 <head>
-  <!-- With keep_at_rules=true "color:blue" will get inlined into <h1> but @media will be kept in <style> -->
+  <!-- With KeepUninlinedCss::AtRules "color:blue" will get inlined into <h1> but @media will be kept in <style> -->
   <style>h1 { color: blue; } @media (max-width: 600px) { h1 { font-size: 18px; } }</style>
 </head>
 <body>

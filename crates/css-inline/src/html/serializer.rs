@@ -13,7 +13,7 @@ use crate::{html::ElementStyles, parser, InlineError, Url};
 use html5ever::{local_name, ns, tendril::StrTendril, LocalName, QualName};
 use memchr::{memchr, memchr2, memchr3, memchr3_iter, memmem};
 use smallvec::{smallvec, SmallVec};
-use std::io::Write;
+use std::{cell::Cell, io::Write};
 
 /// Which HTML attributes are added to repeat CSS for email clients that ignore it.
 #[derive(Clone, Copy, Default)]
@@ -243,7 +243,7 @@ pub(crate) fn serialize_to<'a, W: Write>(
     keep_important: bool,
     rewrite_urls_against: Option<&'a Url>,
     variables: CssVariables,
-) -> Result<(), InlineError> {
+) -> Result<bool, InlineError> {
     let sink = Sink::new(
         document,
         NodeId::document_id(),
@@ -266,7 +266,7 @@ pub(crate) fn serialize_to<'a, W: Write>(
                 keep_important,
                 document.escape_markup,
             );
-            sink.serialize(&mut ser)
+            sink.serialize(&mut ser)?;
         }
         CssVariables::Drop => {
             let mut ser = HtmlSerializer::new(
@@ -277,7 +277,7 @@ pub(crate) fn serialize_to<'a, W: Write>(
                 keep_important,
                 document.escape_markup,
             );
-            sink.serialize(&mut ser)
+            sink.serialize(&mut ser)?;
         }
         CssVariables::Resolve(registered) => {
             let mut variables = CustomProperties::default();
@@ -290,9 +290,10 @@ pub(crate) fn serialize_to<'a, W: Write>(
                 keep_important,
                 document.escape_markup,
             );
-            sink.serialize(&mut ser)
+            sink.serialize(&mut ser)?;
         }
     }
+    Ok(sink.removed_link.get())
 }
 
 /// A new `<style>` tag in `<head>`.
@@ -317,6 +318,8 @@ struct Sink<'a> {
     attributes: AttributeConversions,
     keep_classes: bool,
     keep_ids: bool,
+    /// Whether a `<link rel="stylesheet">` tag was left out.
+    removed_link: Cell<bool>,
 }
 
 impl<'a> Sink<'a> {
@@ -344,6 +347,7 @@ impl<'a> Sink<'a> {
             attributes,
             keep_classes,
             keep_ids,
+            removed_link: Cell::new(false),
         }
     }
     #[inline]
@@ -355,7 +359,9 @@ impl<'a> Sink<'a> {
         } else if element.name.local == local_name!("link")
             && element.attributes.get(local_name!("rel")) == Some("stylesheet")
         {
-            !self.keep_link_tags && !self.document.is_kept_stylesheet(node)
+            let removed = !self.keep_link_tags && !self.document.is_kept_stylesheet(node);
+            self.removed_link.set(self.removed_link.get() || removed);
+            removed
         } else if element.name.local == local_name!("html") {
             matches!(self.inlining_mode, InliningMode::Fragment)
         } else {

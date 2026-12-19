@@ -59,22 +59,26 @@ export interface InlineOptions {
    * Sometimes HTML may include a lot of boilerplate styles, that are not applicable in every
    * scenario, and it is useful to ignore them and use `extraCss` instead.
    *
-   * @deprecated Use `styleTags`
+   * @deprecated Use `styleTags`: `"inline"` for `true`, `"remove"` or `"keep"` for `false`; set both `linkTags` and `keepUninlinedCss`, their defaults change in 1.0
    */
   inlineStyleTags?: boolean
   /**
    * Keep "style" tags after inlining.
    *
-   * @deprecated Use `styleTags`
+   * @deprecated Use `styleTags: "keep"` without inlining, or `keepUninlinedCss: "all"` with it (`"used"` with `removeUnusedAtRules`); set both `linkTags` and `keepUninlinedCss`, their defaults change in 1.0
    */
   keepStyleTags?: boolean
   /**
    * Keep "link" tags after inlining.
    *
-   * @deprecated Use `linkTags`
+   * @deprecated Use `linkTags`: `"keep"` keeps the tag without loading the stylesheet, `"inline"` loads it and removes the tag; set both `linkTags` and `keepUninlinedCss`, their defaults change in 1.0
    */
   keepLinkTags?: boolean
-  /** Keep "at-rules" after inlining. */
+  /**
+   * Keep "at-rules" after inlining.
+   *
+   * @deprecated Use `keepUninlinedCss: "at_rules"` (`"used_at_rules"` with `removeUnusedAtRules`); set both `linkTags` and `keepUninlinedCss`, their defaults change in 1.0
+   */
   keepAtRules?: boolean
   /** Remove trailing semicolons and spaces between properties and values. */
   minifyCss?: boolean
@@ -83,7 +87,7 @@ export interface InlineOptions {
   /**
    * Whether remote stylesheets should be loaded or not.
    *
-   * @deprecated Use `linkTags`
+   * @deprecated Use `linkTags`: `"inline"` for `true`, `"remove"` or `"keep"` for `false`; set both `linkTags` and `keepUninlinedCss`, their defaults change in 1.0
    */
   loadRemoteStylesheets?: boolean
   /** Additional CSS to inline. */
@@ -96,7 +100,7 @@ export interface InlineOptions {
   /**
    * Remove selectors that were successfully inlined from inline `<style>` blocks.
    *
-   * @deprecated Use `keepUninlinedCss: "all"`
+   * @deprecated Use `keepUninlinedCss: "all"` (`"used"` with `removeUnusedAtRules`); set both `linkTags` and `keepUninlinedCss`, their defaults change in 1.0
    */
   removeInlinedSelectors?: boolean
   /**
@@ -137,7 +141,11 @@ export interface InlineOptions {
   mediaType?: string
   /** Keep `class` attributes in the output. */
   keepClasses?: boolean
-  /** Remove rules that match no element from the conditional at-rules (`@media`, `@supports`, ...) kept in the output. */
+  /**
+   * Remove rules that match no element from the conditional at-rules (`@media`, `@supports`, ...) kept in the output.
+   *
+   * @deprecated Use `keepUninlinedCss: "used_at_rules"` or `"used"`; set both `linkTags` and `keepUninlinedCss`, their defaults change in 1.0
+   */
   removeUnusedAtRules?: boolean
   /** Keep `id` attributes in the output. */
   keepIds?: boolean

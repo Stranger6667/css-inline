@@ -226,6 +226,11 @@ pub(crate) struct RuleParser<'d, 'i> {
     media_type: Option<&'d str>,
     /// Where the stylesheet being parsed starts in `source`.
     stylesheet_start: usize,
+    /// Whether to look for at-rules that kept at-rules would include.
+    finds_at_rules: bool,
+    /// Whether a rejected at-rule would be kept with the other kept at-rules: not `@charset` and
+    /// not an empty conditional group rule.
+    pub(crate) found_at_rule: bool,
 }
 
 impl<'d, 'i> RuleParser<'d, 'i> {
@@ -248,6 +253,25 @@ impl<'d, 'i> RuleParser<'d, 'i> {
             has_layers: mentions_layer(source),
             media_type,
             stylesheet_start: 0,
+            finds_at_rules: false,
+            found_at_rule: false,
+        }
+    }
+
+    /// Look for at-rules that kept at-rules would include in the stylesheets parsed next.
+    pub(crate) fn find_at_rules(&mut self, enabled: bool) {
+        self.finds_at_rules = enabled;
+    }
+
+    /// Note the rejected rule `rule`, which runs to the end of its block.
+    fn note_rejected(&mut self, rule: &str) {
+        if self.finds_at_rules
+            && !self.found_at_rule
+            && self.skipped == 0
+            && rule.starts_with('@')
+            && !is_dropped_at_rule(at_rule_text(rule))
+        {
+            self.found_at_rule = true;
         }
     }
 
@@ -321,6 +345,8 @@ pub(crate) struct ParsedStylesheet {
     spans: Vec<ParsedSpan>,
     /// Whether the source contains `var(`.
     pub(crate) has_variables: bool,
+    /// Whether the source has an at-rule that kept at-rules would include.
+    pub(crate) has_at_rules: bool,
 }
 
 #[derive(Debug)]
@@ -385,9 +411,11 @@ impl ParsedStylesheet {
             record_spans.then_some(&mut spans),
             media_type,
         );
+        rule_parser.find_at_rules(true);
         let mut parser = cssparser::Parser::new(source);
         let mut items = cssparser::StyleSheetParser::new(&mut parser, &mut rule_parser);
         collect_rules(&mut items);
+        let has_at_rules = rule_parser.found_at_rule;
         let layers = rule_parser.into_layers();
         let source_range = source.as_bytes().as_ptr_range();
         ParsedStylesheet {
@@ -445,6 +473,7 @@ impl ParsedStylesheet {
                 })
                 .collect(),
             has_variables: contains_var(source.as_bytes()),
+            has_at_rules,
         }
     }
 
@@ -533,15 +562,18 @@ pub(crate) fn collect_rules<'i>(
     // The error carries the rule's start, past any whitespace and comments.
     let mut rejected = None;
     loop {
-        if let Some(rule) = rejected.take() {
+        if let Some((before, rule)) = rejected.take() {
             items.input.skip_whitespace();
             let end = items.parser.source_offset(items.input.position());
+            let text = items.input.slice_from(before);
+            items.parser.note_rejected(&text[offset_in(text, rule)..]);
             items.parser.record_at_rule(rule, end);
         }
+        let before = items.input.position();
         match items.next() {
             None => break,
             Some(Ok(())) => {}
-            Some(Err((_, rule, _))) => rejected = Some(rule),
+            Some(Err((_, rule, _))) => rejected = Some((before, rule)),
         }
     }
 }

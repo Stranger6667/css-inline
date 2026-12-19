@@ -14,6 +14,8 @@
 - `--css-to-attributes` CLI option to add HTML attributes that repeat inlined CSS.
 - `style_tags` and `link_tags` options to choose what happens to `<style>` and `<link>` tags and their CSS: keep, remove or inline.
 - `--style-tags` and `--link-tags` CLI options to choose what happens to `<style>` and `<link>` tags and their CSS.
+- `Display` for `TagHandling` and `KeepUninlinedCss`, writing the option value, such as `at_rules`.
+- Warnings on stderr for deprecated CLI options, with the options that replace them, and for output that depends on the `--keep-uninlined-css` and `--link-tags` defaults that change in 1.0.
 - `keep_uninlined_css` option to choose which CSS that was not inlined stays in the output, such as `@media` or `:hover` rules.
 - `--keep-uninlined-css` CLI option to choose which CSS that was not inlined stays in the output.
 - `InlineError::ConflictingOptions` for options that `style_tags`, `link_tags` or `keep_uninlined_css` replace, such as `keep_at_rules`, set to values that contradict them.
@@ -43,6 +45,8 @@
 - `--inline-style-tags` and `--keep-style-tags` CLI options in favor of `--style-tags`.
 - `--remove-inlined-selectors` CLI option in favor of `--keep-uninlined-css`.
 - `--load-remote-stylesheets` and `--keep-link-tags` CLI options in favor of `--link-tags`.
+- `InlineOptions::keep_at_rules` and `InlineOptions::remove_unused_at_rules` in favor of `InlineOptions::keep_uninlined_css`.
+- `--keep-at-rules` and `--remove-unused-at-rules` CLI options in favor of `--keep-uninlined-css`.
 
 ### Fixed
 
