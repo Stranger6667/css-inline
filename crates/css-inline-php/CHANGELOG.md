@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-19
+
 ### Added
 
 - `templateSyntax` and `templateDelimiters` options to keep template code, such as `<?php foreach ($rows as $row): ?>` around table rows or `<?php if ($a > 1): ?>`, as written for HTML that PHP or a template engine renders after inlining.
@@ -251,7 +253,8 @@
 
 - Initial public release
 
-[Unreleased]: https://github.com/Stranger6667/css-inline/compare/php-v0.28.0...HEAD
+[Unreleased]: https://github.com/Stranger6667/css-inline/compare/php-v0.29.0...HEAD
+[0.29.0]: https://github.com/Stranger6667/css-inline/compare/php-v0.28.0...php-v0.29.0
 [0.28.0]: https://github.com/Stranger6667/css-inline/compare/php-v0.27.0...php-v0.28.0
 [0.27.0]: https://github.com/Stranger6667/css-inline/compare/php-v0.26.0...php-v0.27.0
 [0.26.0]: https://github.com/Stranger6667/css-inline/compare/php-v0.25.0...php-v0.26.0
