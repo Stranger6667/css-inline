@@ -4,7 +4,12 @@
 
 ### Added
 
-- `link_tags: "keep"` and `style_tags` in `inline_options`, replacing the deprecated `keep_link_tags` and `keep_style_tags`.
+- `link_tags` (`"inline"`, `"keep"` or `"remove"`) and `style_tags` in `inline_options`, replacing the deprecated `keep_link_tags` and `keep_style_tags`.
+- `keep_uninlined_css` in `inline_options` to choose which CSS that was not inlined stays in the output, such as `@media` or `:hover` rules.
+
+### Changed
+
+- Default `keep_at_rules: true` to `keep_uninlined_css: "at_rules"`: a `<style>` block keeps its `@media` rules in place, and those of linked stylesheets go into a `<style>` block at the end of `<head>`. Set `keep_uninlined_css` in `inline_options` to choose another value.
 
 ## [0.28.0] - 2026-12-14
 

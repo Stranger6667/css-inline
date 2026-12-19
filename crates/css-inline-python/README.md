@@ -146,14 +146,15 @@ Pass options to the `CSSInliner` class:
 ```python
 import css_inline
 
-inliner = css_inline.CSSInliner(style_tags="inline_keep")
+inliner = css_inline.CSSInliner(keep_uninlined_css="at_rules")
 inliner.inline("...")
 ```
 
 Reuse one instance across calls: it parses `extra_css` once and shares its stylesheet cache.
 
-- `style_tags`. What happens to `style` tags and their CSS: `"keep"` and `"remove"` keep or remove the tags without inlining, `"inline"` inlines and removes them, `"inline_keep"` inlines and keeps them as written, `"inline_keep_uninlined"` inlines and keeps only the rules that cannot be inlined, such as `:hover` or `@media`. Rules from `extra_css` that cannot be inlined follow it too; fragment inlining drops them and those from the `css` argument. Default: `"inline"`
-- `link_tags`. What happens to `link` tags and their CSS, with the same values. `"inline_keep_uninlined"` replaces a `link` tag with a `style` tag holding the rules that cannot be inlined. Inlining loads stylesheets over the network or from local files: a `link` tag can point to any URL the process can reach or any file it can read, so use `"keep"` or `"remove"` for untrusted HTML. Default: `"inline"`
+- `style_tags`. What happens to `style` tags and their CSS: `"keep"` and `"remove"` keep or remove the tags without inlining, `"inline"` inlines and removes them. Default: `"inline"`
+- `link_tags`. What happens to `link` tags and their CSS, with the same values. Inlining loads stylesheets over the network or from local files: a `link` tag can point to any URL the process can reach or any file it can read, so use `"keep"` or `"remove"` for untrusted HTML. Default: `"inline"`
+- `keep_uninlined_css`. Which CSS that was not inlined stays in the output: `"none"`, `"at_rules"` (such as `@media` or `@font-face`), `"used_at_rules"` (at-rules without the rules inside them that match no element), `"all"` (every rule that was not inlined, such as `a:hover`) or `"used"` (`"all"` without rules that match no element). Inlined `style` tags keep it in place; inlined `link` tags and `extra_css` keep it in a new `style` tag at the end of `head`. Default: `"none"`
 - `inline_style_tags`. **Deprecated**: use `style_tags`. Inline CSS from `style` tags. Default: `True`
 - `keep_style_tags`. **Deprecated**: use `style_tags`. Keep `style` tags after inlining. Default: `False`
 - `keep_link_tags`. **Deprecated**: use `link_tags`. Keep `link` tags after inlining. Default: `False`
@@ -165,7 +166,7 @@ Reuse one instance across calls: it parses `extra_css` once and shares its style
 - `cache`. Cache for external stylesheets, for example `StylesheetCache(size=5)`. Default: `None`
 - `extra_css`. Extra CSS to inline. Default: `None`
 - `preallocate_node_capacity`. **Advanced**. Number of HTML nodes to preallocate during parsing. Set it to your expected node count to avoid reallocations. Default: `32`
-- `remove_inlined_selectors`. **Deprecated**: use `style_tags="inline_keep_uninlined"`. Remove inlined selectors from `<style>` blocks. Default: `False`
+- `remove_inlined_selectors`. **Deprecated**: use `keep_uninlined_css="all"`. Remove inlined selectors from `<style>` blocks. Default: `False`
 - `css_to_attributes`. Add HTML attributes that repeat inlined CSS, such as `bgcolor` and `align`, for email clients that ignore it. Default: `False`
 - `resolve_css_variables`. Replace `var()` references with the values of the custom properties they refer to and drop the `--*` declarations. Default: `False`
 - `media_type`. Inline rules from `@media` blocks whose query lists this media type or `all`, e.g. `@media print` or `@media screen, print` for `print`. Queries with media features, such as `print and (min-width: 600px)`, never apply. An inlined block is not kept as an at-rule. Ignored when `keep_at_rules` is enabled and `style` tags are not inlined. `style` and `link` tags follow the same rule for their `media` attribute, matched against `screen` when this option is unset. Default: `None`
@@ -174,7 +175,7 @@ Reuse one instance across calls: it parses `extra_css` once and shares its style
 - `keep_important`. Keep `!important` in declarations inlined from stylesheets. Default: `True`
 - `template_syntax`. Keep template code in these syntaxes as written, for HTML that a template engine renders after inlining: `"handlebars"`, `"jinja"` (also Django, Nunjucks, Twig, Liquid), `"erb"` (also EJS), `"php"`, `"blade"`, `"freemarker"`. Default: `None`
 - `template_delimiters`. Keep template code between these start and end delimiters as written, e.g. `[("{", "}")]` for Smarty. Default: `None`
-- `remove_unused_at_rules`. Remove rules that match no element from kept at-rules (`@media`, `@supports`, ...), along with blocks left empty. Needs `style_tags="inline_keep_uninlined"` or `keep_at_rules`. Matching ignores `:hover`, `::before` and similar. This also removes rules that target markup injected by an email client (e.g. Gmail's `u ~ div .x`). Default: `False`
+- `remove_unused_at_rules`. Remove rules that match no element from kept at-rules (`@media`, `@supports`, ...), along with blocks left empty. Needs `keep_at_rules`; with `keep_uninlined_css` use `"used_at_rules"` or `"used"` instead. Matching ignores `:hover`, `::before` and similar. This also removes rules that target markup injected by an email client (e.g. Gmail's `u ~ div .x`). Default: `False`
 
 To skip CSS inlining for an HTML tag and keep its URLs as written by `rewrite_urls_against`, add the `data-css-inline="ignore"` attribute:
 
@@ -331,7 +332,7 @@ Premailer(html, keep_style_tags=True, remove_classes=True).transform()
 import css_inline
 
 css_inline.inline(html)
-css_inline.CSSInliner(style_tags="inline_keep", keep_classes=False).inline(html)
+css_inline.CSSInliner(keep_uninlined_css="all", keep_classes=False).inline(html)
 ```
 
 "Not needed" means `css_inline` already behaves that way. "No equivalent" means it has no such feature.
@@ -341,7 +342,7 @@ css_inline.CSSInliner(style_tags="inline_keep", keep_classes=False).inline(html)
 | `remove_classes=True`                                        | `keep_classes=False`                                                                            |
 | `base_url` for stylesheets                                   | `base_url`                                                                                      |
 | `base_url` for rewriting `href` and `src` to absolute URLs   | `rewrite_urls_against`                                                                          |
-| `keep_style_tags`                                            | `style_tags="inline_keep"`                                                                      |
+| `keep_style_tags`                                            | `keep_uninlined_css="all"`: the tags keep only the rules that were not inlined                  |
 | `cssutils_logging_level`, `cssutils_logging_handler`         | Not needed                                                                                      |
 | `disable_validation`                                         | Not needed                                                                                      |
 | `strip_important=False`                                      | Not needed: `!important` is always kept                                                         |
@@ -364,7 +365,7 @@ css_inline.CSSInliner(style_tags="inline_keep", keep_classes=False).inline(html)
 
 Behaviour differences:
 
-- `css_inline` drops `@media` and `:hover` rules by default. `keep_at_rules=True` keeps `@media` in a `style` tag. `style_tags="inline_keep_uninlined"` keeps every rule it could not inline, `:hover` and `@media` included.
+- `css_inline` drops `@media` and `:hover` rules by default. `keep_uninlined_css="at_rules"` keeps `@media`; `keep_uninlined_css="all"` keeps every rule it could not inline, `:hover` and `@media` included.
 - Stylesheet `!important` declarations override the `style` attribute and keep `!important` in the output.
 - `css_inline` loads local files from `link` tags by default. Set `link_tags="remove"` for untrusted HTML.
 - `css_inline` takes and returns strings. Serialize `lxml` trees before inlining.

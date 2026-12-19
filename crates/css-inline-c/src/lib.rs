@@ -1,4 +1,4 @@
-use css_inline::{InlineError, InlineOptions, TagHandling, TemplateSyntax, Url};
+use css_inline::{InlineError, InlineOptions, KeepUninlinedCss, TagHandling, TemplateSyntax, Url};
 use libc::{c_char, size_t};
 use std::{borrow::Cow, cmp, ffi::CStr, io::Write, num::NonZeroUsize, ptr, str::Utf8Error};
 
@@ -34,6 +34,9 @@ pub enum CssResult {
     InvalidTemplateSyntax,
     /// Unknown name for what happens to `<style>` or `<link>` tags, or a name that is not UTF-8.
     InvalidTagHandling,
+    /// Unknown name for which CSS that was not inlined stays in the output, or a name that is not
+    /// UTF-8.
+    InvalidKeepUninlinedCss,
 }
 
 impl From<InlineError> for CssResult {
@@ -76,6 +79,7 @@ pub struct CssInlinerOptions {
     template_syntax: Vec<TemplateSyntax>,
     style_tags: Option<TagHandling>,
     link_tags: Option<TagHandling>,
+    keep_uninlined_css: Option<KeepUninlinedCss>,
 }
 
 impl CssInlinerOptions {
@@ -109,6 +113,9 @@ impl CssInlinerOptions {
         }
         if let Some(handling) = self.link_tags {
             options = options.link_tags(handling);
+        }
+        if let Some(kept) = self.keep_uninlined_css {
+            options = options.keep_uninlined_css(kept);
         }
         options
     }
@@ -144,6 +151,7 @@ pub extern "C" fn css_inliner_options_new() -> *mut CssInlinerOptions {
         template_syntax: Vec::new(),
         style_tags: None,
         link_tags: None,
+        keep_uninlined_css: None,
     }))
 }
 
@@ -314,7 +322,7 @@ pub unsafe extern "C" fn css_inliner_options_set_minify_css(
 }
 
 /// @brief Remove selectors that were successfully inlined from inline `<style>` blocks.
-/// @deprecated Use css_inliner_options_set_style_tags().
+/// @deprecated Use css_inliner_options_set_keep_uninlined_css() with `all`.
 /// @return CSS_RESULT_NULL_OPTIONS if @p options is NULL.
 #[allow(clippy::missing_safety_doc)]
 #[unsafe(no_mangle)]
@@ -465,9 +473,7 @@ macro_rules! set_tag_handling {
     }};
 }
 
-/// @brief What happens to "style" tags and their CSS: `keep`, `remove`, `inline` (default),
-/// `inline_keep`, or `inline_keep_uninlined` to keep only the rules that cannot be inlined, such
-/// as `:hover` or `@media`. Rules from extra CSS that cannot be inlined follow it too.
+/// @brief What happens to "style" tags and their CSS: `keep`, `remove` or `inline` (default).
 /// NULL restores the default.
 /// @return CSS_RESULT_INVALID_TAG_HANDLING if @p name is not one of these names,
 /// CSS_RESULT_NULL_OPTIONS if @p options is NULL.
@@ -482,8 +488,8 @@ pub unsafe extern "C" fn css_inliner_options_set_style_tags(
 }
 
 /// @brief What happens to "link" tags and their CSS, with the same names as
-/// css_inliner_options_set_style_tags(). Use `keep` or `remove` for untrusted HTML: other values
-/// load stylesheets over the network or from local files.
+/// css_inliner_options_set_style_tags(). Use `keep` or `remove` for untrusted HTML: `inline`
+/// loads stylesheets over the network or from local files.
 /// NULL restores the default.
 /// @return CSS_RESULT_INVALID_TAG_HANDLING if @p name is not one of these names,
 /// CSS_RESULT_NULL_OPTIONS if @p options is NULL.
@@ -495,6 +501,30 @@ pub unsafe extern "C" fn css_inliner_options_set_link_tags(
     name: *const c_char,
 ) -> CssResult {
     set_tag_handling!(options, link_tags, name)
+}
+
+/// @brief Which CSS that was not inlined stays in the output: `none` (default), `at_rules`,
+/// `used_at_rules`, `all` or `used`. Inlined "style" tags keep it in place; inlined "link" tags
+/// and extra CSS keep it in a new "style" tag at the end of "head".
+/// NULL restores the default.
+/// @return CSS_RESULT_INVALID_KEEP_UNINLINED_CSS if @p name is not one of these names,
+/// CSS_RESULT_NULL_OPTIONS if @p options is NULL.
+#[allow(clippy::missing_safety_doc)]
+#[must_use]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn css_inliner_options_set_keep_uninlined_css(
+    options: *mut CssInlinerOptions,
+    name: *const c_char,
+) -> CssResult {
+    let kept = match unsafe { optional_string(name) } {
+        Ok(Some(name)) => match name.parse() {
+            Ok(kept) => Some(kept),
+            Err(_) => return CssResult::InvalidKeepUninlinedCss,
+        },
+        Ok(None) => None,
+        Err(_) => return CssResult::InvalidKeepUninlinedCss,
+    };
+    set_option!(options, keep_uninlined_css, kept)
 }
 
 /// @brief Keep template code in this syntax as written, for HTML that a template engine renders

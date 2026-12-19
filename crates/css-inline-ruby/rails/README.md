@@ -50,16 +50,15 @@ inlined anyway.
 | premailer-rails | css_inline-rails |
 |---|---|
 | `skip_premailer: true` | `skip_css_inline: true` |
-| `<style data-premailer="ignore">` | `<style data-css-inline="ignore">` plus `style_tags: "inline_keep"` (see below) |
-| `<link data-premailer="ignore">` | `<link data-css-inline="ignore">`, which removes the tag. `link_tags: "keep"` keeps every `<link>`, inlined ones included |
+| `<style data-premailer="ignore">` | `<style data-css-inline="ignore">`, which removes the tag (see below) |
+| `<link data-premailer="ignore">` | `<link data-css-inline="ignore">`, which removes the tag. `link_tags: "keep"` keeps every `<link>` and inlines none of them |
 | `Premailer::Rails::Hook.perform(mail)` | `CSSInline::Rails::Hook.perform(mail)` |
 | `Premailer::Rails.register_interceptors` | `CSSInline::Rails.register_interceptors` |
 | `remove_ids: true` | `config.css_inline.inline_options = { keep_ids: false }` |
 | `base_url: "https://example.com/"` | Nothing if `action_mailer.default_url_options` points there (see [Relative URLs](#relative-urls)), otherwise `config.css_inline.inline_options = { rewrite_urls_against: "https://example.com/" }` |
 
 premailer leaves an ignored `<style>` in the output without inlining it.
-`data-css-inline="ignore"` skips inlining but deletes the block, and
-`style_tags: "inline_keep"` brings it back, along with every other `<style>` block.
+`data-css-inline="ignore"` skips inlining but deletes the block.
 `data-css-inline="keep"` is not a substitute: it keeps the block but still inlines its
 rules, so a broad rule such as `a { color: inherit }` overrides your linked stylesheet.
 
@@ -89,9 +88,6 @@ override a more specific selector, or move it into a stylesheet linked later.
   stay in the `style` attribute instead of becoming HTML attributes. Write
   `width="100%"` and friends in the template.
 - `remove_comments`: comments stay in the output.
-- Rules `css_inline` cannot inline, such as `:hover` or `::after`, are dropped.
-  premailer keeps them in a `<style>` block. Outside a kept block, only `@`-rules
-  survive, through `keep_at_rules`. Put the rules you need in a `<style data-css-inline="keep">` block.
 
 ## Migrating from roadie-rails
 
@@ -128,7 +124,7 @@ network, because a CDN outage would then fail your mail. That covers Google Font
 also your own asset host when the file is missing locally: the mail goes out without
 that stylesheet. `css_inline` removes the skipped `<link>` tags. To keep a font link,
 set `config.css_inline.inline_options = { link_tags: "keep" }`, which keeps every
-`<link>`, the inlined stylesheets included.
+`<link>` and inlines none of their stylesheets.
 
 ### Caching
 
@@ -156,10 +152,11 @@ config.css_inline.strategies = [:filesystem, S3Loader]
 
 ## Media queries and kept tags
 
-Media queries cannot be inlined. The gem sets `keep_at_rules: true`, so `css_inline`
-inlines the rest of each stylesheet and keeps `@media` rules, including those from
-linked files, in a `<style>` block, as premailer does. Set `keep_at_rules: false` in
-`inline_options` to drop them.
+Media queries cannot be inlined. The gem sets `keep_uninlined_css: "at_rules"`, so
+`css_inline` inlines the rest of each stylesheet and keeps `@media` rules: a `<style>`
+block keeps its own, and those from linked files go into a `<style>` block at the end of
+`<head>`. Set `keep_uninlined_css` in `inline_options` to `"none"` to drop them, or to
+`"all"` to also keep rules such as `:hover`, as premailer does.
 
 `data-css-inline="ignore"` works on any element and skips inlining into it. On a
 `<style>` or `<link>` it also removes the tag. `data-css-inline="keep"` inlines a
@@ -190,9 +187,13 @@ config.action_mailer.default_url_options = { host: "example.com", protocol: "htt
 Set options in `config/application.rb` or an environment file:
 
 ```ruby
-config.css_inline.inline_options = { style_tags: "inline_keep" }
+config.css_inline.inline_options = { keep_uninlined_css: "used_at_rules" }
 config.css_inline.strategies = %i[filesystem propshaft]
 ```
+
+`link_tags` in `inline_options` takes `"inline"` (default: the strategies load each linked
+stylesheet, the gem inlines it and removes the tag), `"keep"` or `"remove"`; the last two
+load nothing.
 
 | Key | Default | Meaning |
 |---|---|---|

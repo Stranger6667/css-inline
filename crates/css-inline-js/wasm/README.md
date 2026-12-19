@@ -65,7 +65,7 @@ From a CDN, the script defines a global `cssInline`. Pin the version in both URL
 - `version()`
 
 Options match the [Node.js package](https://github.com/Stranger6667/css-inline/tree/master/crates/css-inline-js#configuration):
-`styleTags`, `linkTags`, `keepAtRules`, `minifyCss`, `baseUrl`, `extraCss`, `preallocateNodeCapacity`, `cssToAttributes`, `resolveCssVariables`, `mediaType`, `keepClasses`, `removeUnusedAtRules`, `keepIds`, `keepImportant`, `rewriteUrlsAgainst`, `templateSyntax`, `templateDelimiters`.
+`styleTags`, `linkTags`, `keepUninlinedCss`, `keepAtRules`, `minifyCss`, `baseUrl`, `extraCss`, `preallocateNodeCapacity`, `cssToAttributes`, `resolveCssVariables`, `mediaType`, `keepClasses`, `removeUnusedAtRules`, `keepIds`, `keepImportant`, `rewriteUrlsAgainst`, `templateSyntax`, `templateDelimiters`.
 
 Errors are `Error` objects with the same `code` property as in the [Node.js package](https://github.com/Stranger6667/css-inline/tree/master/crates/css-inline-js#errors).
 

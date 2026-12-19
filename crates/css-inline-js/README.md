@@ -79,8 +79,9 @@ const inlined = inlineFragment(
 
 Pass options as the second argument to `inline` or the third to `inlineFragment`.
 
-- `styleTags`. What happens to `style` tags and their CSS: `"keep"` and `"remove"` keep or remove the tags without inlining, `"inline"` inlines and removes them, `"inline_keep"` inlines and keeps them as written, `"inline_keep_uninlined"` inlines and keeps only the rules that cannot be inlined, such as `:hover` or `@media`. Rules from `extraCss` that cannot be inlined follow it too; fragment inlining drops them and those from the `css` argument. Default: `"inline"`
-- `linkTags`. What happens to `link` tags and their CSS, with the same values. `"inline_keep_uninlined"` replaces a `link` tag with a `style` tag holding the rules that cannot be inlined. Inlining loads stylesheets over the network or from local files: a `link` tag can point to any URL the process can reach or any file it can read, so use `"keep"` or `"remove"` for untrusted HTML. Default: `"inline"`
+- `styleTags`. What happens to `style` tags and their CSS: `"keep"` and `"remove"` keep or remove the tags without inlining, `"inline"` inlines and removes them. Default: `"inline"`
+- `linkTags`. What happens to `link` tags and their CSS, with the same values. Inlining loads stylesheets over the network or from local files: a `link` tag can point to any URL the process can reach or any file it can read, so use `"keep"` or `"remove"` for untrusted HTML. Default: `"inline"`
+- `keepUninlinedCss`. Which CSS that was not inlined stays in the output: `"none"`, `"at_rules"` (such as `@media` or `@font-face`), `"used_at_rules"` (at-rules without the rules inside them that match no element), `"all"` (every rule that was not inlined, such as `a:hover`) or `"used"` (`"all"` without rules that match no element). Inlined `style` tags keep it in place; inlined `link` tags and `extraCss` keep it in a new `style` tag at the end of `head`. Default: `"none"`
 - `inlineStyleTags`. **Deprecated**: use `styleTags`. Inline CSS from `style` tags. Default: `true`
 - `keepStyleTags`. **Deprecated**: use `styleTags`. Keep `style` tags after inlining. Default: `false`
 - `keepLinkTags`. **Deprecated**: use `linkTags`. Keep `link` tags after inlining. Default: `false`
@@ -91,7 +92,7 @@ Pass options as the second argument to `inline` or the third to `inlineFragment`
 - `loadRemoteStylesheets`. **Deprecated**: use `linkTags`; `linkTags: "remove"` replaces `loadRemoteStylesheets: false`. Load stylesheets from `link` tags. Default: `true`
 - `extraCss`. Extra CSS to inline. Default: `null`
 - `preallocateNodeCapacity`. **Advanced**. Number of HTML nodes to preallocate during parsing. Set it to your expected node count to avoid reallocations. Default: `32`
-- `removeInlinedSelectors`. **Deprecated**: use `styleTags: "inline_keep_uninlined"`. Remove selectors that were inlined from `<style>` blocks. Default: `false`
+- `removeInlinedSelectors`. **Deprecated**: use `keepUninlinedCss: "all"`. Remove selectors that were inlined from `<style>` blocks. Default: `false`
 - `cssToAttributes`. Add HTML attributes that repeat inlined CSS, such as `bgcolor` and `align`, for email clients that ignore it. Default: `false`
 - `resolveCssVariables`. Replace `var()` references with the values of the custom properties they refer to and drop the `--*` declarations. Default: `false`
 - `mediaType`. Inline rules from `@media` blocks whose query lists this media type or `all`, e.g. `@media print` or `@media screen, print` for `print`. Queries with media features, such as `print and (min-width: 600px)`, never apply. An inlined block is not kept as an at-rule. Ignored when `keepAtRules` is enabled and `style` tags are not inlined. `style` and `link` tags follow the same rule for their `media` attribute, matched against `screen` when this option is unset. Default: `null`
@@ -100,7 +101,7 @@ Pass options as the second argument to `inline` or the third to `inlineFragment`
 - `keepImportant`. Keep `!important` in declarations inlined from stylesheets. Default: `true`
 - `templateSyntax`. Keep template code in these syntaxes as written, for HTML that a template engine renders after inlining: `"handlebars"`, `"jinja"` (also Django, Nunjucks, Twig, Liquid), `"erb"` (also EJS), `"php"`, `"blade"`, `"freemarker"`. Default: `null`
 - `templateDelimiters`. Keep template code between these start and end delimiters as written, e.g. `[["{", "}"]]` for Smarty. Default: `null`
-- `removeUnusedAtRules`. Remove rules that match no element from kept at-rules (`@media`, `@supports`, ...), along with blocks left empty. Needs `styleTags: "inline_keep_uninlined"` or `keepAtRules`. Matching ignores `:hover`, `::before` and similar. This also removes rules that target markup injected by an email client (e.g. Gmail's `u ~ div .x`). Default: `false`
+- `removeUnusedAtRules`. Remove rules that match no element from kept at-rules (`@media`, `@supports`, ...), along with blocks left empty. Needs `keepAtRules`; with `keepUninlinedCss` use `"used_at_rules"` or `"used"` instead. Matching ignores `:hover`, `::before` and similar. This also removes rules that target markup injected by an email client (e.g. Gmail's `u ~ div .x`). Default: `false`
 
 To skip inlining for a tag and keep its URLs as written by `rewriteUrlsAgainst`, add the `data-css-inline="ignore"` attribute:
 
@@ -265,7 +266,7 @@ juice.inlineContent(html, css);
 import { inline, inlineFragment } from "@css-inline/css-inline";
 
 inline(html, {
-  styleTags: "inline_keep_uninlined",
+  keepUninlinedCss: "all",
   cssToAttributes: true,
   resolveCssVariables: true,
 });
@@ -278,10 +279,10 @@ inlineFragment(html, css, { styleTags: "keep" });
 |----------------------------------------------------------------------------|--------------------------------------------------------------------------------|
 | `extraCss`                                                                 | `extraCss`                                                                     |
 | `applyStyleTags: false`                                                    | `styleTags: "remove"`                                                          |
-| `removeStyleTags: false`                                                   | `styleTags: "inline_keep"`                                                     |
-| `removeInlinedSelectors: true`                                             | `styleTags: "inline_keep_uninlined"`                                           |
-| `preserveMediaQueries`, `preserveFontFaces`, `preserveKeyFrames` (default) | `keepAtRules: true`                                                            |
-| `preservePseudos` (default)                                                | `styleTags: "inline_keep_uninlined"` keeps every rule it could not inline      |
+| `removeStyleTags: false`                                                   | No equivalent: `keepUninlinedCss: "all"` keeps only the rules not inlined      |
+| `removeInlinedSelectors: true`                                             | `keepUninlinedCss: "all"`                                                      |
+| `preserveMediaQueries`, `preserveFontFaces`, `preserveKeyFrames` (default) | `keepUninlinedCss: "at_rules"`                                                 |
+| `preservePseudos` (default)                                                | `keepUninlinedCss: "all"` keeps every rule it could not inline                 |
 | `applyWidthAttributes`, `applyHeightAttributes` (default)                  | `cssToAttributes: true`                                                        |
 | `resolveCSSVariables` (default)                                            | `resolveCssVariables: true`                                                    |
 | `preserveImportant: true`                                                  | Not needed: `!important` is always kept                                        |
@@ -320,9 +321,9 @@ const inlined = inline(html, { baseUrl: "file:///path/to/templates/" });
 | `extraCss`                   | `extraCss`                                                                 |
 | `applyStyleTags: false`      | `styleTags: "remove"`                                                      |
 | `applyLinkTags: false`       | `linkTags: "remove"`                                                       |
-| `removeStyleTags: false`     | `styleTags: "inline_keep"`                                                 |
-| `removeLinkTags: false`      | `linkTags: "inline_keep"`                                                  |
-| `preserveMediaQueries: true` | `keepAtRules: true`                                                        |
+| `removeStyleTags: false`     | No equivalent: `keepUninlinedCss: "all"` keeps only the rules not inlined  |
+| `removeLinkTags: false`      | No equivalent: `linkTags: "keep"` keeps the tag without loading it         |
+| `preserveMediaQueries: true` | `keepUninlinedCss: "at_rules"`                                             |
 | `applyWidthAttributes: true` | `cssToAttributes: true` (`table`, `td`, `th`, `img` only)                  |
 | `removeHtmlSelectors: true`  | `keepClasses: false, keepIds: false`                                       |
 | `applyTableAttributes: true` | `cssToAttributes: true`, without `nowrap` and the `0` table defaults       |

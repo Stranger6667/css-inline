@@ -488,8 +488,6 @@ class CssInlineTest extends TestCase
             'keep' => ['keep', self::TAG_HANDLING_STYLE, '<h1>T</h1>'],
             'remove' => ['remove', '', '<h1>T</h1>'],
             'inline' => ['inline', '', $inlined],
-            'inline_keep' => ['inline_keep', self::TAG_HANDLING_STYLE, $inlined],
-            'inline_keep_uninlined' => ['inline_keep_uninlined', '<style>h1:hover { color: red; }</style>', $inlined],
         ];
     }
 
@@ -533,9 +531,48 @@ class CssInlineTest extends TestCase
     public function testUnknownTagHandling(string $option): void
     {
         $this->expectException(\ValueError::class);
-        $this->expectExceptionMessage('unknown tag handling `drop`, expected one of: keep, remove, inline, inline_keep, inline_keep_uninlined');
+        $this->expectExceptionMessage('unknown tag handling `drop`, expected one of: keep, remove, inline');
 
         new CssInliner(...[$option => 'drop']);
+    }
+
+    private const KEEP_UNINLINED_CSS_STYLE = '<style>h1 { color: blue; } h1:hover { color: red; } .unused { color: red; } '
+        . '@media (max-width: 600px) { h1 { color: red; } .unused { color: red; } }</style>';
+
+    public static function keepUninlinedCssProvider(): array
+    {
+        return [
+            'none' => ['none', ''],
+            'at_rules' => ['at_rules', '<style>@media (max-width: 600px) { h1 { color: red; } .unused { color: red; } }</style>'],
+            'used_at_rules' => ['used_at_rules', '<style>@media (max-width: 600px) { h1 { color: red; } }</style>'],
+            'all' => [
+                'all',
+                "<style>h1:hover { color: red; }\n.unused { color: red; }\n"
+                    . '@media (max-width: 600px) { h1 { color: red; } .unused { color: red; } }</style>',
+            ],
+            'used' => ['used', "<style>h1:hover { color: red; }\n@media (max-width: 600px) { h1 { color: red; } }</style>"],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('keepUninlinedCssProvider')]
+    public function testKeepUninlinedCss(string $value, string $head): void
+    {
+        $inliner = new CssInliner(keepUninlinedCss: $value);
+
+        $html = '<html><head>' . self::KEEP_UNINLINED_CSS_STYLE . '</head><body><h1>T</h1></body></html>';
+
+        $this->assertEquals(
+            "<html><head>$head</head><body><h1 style=\"color: blue;\">T</h1></body></html>",
+            $inliner->inline($html)
+        );
+    }
+
+    public function testUnknownKeepUninlinedCss(): void
+    {
+        $this->expectException(\ValueError::class);
+        $this->expectExceptionMessage('unknown keep_uninlined_css value `some`, expected one of: none, at_rules, used_at_rules, all, used');
+
+        new CssInliner(keepUninlinedCss: 'some');
     }
 
     public function testResolveCssVariablesDefault(): void

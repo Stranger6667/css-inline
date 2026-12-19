@@ -365,11 +365,14 @@ pub fn version() -> String {
 /// Manually write TypeScript section to provide proper definitions for `InlineOptions`.
 #[cfg(target_arch = "wasm32")]
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen(typescript_custom_section))]
-const INLINE: &'static str = r#"export type TagHandling = "keep" | "remove" | "inline" | "inline_keep" | "inline_keep_uninlined";
+const INLINE: &'static str = r#"export type TagHandling = "keep" | "remove" | "inline";
+
+export type KeepUninlinedCss = "none" | "at_rules" | "used_at_rules" | "all" | "used";
 
 export interface InlineOptions {
     styleTags?: TagHandling,
     linkTags?: TagHandling,
+    keepUninlinedCss?: KeepUninlinedCss,
     /** @deprecated Use styleTags */
     inlineStyleTags?: boolean,
     /** @deprecated Use styleTags */
@@ -383,7 +386,7 @@ export interface InlineOptions {
     loadRemoteStylesheets?: boolean,
     extraCss?: string,
     preallocateNodeCapacity?: number,
-    /** @deprecated Use styleTags */
+    /** @deprecated Use keepUninlinedCss */
     removeInlinedSelectors?: boolean,
     cssToAttributes?: boolean,
     /** @deprecated Use cssToAttributes */

@@ -1,5 +1,5 @@
 use core::fmt;
-use css_inline::{CssInliner, StylesheetCache, TagHandling, TemplateSyntax};
+use css_inline::{CssInliner, KeepUninlinedCss, StylesheetCache, TagHandling, TemplateSyntax};
 use jni::{
     Env, EnvUnowned,
     errors::{ErrorPolicy, Result as JNIResult},
@@ -186,6 +186,7 @@ fn build_inliner(env: &mut Env, cfg: &JObject) -> Result<CssInliner<'static>, Er
     let template_delimiters = get_string_array_field(env, cfg, jni_str!("templateDelimiters"))?;
     let style_tags = env.get_string_field_opt(cfg, jni_str!("styleTags"))?;
     let link_tags = env.get_string_field_opt(cfg, jni_str!("linkTags"))?;
+    let keep_uninlined_css = env.get_string_field_opt(cfg, jni_str!("keepUninlinedCss"))?;
     #[allow(deprecated)]
     let mut builder = CssInliner::options()
         .inline_style_tags(inline_style_tags)
@@ -233,6 +234,13 @@ fn build_inliner(env: &mut Env, cfg: &JObject) -> Result<CssInliner<'static>, Er
         builder = builder.link_tags(
             name.parse::<TagHandling>()
                 .expect("Names come from the `TagHandling` enum"),
+        );
+    }
+
+    if let Some(name) = keep_uninlined_css {
+        builder = builder.keep_uninlined_css(
+            name.parse::<KeepUninlinedCss>()
+                .expect("Names come from the `KeepUninlinedCss` enum"),
         );
     }
 

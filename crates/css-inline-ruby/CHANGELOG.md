@@ -7,12 +7,14 @@
 - `template_syntax` and `template_delimiters` options to keep template code, such as `{% for %}` around table rows or `<% if a < b %>`, as written for HTML that a template engine renders after inlining.
 - `keep_important` option to remove `!important` from declarations inlined from stylesheets.
 - `css_to_attributes` option to add HTML attributes that repeat inlined CSS, such as `bgcolor` and `align`, for email clients that ignore it.
-- `style_tags` and `link_tags` options to choose what happens to `<style>` and `<link>` tags and their CSS: keep, remove, inline, inline and keep, or inline and keep only the rules that cannot be inlined.
+- `style_tags` and `link_tags` options to choose what happens to `<style>` and `<link>` tags and their CSS: keep, remove or inline.
+- `keep_uninlined_css` option to choose which CSS that was not inlined stays in the output, such as `@media` or `:hover` rules.
 
 ### Deprecated
 
 - `apply_width_attributes` and `apply_height_attributes` in favor of `css_to_attributes`.
-- `inline_style_tags`, `keep_style_tags` and `remove_inlined_selectors` in favor of `style_tags`.
+- `inline_style_tags` and `keep_style_tags` in favor of `style_tags`.
+- `remove_inlined_selectors` in favor of `keep_uninlined_css`.
 - `load_remote_stylesheets` and `keep_link_tags` in favor of `link_tags`.
 
 ### Fixed

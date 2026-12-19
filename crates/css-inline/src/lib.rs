@@ -887,7 +887,7 @@ impl<'a> InlineOptions<'a> {
     #[must_use]
     #[deprecated(
         since = "0.29.0",
-        note = "Use `style_tags(TagHandling::InlineKeepUninlined)`"
+        note = "Use `keep_uninlined_css(KeepUninlinedCss::All)`"
     )]
     pub fn remove_inlined_selectors(mut self, enabled: bool) -> Self {
         self.remove_inlined_selectors = enabled;
@@ -895,8 +895,9 @@ impl<'a> InlineOptions<'a> {
     }
 
     /// Remove rules that match no element from the conditional at-rules (`@media`, `@supports`,
-    /// ...) kept in the output. Needs [`TagHandling::InlineKeepUninlined`] for `style_tags`,
-    /// `keep_at_rules`, or the deprecated `remove_inlined_selectors`.
+    /// ...) kept in the output. Needs `keep_at_rules` or the deprecated `remove_inlined_selectors`;
+    /// with [`InlineOptions::keep_uninlined_css`] use [`KeepUninlinedCss::UsedAtRules`] or
+    /// [`KeepUninlinedCss::Used`] instead.
     #[must_use]
     pub fn remove_unused_at_rules(mut self, enabled: bool) -> Self {
         self.remove_unused_at_rules = enabled;
@@ -1016,8 +1017,7 @@ impl<'a> InlineOptions<'a> {
         self
     }
 
-    /// What happens to `<style>` tags and their CSS. Rules that cannot be inlined from
-    /// `extra_css` follow it too. Default: [`TagHandling::Inline`].
+    /// What happens to `<style>` tags and their CSS. Default: [`TagHandling::Inline`].
     ///
     /// Overrides `inline_style_tags`, `keep_style_tags` and `remove_inlined_selectors`.
     #[must_use]
@@ -1157,21 +1157,20 @@ impl<'a> CssInliner<'a> {
         };
         let mut keep_other_media_links = options.keep_at_rules;
         if let Some(handling) = options.style_tags {
-            let uninlined = handling == TagHandling::InlineKeepUninlined;
-            options.inline_style_tags = handling.inlines();
-            options.keep_style_tags = handling.keeps_tags();
-            options.remove_inlined_selectors = uninlined;
+            options.inline_style_tags = handling == TagHandling::Inline;
+            options.keep_style_tags = handling == TagHandling::Keep;
+            options.remove_inlined_selectors = false;
             kept_rules = KeptRules {
-                styles: uninlined,
-                links: uninlined,
-                extra_css: uninlined,
+                styles: false,
+                links: false,
+                extra_css: false,
             };
         }
         if let Some(handling) = options.link_tags {
-            options.load_remote_stylesheets = handling.inlines();
-            options.keep_link_tags = handling.keeps_tags();
-            kept_rules.links = handling == TagHandling::InlineKeepUninlined;
-            keep_other_media_links = options.keep_at_rules || kept_rules.links;
+            options.load_remote_stylesheets = handling == TagHandling::Inline;
+            options.keep_link_tags = handling == TagHandling::Keep;
+            kept_rules.links = false;
+            keep_other_media_links = options.keep_at_rules;
         }
         let mut keep_other_media_styles = options.keep_at_rules || kept_rules.styles;
         if let Some(leftover) = options.keep_uninlined_css {

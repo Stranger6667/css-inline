@@ -185,8 +185,9 @@ fn main() -> css_inline::Result<()> {
 
 `CssInliner` is `Send + Sync`: build it once and reuse it across calls and threads.
 
-- `style_tags`. What happens to `style` tags and their CSS, a `TagHandling`: `Keep` and `Remove` keep or remove the tags without inlining, `Inline` inlines and removes them, `InlineKeep` inlines and keeps them as written, `InlineKeepUninlined` inlines and keeps only the rules that cannot be inlined, such as `:hover` or `@media`. Rules from `extra_css` that cannot be inlined follow it too; fragment inlining drops them and those from the `css` argument. Default: `TagHandling::Inline`
-- `link_tags`. What happens to `link` tags and their CSS, with the same values. `InlineKeepUninlined` replaces a `link` tag with a `style` tag holding the rules that cannot be inlined. Inlining loads stylesheets over the network or from local files: a `link` tag can point to any URL the process can reach or any file it can read, so use `Keep` or `Remove` for untrusted HTML, or restrict loading with a custom `StylesheetResolver`. Default: `TagHandling::Inline`
+- `style_tags`. What happens to `style` tags and their CSS, a `TagHandling`: `Keep` and `Remove` keep or remove the tags without inlining, `Inline` inlines and removes them. Default: `TagHandling::Inline`
+- `link_tags`. What happens to `link` tags and their CSS, with the same values. Inlining loads stylesheets over the network or from local files: a `link` tag can point to any URL the process can reach or any file it can read, so use `Keep` or `Remove` for untrusted HTML, or restrict loading with a custom `StylesheetResolver`. Default: `TagHandling::Inline`
+- `keep_uninlined_css`. Which CSS that was not inlined stays in the output, a `KeepUninlinedCss`: `None`, `AtRules` (such as `@media` or `@font-face`), `UsedAtRules` (at-rules without the rules inside them that match no element), `All` (every rule that was not inlined, such as `a:hover`) or `Used` (`All` without rules that match no element). Inlined `style` tags keep it in place; inlined `link` tags and `extra_css` keep it in a new `style` tag at the end of `head`. Default: `KeepUninlinedCss::None`
 - `inline_style_tags`. **Deprecated**: use `style_tags`. Inline CSS from `style` tags. Default: `true`
 - `keep_style_tags`. **Deprecated**: use `style_tags`. Keep `style` tags after inlining. Default: `false`
 - `keep_link_tags`. **Deprecated**: use `link_tags`. Keep `link` tags after inlining. Default: `false`
@@ -198,7 +199,7 @@ fn main() -> css_inline::Result<()> {
 - `cache`. Cache for external stylesheets. Default: `None`
 - `extra_css`. Extra CSS to inline. Default: `None`
 - `preallocate_node_capacity`. **Advanced**. Number of HTML nodes to preallocate during parsing. Set it to your expected node count to avoid reallocations. Default: `32`
-- `remove_inlined_selectors`. **Deprecated**: use `style_tags(TagHandling::InlineKeepUninlined)`. Remove inlined selectors from `<style>` blocks and keep the blocks for rules that could not be inlined. Default: `false`
+- `remove_inlined_selectors`. **Deprecated**: use `keep_uninlined_css(KeepUninlinedCss::All)`. Remove inlined selectors from `<style>` blocks and keep the blocks for rules that could not be inlined. Default: `false`
 - `css_to_attributes`. Add HTML attributes that repeat inlined CSS, such as `bgcolor` and `align`, for email clients that ignore it. Default: `false`
 - `resolve_css_variables`. Replace `var()` references with the values of the custom properties they refer to and drop the `--*` declarations. Default: `false`
 - `media_type`. Inline rules from `@media` blocks whose query lists this media type or `all`, e.g. `@media print` or `@media screen, print` for `print`. Queries with media features, such as `print and (min-width: 600px)`, never apply. An inlined block is not kept as an at-rule. Ignored when `keep_at_rules` is enabled and `style` tags are not inlined. `style` and `link` tags follow the same rule for their `media` attribute, matched against `screen` when this option is unset. Default: `None`
@@ -206,7 +207,7 @@ fn main() -> css_inline::Result<()> {
 - `keep_ids`. Keep `id` attributes in the output. When disabled, id selectors in kept `<style>` blocks and at-rules match nothing. Default: `true`
 - `keep_important`. Keep `!important` in declarations inlined from stylesheets. Default: `true`
 - `template_syntax`. Keep template code in these syntaxes as written, for HTML that a template engine renders after inlining. Presets: `Handlebars`, `Jinja` (also Django, Nunjucks, Twig, Liquid), `Erb` (also EJS), `Php`, `Blade`, `Freemarker`; `TemplateSyntax::custom(start, end)` for other delimiters. Default: none
-- `remove_unused_at_rules`. Remove rules that match no element from kept at-rules (`@media`, `@supports`, ...), along with blocks left empty. Needs `style_tags(TagHandling::InlineKeepUninlined)` or `keep_at_rules`. Matching ignores `:hover`, `::before` and similar. This also removes rules that target markup injected by an email client (e.g. Gmail's `u ~ div .x`). Default: `false`
+- `remove_unused_at_rules`. Remove rules that match no element from kept at-rules (`@media`, `@supports`, ...), along with blocks left empty. Needs `keep_at_rules`; with `keep_uninlined_css` use `UsedAtRules` or `Used` instead. Matching ignores `:hover`, `::before` and similar. This also removes rules that target markup injected by an email client (e.g. Gmail's `u ~ div .x`). Default: `false`
 
 The HTML parser moves text out of tables and reads `<` as the start of a tag, so template code breaks unless you list its syntax:
 
@@ -372,7 +373,7 @@ async fn main() -> css_inline::Result<()> {
     let inlined = css_inline::inline_async(HTML).await?;
     // Or with a configured inliner
     let inliner = css_inline::CssInliner::options()
-        .style_tags(css_inline::TagHandling::InlineKeep)
+        .keep_uninlined_css(css_inline::KeepUninlinedCss::AtRules)
         .build();
     let inlined = inliner.inline_async(HTML).await?;
     Ok(())
@@ -468,7 +469,8 @@ Without file arguments, `css-inline` reads stdin and writes to stdout: `cat emai
 
 Key flags:
 
-- `--style-tags <VALUE>`, `--link-tags <VALUE>`: what happens to `style` and `link` tags and their CSS: `keep`, `remove`, `inline` (default), `inline_keep` or `inline_keep_uninlined`
+- `--style-tags <VALUE>`, `--link-tags <VALUE>`: what happens to `style` and `link` tags and their CSS: `keep`, `remove` or `inline` (default)
+- `--keep-uninlined-css <VALUE>`: which CSS that was not inlined stays in the output: `none` (default), `at_rules`, `used_at_rules`, `all` or `used`
 - `--base-url`: base URL for relative stylesheet links
 - `--extra-css-file <PATH>`: inline extra CSS from a file (repeatable)
 - `--media-type <TYPE>`: inline rules from `@media` blocks that apply to the media type, e.g. `print`

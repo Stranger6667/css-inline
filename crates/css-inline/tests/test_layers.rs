@@ -670,7 +670,6 @@ fn leftover_layers_ignore_dropped_fragment_css() {
 }
 
 #[test_case(TagHandling::Keep)]
-#[test_case(TagHandling::InlineKeep)]
 fn leftover_layers_of_style_tags_kept_as_written_ignore_extra_css(handling: TagHandling) {
     let inlined = CssInliner::options()
         .style_tags(handling)

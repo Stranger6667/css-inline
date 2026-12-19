@@ -113,6 +113,17 @@ fn tag_handling(name: Option<String>) -> PhpResult<Option<css_inline::TagHandlin
     .transpose()
 }
 
+/// Which CSS that was not inlined stays in the output, from its name.
+fn keep_uninlined_css(name: Option<String>) -> PhpResult<Option<css_inline::KeepUninlinedCss>> {
+    name.map(|name| {
+        name.parse()
+            .map_err(|error: css_inline::ParseKeepUninlinedCssError| {
+                value_error(&error.to_string())
+            })
+    })
+    .transpose()
+}
+
 fn from_url_error(error: url::ParseError) -> PhpException {
     PhpException::from_class::<InvalidUrlError>(error.to_string())
 }
@@ -167,6 +178,7 @@ impl CssInliner {
         templateDelimiters = None,
         styleTags = None,
         linkTags = None,
+        keepUninlinedCss = None,
     ))]
     #[php(optional = inlineStyleTags)]
     #[allow(clippy::too_many_arguments)]
@@ -196,6 +208,7 @@ impl CssInliner {
         templateDelimiters: Option<Vec<Vec<String>>>,
         styleTags: Option<String>,
         linkTags: Option<String>,
+        keepUninlinedCss: Option<String>,
     ) -> PhpResult<CssInliner> {
         if preallocateNodeCapacity < 0 {
             return Err(value_error(
@@ -250,6 +263,9 @@ impl CssInliner {
         }
         if let Some(handling) = tag_handling(linkTags)? {
             options = options.link_tags(handling);
+        }
+        if let Some(kept) = keep_uninlined_css(keepUninlinedCss)? {
+            options = options.keep_uninlined_css(kept);
         }
 
         Ok(CssInliner {

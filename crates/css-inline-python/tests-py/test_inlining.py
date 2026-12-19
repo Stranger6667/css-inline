@@ -497,8 +497,6 @@ TAG_HANDLING_LINK = '<link rel="stylesheet" href="missing.css">'
         ("keep", TAG_HANDLING_STYLE, "<h1>T</h1>"),
         ("remove", "", "<h1>T</h1>"),
         ("inline", "", '<h1 style="color: blue;">T</h1>'),
-        ("inline_keep", TAG_HANDLING_STYLE, '<h1 style="color: blue;">T</h1>'),
-        ("inline_keep_uninlined", "<style>h1:hover { color: red; }</style>", '<h1 style="color: blue;">T</h1>'),
     ],
 )
 def test_style_tags(value, head, body):
@@ -515,16 +513,51 @@ def test_link_tags(value, head):
 
 @pytest.mark.parametrize("option", ["style_tags", "link_tags"])
 def test_unknown_tag_handling(option):
-    with pytest.raises(ValueError, match="unknown tag handling `drop`, expected one of: keep, remove, inline"):
-        css_inline.CSSInliner(**{option: "drop"})
+    with pytest.raises(ValueError, match="unknown tag handling `inline_keep`, expected one of: keep, remove, inline$"):
+        css_inline.CSSInliner(**{option: "inline_keep"})
+
+
+KEEP_UNINLINED_CSS_STYLE = (
+    "<style>h1 { color: blue; } h1:hover { color: red; } .unused { color: red; } "
+    "@media (max-width: 600px) { h1 { color: red; } .unused { color: red; } }</style>"
+)
+KEEP_UNINLINED_CSS_HTML = f"<html><head>{KEEP_UNINLINED_CSS_STYLE}</head><body><h1>T</h1></body></html>"
+
+
+@pytest.mark.parametrize(
+    ("value", "head"),
+    [
+        ("none", ""),
+        ("at_rules", "<style>@media (max-width: 600px) { h1 { color: red; } .unused { color: red; } }</style>"),
+        ("used_at_rules", "<style>@media (max-width: 600px) { h1 { color: red; } }</style>"),
+        (
+            "all",
+            "<style>h1:hover { color: red; }\n.unused { color: red; }\n"
+            "@media (max-width: 600px) { h1 { color: red; } .unused { color: red; } }</style>",
+        ),
+        ("used", "<style>h1:hover { color: red; }\n@media (max-width: 600px) { h1 { color: red; } }</style>"),
+    ],
+)
+def test_keep_uninlined_css(value, head):
+    expected = f'<html><head>{head}</head><body><h1 style="color: blue;">T</h1></body></html>'
+    assert css_inline.inline(KEEP_UNINLINED_CSS_HTML, keep_uninlined_css=value) == expected
+    assert css_inline.CSSInliner(keep_uninlined_css=value).inline(KEEP_UNINLINED_CSS_HTML) == expected
+
+
+def test_unknown_keep_uninlined_css():
+    with pytest.raises(
+        ValueError,
+        match="unknown keep_uninlined_css value `some`, expected one of: none, at_rules, used_at_rules, all, used",
+    ):
+        css_inline.CSSInliner(keep_uninlined_css="some")
 
 
 @pytest.mark.parametrize(
     ("kwargs", "equivalent"),
     [
         ({"inline_style_tags": False}, {"style_tags": "remove"}),
-        ({"keep_style_tags": True}, {"style_tags": "inline_keep"}),
-        ({"remove_inlined_selectors": True}, {"style_tags": "inline_keep_uninlined"}),
+        ({"inline_style_tags": False, "keep_style_tags": True}, {"style_tags": "keep"}),
+        ({"remove_inlined_selectors": True}, {"keep_uninlined_css": "all"}),
         ({"load_remote_stylesheets": False}, {"link_tags": "remove"}),
         ({"load_remote_stylesheets": False, "keep_link_tags": True}, {"link_tags": "keep"}),
     ],

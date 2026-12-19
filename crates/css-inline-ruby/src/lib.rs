@@ -103,6 +103,8 @@ struct Options {
     style_tags: Option<rust_inline::TagHandling>,
     /// What happens to `<link>` tags and their CSS.
     link_tags: Option<rust_inline::TagHandling>,
+    /// Which CSS that was not inlined stays in the output.
+    keep_uninlined_css: Option<rust_inline::KeepUninlinedCss>,
 }
 
 /// Names of the `Options` fields.
@@ -132,6 +134,7 @@ const OPTION_NAMES: &[&str] = &[
     "template_delimiters",
     "style_tags",
     "link_tags",
+    "keep_uninlined_css",
 ];
 
 fn check_option_names(ruby: &Ruby, hash: RHash, allowed: &[&str]) -> RubyResult<()> {
@@ -202,6 +205,22 @@ fn tag_handling(
         .transpose()
 }
 
+/// Which CSS that was not inlined stays in the output, from its name.
+fn keep_uninlined_css(
+    ruby: &Ruby,
+    hash: RHash,
+) -> RubyResult<Option<rust_inline::KeepUninlinedCss>> {
+    hash.aref::<_, Option<String>>(ruby.to_symbol("keep_uninlined_css"))?
+        .map(|value| {
+            value
+                .parse()
+                .map_err(|error: rust_inline::ParseKeepUninlinedCssError| {
+                    magnus::Error::new(ruby.exception_arg_error(), error.to_string())
+                })
+        })
+        .transpose()
+}
+
 impl TryConvert for Options {
     fn try_convert(v: Value) -> Result<Self, magnus::Error> {
         let h = RHash::try_convert(v)?;
@@ -234,6 +253,7 @@ impl TryConvert for Options {
             template_syntax: template_syntax(&ruby, h)?,
             style_tags: tag_handling(&ruby, h, "style_tags")?,
             link_tags: tag_handling(&ruby, h, "link_tags")?,
+            keep_uninlined_css: keep_uninlined_css(&ruby, h)?,
         })
     }
 }
@@ -263,7 +283,7 @@ fn parse_options<Req>(
         ),
         (
             kwargs.remove_inlined_selectors.is_some(),
-            "`remove_inlined_selectors` is deprecated, use `style_tags`",
+            "`remove_inlined_selectors` is deprecated, use `keep_uninlined_css`",
         ),
         (
             kwargs.keep_link_tags.is_some(),
@@ -319,6 +339,9 @@ fn parse_options<Req>(
     }
     if let Some(handling) = kwargs.link_tags {
         options = options.link_tags(handling);
+    }
+    if let Some(kept) = kwargs.keep_uninlined_css {
+        options = options.keep_uninlined_css(kept);
     }
     Ok(options)
 }

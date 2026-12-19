@@ -94,7 +94,7 @@ final class CssInliner
      * @param string|null $extraCss Additional CSS to inline
      * @param int $preallocateNodeCapacity Pre-allocate capacity for HTML nodes
      * @param StylesheetCache|null $cache Cache for external stylesheets
-     * @param bool $removeInlinedSelectors @deprecated Use $styleTags. Remove selectors that were successfully inlined from style blocks
+     * @param bool $removeInlinedSelectors @deprecated Use $keepUninlinedCss. Remove selectors that were successfully inlined from style blocks
      * @param bool $cssToAttributes Add HTML attributes that repeat inlined CSS, such as bgcolor and align, for email clients that ignore it
      * @param bool $applyWidthAttributes @deprecated Use $cssToAttributes. Add width HTML attributes from CSS width properties on supported elements
      * @param bool $applyHeightAttributes @deprecated Use $cssToAttributes. Add height HTML attributes from CSS height properties on supported elements
@@ -107,8 +107,9 @@ final class CssInliner
      * @param string|null $rewriteUrlsAgainst Rewrite relative URLs to absolute ones against this base
      * @param list<string>|null $templateSyntax Keep template code in these syntaxes as written: handlebars, jinja, erb, php, blade or freemarker
      * @param list<array{string, string}>|null $templateDelimiters Keep template code between these start and end delimiters as written
-     * @param 'keep'|'remove'|'inline'|'inline_keep'|'inline_keep_uninlined'|null $styleTags What happens to style tags and their CSS: keep, remove, inline (default), inline_keep, or inline_keep_uninlined to keep only the rules that cannot be inlined, such as :hover or @media
-     * @param 'keep'|'remove'|'inline'|'inline_keep'|'inline_keep_uninlined'|null $linkTags What happens to link tags and their CSS, with the same values as $styleTags
+     * @param 'keep'|'remove'|'inline'|null $styleTags What happens to style tags and their CSS: keep, remove or inline (default)
+     * @param 'keep'|'remove'|'inline'|null $linkTags What happens to link tags and their CSS, with the same values as $styleTags
+     * @param 'none'|'at_rules'|'used_at_rules'|'all'|'used'|null $keepUninlinedCss Which CSS that was not inlined stays in the output: none (default), at_rules, used_at_rules, all or used
      */
     public function __construct(
         bool $inlineStyleTags = true,
@@ -136,6 +137,7 @@ final class CssInliner
         ?array $templateDelimiters = null,
         ?string $styleTags = null,
         ?string $linkTags = null,
+        ?string $keepUninlinedCss = null,
     ) {}
 
     /**

@@ -143,6 +143,26 @@ RSpec.describe CSSInline::Rails do
       expect(described_class.inline(html)).to include("@media (max-width: 600px)")
     end
 
+    it "keeps media queries in their style tag by default" do
+      html = sample_html.sub("<style>", '<style id="email">').sub("</style>", "@media (max-width: 600px) { h1 { color: blue; } }</style>")
+
+      expect(described_class.inline(html)).to include('<style id="email">@media (max-width: 600px) { h1 { color: blue; } }</style>')
+    end
+
+    it "passes keep_uninlined_css through to css_inline" do
+      described_class.config[:inline_options] = {keep_uninlined_css: "all"}
+      html = sample_html.sub("</style>", "h1:hover { color: blue; }</style>")
+
+      expect(described_class.inline(html)).to include("<style>h1:hover { color: blue; }</style>")
+    end
+
+    it "drops media queries with keep_uninlined_css: none" do
+      described_class.config[:inline_options] = {keep_uninlined_css: "none"}
+      html = sample_html.sub("</style>", "@media (max-width: 600px) { h1 { color: blue; } }</style>")
+
+      expect(described_class.inline(html)).not_to include("@media")
+    end
+
     it "drops media queries with keep_at_rules: false" do
       described_class.config[:inline_options] = {keep_at_rules: false}
       html = sample_html.sub("</style>", "@media (max-width: 600px) { h1 { color: blue; } }</style>")
@@ -206,6 +226,39 @@ RSpec.describe CSSInline::Rails do
 
       expect { described_class.inline(linked_html("https://fonts.example.com/font.css")) }
         .not_to output(/deprecated/).to_stderr
+    end
+
+    [nil, "inline"].each do |value|
+      it "inlines linked stylesheets and removes their link tags with link_tags: #{value.inspect}" do
+        described_class.config[:inline_options] = {link_tags: value}.compact
+        described_class.config[:strategies] = [RecordingStrategy.new("h1 { color: blue; }")]
+
+        result = described_class.inline(linked_html("/assets/a.css"))
+
+        expect(result).to include('<h1 style="color: blue;">')
+        expect(result).not_to include("<link")
+      end
+    end
+
+    {"keep" => true, "remove" => false}.each do |value, kept|
+      it "does not inline linked stylesheets with link_tags: #{value}" do
+        strategy = RecordingStrategy.new("h1 { color: blue; }")
+        described_class.config[:inline_options] = {link_tags: value}
+        described_class.config[:strategies] = [strategy]
+
+        result = described_class.inline(linked_html("/assets/a.css"))
+
+        expect(strategy.urls).to be_empty
+        expect(result).not_to include("color: blue;")
+        expect(result.include?('<link rel="stylesheet" href="/assets/a.css">')).to eq(kept)
+      end
+    end
+
+    it "rejects an unknown link_tags value" do
+      described_class.config[:inline_options] = {link_tags: "inline_keep"}
+
+      expect { described_class.inline(sample_html) }
+        .to raise_error(ArgumentError, "unknown tag handling `inline_keep`, expected one of: keep, remove, inline")
     end
 
     it "keeps link tags with keep_link_tags: true" do
