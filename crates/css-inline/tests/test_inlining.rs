@@ -5932,6 +5932,20 @@ fn keep_uninlined_css_with_pruned_at_rules(css: &str, head: &str) {
 #[test_case(KeepUninlinedCss::All, "h1, .unused, p:focus { color: red; }", ".unused, p:focus { color: red; }"; "selector list")]
 #[test_case(KeepUninlinedCss::Used, "h1, .unused, p:focus { color: red; }", "p:focus { color: red; }"; "selector list without unused selectors")]
 #[test_case(KeepUninlinedCss::All, ".unused { *zoom: 1; } .empty {}", ""; "rules without declarations")]
+#[test_case(KeepUninlinedCss::All, "h1:hover { color: red", "h1:hover { color: red; }"; "block cut off by the end of the stylesheet")]
+#[test_case(KeepUninlinedCss::All, "h1:hover { content: 'a\nb'; background: url(a.png) }", "h1:hover { content: 'a\nb'; background: url(a.png) }"; "string after an invalid string")]
+#[test_case(KeepUninlinedCss::All, "h1:hover { content: 'abc", "h1:hover { content: 'abc"; "string cut off by the end of the stylesheet")]
+#[test_case(KeepUninlinedCss::All, "h1:hover { content: 'abc\n; color: red }", "h1:hover { content: 'abc\n; color: red; }"; "string ended by a newline")]
+#[test_case(KeepUninlinedCss::All, "h1:hover { content: 'abc\n}", "h1:hover { content: 'abc\n; }"; "string ended by a newline at the end of the block")]
+#[test_case(KeepUninlinedCss::All, "h1:hover { content: 'abc\\", "h1:hover { content: 'abc\\"; "escape cut off by the end of the stylesheet")]
+#[test_case(KeepUninlinedCss::All, "h1:hover { background: url(a.png", "h1:hover { background: url(a.png"; "url cut off by the end of the stylesheet")]
+#[test_case(KeepUninlinedCss::All, "h1:hover { background: url(a\"b.png", "h1:hover { background: url(a\"b.png"; "invalid url cut off by the end of the stylesheet")]
+#[test_case(KeepUninlinedCss::All, "h1:hover { width: calc(1px + 2px", "h1:hover { width: calc(1px + 2px"; "function cut off by the end of the stylesheet")]
+#[test_case(KeepUninlinedCss::All, "h1:hover { grid-area: [a", "h1:hover { grid-area: [a"; "brackets cut off by the end of the stylesheet")]
+#[test_case(KeepUninlinedCss::All, "h1:hover { color: red /* a", "h1:hover { color: red /* a"; "comment cut off by the end of the stylesheet")]
+#[test_case(KeepUninlinedCss::Used, "h1, p:focus { content: 'abc", "p:focus { content: 'abc"; "string cut off in a selector list")]
+#[test_case(KeepUninlinedCss::All, "@layer x { h1:hover { content: 'abc", "@layer x {\nh1:hover { content: 'abc"; "string cut off in a layer")]
+#[test_case(KeepUninlinedCss::All, "@layer x { h1:hover { color: red", "@layer x {\nh1:hover { color: red; }\n}"; "block cut off in a layer")]
 fn keep_uninlined_css_rules_text(leftover: KeepUninlinedCss, css: &str, kept: &str) {
     let head = if kept.is_empty() {
         String::new()
