@@ -5745,6 +5745,8 @@ fn leftover_css_does_not_change_style_tags_kept_as_written(handling: TagHandling
 #[test_case("@import url(\"a.css\"); h1 { color: blue; } @font-face { font-family: x; }", Some("@import url(\"a.css\");\n@font-face { font-family: x; }"); "one rule per line")]
 #[test_case("@media print { h1 { color: red; } } /* a */ @media screen { h1 { color: red; } } /* b */", Some("@media print { h1 { color: red; } }\n@media screen { h1 { color: red; } }"); "comments between rules")]
 #[test_case("@media print { /* a */ h1 { color: red; } }", Some("@media print { /* a */ h1 { color: red; } }"); "comment inside a rule")]
+#[test_case("@media print { h1 { color: red; } } @import \"a.css\"", Some("@media print { h1 { color: red; } }\n@import \"a.css\""); "rule cut off by the end of the stylesheet")]
+#[test_case("@media print;", Some("@media print;"); "conditional rule without a block")]
 fn leftover_css_at_rules_text(css: &str, kept: Option<&str>) {
     let head = kept.map_or(String::new(), |kept| format!("<style>{kept}</style>"));
     let inlined = with_leftover_css(
@@ -5752,6 +5754,23 @@ fn leftover_css_at_rules_text(css: &str, kept: Option<&str>) {
         &format!("<style>{css}</style>"),
         "<p>a</p>",
     );
+    assert_eq!(
+        inlined.split("<body>").next().unwrap(),
+        format!("<html><head>{head}</head>")
+    );
+}
+
+#[test_case("@media print { .unused { color: red; } } @font-face { font-family: x; }", "<style>@font-face { font-family: x; }</style>"; "rule left empty")]
+#[test_case("@media print { .unused { color: red; } }", ""; "only rule left empty")]
+fn leftover_css_with_pruned_at_rules(css: &str, head: &str) {
+    let inlined = CssInliner::options()
+        .leftover_css(LeftoverCss::AtRules)
+        .remove_unused_at_rules(true)
+        .build()
+        .inline(&format!(
+            "<html><head><style>{css}</style></head><body><p>a</p></body></html>"
+        ))
+        .unwrap();
     assert_eq!(
         inlined.split("<body>").next().unwrap(),
         format!("<html><head>{head}</head>")
