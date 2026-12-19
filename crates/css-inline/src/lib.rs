@@ -50,7 +50,7 @@ use std::{
     ops::Range,
     sync::{Arc, OnceLock},
 };
-pub use tags::{LeftoverCss, ParseLeftoverCssError, ParseTagHandlingError, TagHandling};
+pub use tags::{KeepUninlinedCss, ParseKeepUninlinedCssError, ParseTagHandlingError, TagHandling};
 
 use html::{
     contains_var, AttributeConversions, CssVariables, Document, HeadStyle, InliningMode, NodeData,
@@ -182,7 +182,7 @@ pub struct InlineOptions<'a> {
     /// What happens to `<link rel="stylesheet">` tags, overriding the deprecated options for them.
     link_tags: Option<TagHandling>,
     /// Which CSS that was not inlined stays in the output.
-    leftover_css: Option<LeftoverCss>,
+    keep_uninlined_css: Option<KeepUninlinedCss>,
 }
 
 impl std::fmt::Debug for InlineOptions<'_> {
@@ -215,6 +215,7 @@ impl std::fmt::Debug for InlineOptions<'_> {
             .field("template_syntax", &self.template_syntax)
             .field("style_tags", &self.style_tags)
             .field("link_tags", &self.link_tags)
+            .field("keep_uninlined_css", &self.keep_uninlined_css)
             .finish_non_exhaustive()
     }
 }
@@ -450,6 +451,16 @@ impl<'a, 'i> KeptCss<'a, 'i> {
         }
         out
     }
+}
+
+/// Whether `selector` without its dynamic pseudo-classes and pseudo-elements matches no element.
+/// `false` when that cannot be decided.
+fn matches_nothing(document: &Document<'_>, selector: &str, caches: &mut SelectorCaches) -> bool {
+    parser::without_dynamic_pseudos(selector).is_some_and(|selector| {
+        document
+            .select(&selector, caches)
+            .is_ok_and(|mut matching| matching.next().is_none())
+    })
 }
 
 /// Find which chunk contains the given byte offset.
@@ -1031,10 +1042,11 @@ impl<'a> InlineOptions<'a> {
 
     /// Which CSS that was not inlined stays in the output. Inlined `<style>` tags keep theirs in
     /// place and are removed when nothing is left. Inlined `<link>` tags and `extra_css` keep
-    /// theirs in a new `<style>` at the end of `<head>`, which fragments do not get.
+    /// theirs in a new `<style>` at the end of `<head>`, which fragments do not get. Tags kept as
+    /// written are not changed.
     #[must_use]
-    pub fn leftover_css(mut self, leftover: LeftoverCss) -> Self {
-        self.leftover_css = Some(leftover);
+    pub fn keep_uninlined_css(mut self, kept: KeepUninlinedCss) -> Self {
+        self.keep_uninlined_css = Some(kept);
         self
     }
 
@@ -1075,7 +1087,7 @@ impl Default for InlineOptions<'_> {
             template_syntax: Vec::new(),
             style_tags: None,
             link_tags: None,
-            leftover_css: None,
+            keep_uninlined_css: None,
         }
     }
 }
@@ -1162,9 +1174,9 @@ impl<'a> CssInliner<'a> {
             keep_other_media_links = options.keep_at_rules || kept_rules.links;
         }
         let mut keep_other_media_styles = options.keep_at_rules || kept_rules.styles;
-        if let Some(leftover) = options.leftover_css {
-            let keeps = leftover != LeftoverCss::None;
-            // `leftover_css` replaces `keep_at_rules`.
+        if let Some(leftover) = options.keep_uninlined_css {
+            let keeps = leftover != KeepUninlinedCss::None;
+            // `keep_uninlined_css` replaces `keep_at_rules`.
             options.keep_at_rules = false;
             let inlines_styles = options.inline_style_tags
                 && (!options.keep_style_tags || options.remove_inlined_selectors);
@@ -1481,7 +1493,7 @@ impl<'a> CssInliner<'a> {
         let styles_end = css_buffer.raw.len();
         // Leftovers without a tag of their own go to `<head>`, which fragments do not have.
         let keeps_detached =
-            self.options.leftover_css.is_none() || matches!(mode, InliningMode::Document);
+            self.options.keep_uninlined_css.is_none() || matches!(mode, InliningMode::Document);
         let keeps_links = self.kept_rules.links && keeps_detached;
         let keeps_extra_css = self.kept_rules.extra_css && keeps_detached;
         if self.options.load_remote_stylesheets {
@@ -1714,9 +1726,10 @@ impl<'a> CssInliner<'a> {
                 // Which means that they will fall into this category and will be ignored
             }
         }
-        if let (Some(state), Some(leftover)) =
-            (selector_cleanup_state.as_mut(), self.options.leftover_css)
-        {
+        if let (Some(state), Some(leftover)) = (
+            selector_cleanup_state.as_mut(),
+            self.options.keep_uninlined_css,
+        ) {
             let SelectorCleanupState { chunks, usages } = state;
             // Only usages that are kept as leftovers mark their layers as kept.
             usages.retain(|usage| {
@@ -1726,26 +1739,23 @@ impl<'a> CssInliner<'a> {
                 let (start, end) = usage.declarations;
                 start < end
                     && match leftover {
-                        LeftoverCss::All => true,
-                        LeftoverCss::NonInlinable => {
-                            let selector = usage.selector.trim();
-                            // Rules without dynamic pseudos that the engine evaluated match nothing
-                            !matches!(
-                                parser::without_dynamic_pseudos(selector),
-                                Some(Cow::Borrowed(_))
-                            ) || document.select(selector, &mut caches).is_err()
+                        KeepUninlinedCss::All => true,
+                        KeepUninlinedCss::Used => {
+                            !matches_nothing(&document, usage.selector.trim(), &mut caches)
                         }
-                        LeftoverCss::None | LeftoverCss::AtRules => false,
+                        KeepUninlinedCss::None
+                        | KeepUninlinedCss::AtRules
+                        | KeepUninlinedCss::UsedAtRules => false,
                     }
             });
         }
         let mut head_style = None;
         if self.options.keep_at_rules || selector_cleanup_state.is_some() {
             let mut rewritten = FxHashMap::default();
-            // `leftover_css` writes the `@`-rules it keeps as their source text.
+            // `keep_uninlined_css` writes the `@`-rules it keeps as their source text.
             let leftover_chunks = selector_cleanup_state
                 .as_ref()
-                .filter(|_| self.options.leftover_css.is_some())
+                .filter(|_| self.options.keep_uninlined_css.is_some())
                 .map_or(&[][..], |state| state.chunks.as_slice());
             let chunk_of = |start: usize| {
                 find_chunk_index(leftover_chunks, start).map(|index| &leftover_chunks[index])
@@ -1758,14 +1768,12 @@ impl<'a> CssInliner<'a> {
                     }
                 }
             }
-            if self.options.remove_unused_at_rules {
-                let mut unused = |selector: &str| {
-                    parser::without_dynamic_pseudos(selector).is_some_and(|selector| {
-                        document
-                            .select(&selector, &mut caches)
-                            .is_ok_and(|mut matching| matching.next().is_none())
-                    })
-                };
+            let removes_unused_css = matches!(
+                self.options.keep_uninlined_css,
+                Some(KeepUninlinedCss::UsedAtRules | KeepUninlinedCss::Used)
+            );
+            if self.options.remove_unused_at_rules || removes_unused_css {
+                let mut unused = |selector: &str| matches_nothing(&document, selector, &mut caches);
                 // `<style>` tags kept as written keep their `@`-rules as written too.
                 let from = if self.options.keep_style_tags && !rewrite_styles {
                     styles_end
@@ -1774,7 +1782,10 @@ impl<'a> CssInliner<'a> {
                 };
                 for span in &spans {
                     if let Span::AtRule { range, .. } = span {
-                        if range.start < from {
+                        let pruned = (self.options.remove_unused_at_rules && range.start >= from)
+                            || (removes_unused_css
+                                && chunk_of(range.start).is_some_and(|chunk| chunk.keeps_rules));
+                        if !pruned {
                             continue;
                         }
                         let source = rewritten
@@ -1812,7 +1823,7 @@ impl<'a> CssInliner<'a> {
                 selector_cleanup_state.as_ref(),
                 if !self.options.keep_style_tags || rewrite_styles {
                     0
-                } else if self.options.leftover_css.is_some() {
+                } else if self.options.keep_uninlined_css.is_some() {
                     styles_end
                 } else {
                     usize::MAX
@@ -1825,7 +1836,7 @@ impl<'a> CssInliner<'a> {
                 .unwrap_or_default();
             if let Some(state) = selector_cleanup_state
                 .as_ref()
-                .filter(|_| self.options.leftover_css.is_some())
+                .filter(|_| self.options.keep_uninlined_css.is_some())
             {
                 head_style =
                     head_leftovers(state, &mut leftovers, &kept, &spans).map(HeadStyle::Last);
@@ -1843,7 +1854,7 @@ impl<'a> CssInliner<'a> {
                         .collect()
                 })
                 .unwrap_or_default();
-            if self.options.leftover_css.is_none()
+            if self.options.keep_uninlined_css.is_none()
                 && (self.options.keep_at_rules || track_selector_cleanup)
             {
                 // `<style>` `@`-rules stay in their blocks when the blocks are kept or rewritten;
