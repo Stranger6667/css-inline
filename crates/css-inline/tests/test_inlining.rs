@@ -5465,8 +5465,6 @@ fn style_tags_with_deprecated_options(handling: TagHandling) -> InlineOptions<'s
         TagHandling::Keep => options.inline_style_tags(false).keep_style_tags(true),
         TagHandling::Remove => options.inline_style_tags(false),
         TagHandling::Inline => options,
-        TagHandling::InlineKeep => options.keep_style_tags(true),
-        TagHandling::InlineKeepUninlined => options.remove_inlined_selectors(true),
         _ => unreachable!(),
     }
 }
@@ -5478,19 +5476,12 @@ fn link_tags_with_deprecated_options(handling: TagHandling) -> InlineOptions<'st
         TagHandling::Keep => options.load_remote_stylesheets(false).keep_link_tags(true),
         TagHandling::Remove => options.load_remote_stylesheets(false),
         TagHandling::Inline => options,
-        TagHandling::InlineKeep => options.keep_link_tags(true),
         _ => unreachable!(),
     }
 }
 
 #[test_matrix(
-    [
-        TagHandling::Keep,
-        TagHandling::Remove,
-        TagHandling::Inline,
-        TagHandling::InlineKeep,
-        TagHandling::InlineKeepUninlined
-    ],
+    [TagHandling::Keep, TagHandling::Remove, TagHandling::Inline],
     [STYLE_DOCUMENT, MARKED_STYLES_DOCUMENT, MEDIA_ATTRIBUTE_DOCUMENT, LINK_DOCUMENT],
     [false, true]
 )]
@@ -5513,12 +5504,7 @@ fn style_tags_match_deprecated_options(handling: TagHandling, html: &str, keep_a
 }
 
 #[test_matrix(
-    [
-        TagHandling::Keep,
-        TagHandling::Remove,
-        TagHandling::Inline,
-        TagHandling::InlineKeep
-    ],
+    [TagHandling::Keep, TagHandling::Remove, TagHandling::Inline],
     [STYLE_DOCUMENT, MEDIA_ATTRIBUTE_DOCUMENT, LINK_DOCUMENT, OTHER_MEDIA_LINK_DOCUMENT],
     [false, true]
 )]
@@ -5538,43 +5524,6 @@ fn link_tags_match_deprecated_options(handling: TagHandling, html: &str, keep_at
     .inline(html)
     .unwrap();
     assert_eq!(inlined, expected);
-}
-
-#[test_case(
-    TagHandling::Inline,
-    TagHandling::InlineKeepUninlined,
-    "<style>h1:hover { color: green; } @media print { h1 { color: black; } } </style>";
-    "rules left in link stylesheets only"
-)]
-#[test_case(
-    TagHandling::InlineKeepUninlined,
-    TagHandling::Inline,
-    "<style>p:hover { color: gray; } @media print { p { color: black; } } </style><style>h1:hover { color: red; }</style>";
-    "rules left in style tags and extra css only"
-)]
-#[test_case(
-    TagHandling::InlineKeepUninlined,
-    TagHandling::InlineKeepUninlined,
-    "<style>h1:hover { color: green; } @media print { h1 { color: black; } } p:hover { color: gray; } @media print { p { color: black; } } </style><style>h1:hover { color: red; }</style>";
-    "rules left in every stylesheet"
-)]
-fn rules_left_after_inlining_follow_their_tags(
-    style_tags: TagHandling,
-    link_tags: TagHandling,
-    head: &str,
-) {
-    let inliner = with_linked_stylesheet(
-        CssInliner::options()
-            .style_tags(style_tags)
-            .link_tags(link_tags),
-    )
-    .build();
-    assert_eq!(
-        inliner.inline(LINK_DOCUMENT).unwrap(),
-        format!(
-            r#"<html><head>{head}</head><body><h1 style="margin: 0;color: blue;">a</h1></body></html>"#
-        )
-    );
 }
 
 #[test_case(CssInliner::options().style_tags(TagHandling::Inline).keep_style_tags(true); "new option first")]
@@ -5604,31 +5553,13 @@ fn link_tags_override_deprecated_options(options: InlineOptions<'_>) {
 #[test_case("keep", Ok(TagHandling::Keep))]
 #[test_case("remove", Ok(TagHandling::Remove))]
 #[test_case("inline", Ok(TagHandling::Inline))]
-#[test_case("inline_keep", Ok(TagHandling::InlineKeep))]
-#[test_case("inline_keep_uninlined", Ok(TagHandling::InlineKeepUninlined))]
-#[test_case("inline-keep", Err("unknown tag handling `inline-keep`, expected one of: keep, remove, inline, inline_keep, inline_keep_uninlined".to_string()))]
+#[test_case("inline_keep", Err("unknown tag handling `inline_keep`, expected one of: keep, remove, inline".to_string()))]
 fn tag_handling_from_name(name: &str, expected: Result<TagHandling, String>) {
     assert_eq!(
         name.parse::<TagHandling>()
             .map_err(|error| error.to_string()),
         expected
     );
-}
-
-#[test]
-fn keep_at_rules_with_rules_left_in_link_stylesheets() {
-    let expected = CssInliner::options()
-        .keep_at_rules(true)
-        .build()
-        .inline(STYLE_DOCUMENT)
-        .unwrap();
-    let inlined = CssInliner::options()
-        .keep_at_rules(true)
-        .link_tags(TagHandling::InlineKeepUninlined)
-        .build()
-        .inline(STYLE_DOCUMENT)
-        .unwrap();
-    assert_eq!(inlined, expected);
 }
 
 const LEFTOVER_CSS: &str = "h1 { color: blue; } a:hover { color: red; } .unused { margin: 0; } @media (max-width: 600px) { h1 { font-size: 10px; } }";
@@ -5717,7 +5648,6 @@ fn keep_uninlined_css_with_style_tags_for_other_media(leftover: KeepUninlinedCss
 }
 
 #[test_case(TagHandling::Keep, "<h1>a</h1>"; "keep")]
-#[test_case(TagHandling::InlineKeep, r#"<h1 style="color: blue;">a</h1>"#; "inline keep")]
 fn keep_uninlined_css_does_not_change_style_tags_kept_as_written(
     handling: TagHandling,
     body: &str,
@@ -6041,7 +5971,7 @@ fn keep_uninlined_css_with_link_tags_for_other_media(leftover: KeepUninlinedCss,
 fn keep_uninlined_css_does_not_change_link_tags_kept_as_written() {
     let inlined = CssInliner::options()
         .keep_uninlined_css(KeepUninlinedCss::All)
-        .link_tags(TagHandling::InlineKeep)
+        .link_tags(TagHandling::Keep)
         .resolver(Arc::new(Stylesheets(vec![("a.css", LEFTOVER_CSS)])))
         .build()
         .inline(&format!(
@@ -6051,7 +5981,7 @@ fn keep_uninlined_css_does_not_change_link_tags_kept_as_written() {
     assert_eq!(
         inlined,
         format!(
-            r#"<html><head><link rel="stylesheet" href="a.css"></head><body>{LEFTOVER_INLINED_BODY}</body></html>"#
+            r#"<html><head><link rel="stylesheet" href="a.css"></head><body>{LEFTOVER_BODY}</body></html>"#
         )
     );
 }
@@ -6186,7 +6116,7 @@ fn keep_uninlined_css_with_remove_unused_at_rules(used: bool, kept: &str) {
 
 #[test_matrix(
     [KeepUninlinedCss::UsedAtRules, KeepUninlinedCss::Used],
-    [(TagHandling::Keep, "<h1>a</h1>"), (TagHandling::InlineKeep, r#"<h1 style="color: blue;">a</h1>"#)]
+    [(TagHandling::Keep, "<h1>a</h1>")]
 )]
 fn keep_uninlined_css_used_does_not_change_style_tags_kept_as_written(
     kept: KeepUninlinedCss,
@@ -6225,7 +6155,7 @@ fn keep_uninlined_css_used_does_not_change_style_tags_marked_keep_or_for_other_m
 fn keep_uninlined_css_used_does_not_change_link_tags_kept_as_written(kept: KeepUninlinedCss) {
     let inlined = CssInliner::options()
         .keep_uninlined_css(kept)
-        .link_tags(TagHandling::InlineKeep)
+        .link_tags(TagHandling::Keep)
         .resolver(Arc::new(Stylesheets(vec![(
             "a.css",
             "h1 { color: blue; } .unused { margin: 0; } @media print { .unused { margin: 0; } }",
@@ -6235,7 +6165,7 @@ fn keep_uninlined_css_used_does_not_change_link_tags_kept_as_written(kept: KeepU
         .unwrap();
     assert_eq!(
         inlined,
-        r#"<html><head><link rel="stylesheet" href="a.css"></head><body><h1 style="color: blue;">a</h1></body></html>"#
+        r#"<html><head><link rel="stylesheet" href="a.css"></head><body><h1>a</h1></body></html>"#
     );
 }
 

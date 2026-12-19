@@ -34,16 +34,15 @@
         const optionControls = {
           styleTags: document.getElementById("css-inline-opt-style-tags"),
           linkTags: document.getElementById("css-inline-opt-link-tags"),
-          keepAtRules: document.getElementById("css-inline-opt-keep-at-rules"),
+          keepUninlinedCss: document.getElementById(
+            "css-inline-opt-keep-uninlined-css",
+          ),
           minifyCss: document.getElementById("css-inline-opt-minify-css"),
           cssToAttributes: document.getElementById(
             "css-inline-opt-css-to-attributes",
           ),
           resolveCssVariables: document.getElementById(
             "css-inline-opt-resolve-css-variables",
-          ),
-          removeUnusedAtRules: document.getElementById(
-            "css-inline-opt-remove-unused-at-rules",
           ),
           keepClasses: document.getElementById("css-inline-opt-keep-classes"),
           mediaType: document.getElementById("css-inline-opt-media-type"),
@@ -52,9 +51,6 @@
 
         const collectOptions = () => {
           const options = {
-            keepAtRules: optionControls.keepAtRules
-              ? optionControls.keepAtRules.checked
-              : false,
             minifyCss: optionControls.minifyCss
               ? optionControls.minifyCss.checked
               : false,
@@ -64,15 +60,12 @@
             resolveCssVariables: optionControls.resolveCssVariables
               ? optionControls.resolveCssVariables.checked
               : false,
-            removeUnusedAtRules: optionControls.removeUnusedAtRules
-              ? optionControls.removeUnusedAtRules.checked
-              : false,
             keepClasses: optionControls.keepClasses
               ? optionControls.keepClasses.checked
               : true,
           };
 
-          for (const name of ["styleTags", "linkTags"]) {
+          for (const name of ["styleTags", "linkTags", "keepUninlinedCss"]) {
             if (optionControls[name]) {
               options[name] = optionControls[name].value;
             }
@@ -264,11 +257,7 @@
                 >
                   <option value="keep">Keep, do not inline</option>
                   <option value="remove">Remove, do not inline</option>
-                  <option value="inline" selected>Inline and remove</option>
-                  <option value="inline_keep">Inline and keep</option>
-                  <option value="inline_keep_uninlined">
-                    Inline and keep rules that cannot be inlined
-                  </option>
+                  <option value="inline" selected>Inline</option>
                 </select>
               </label>
               <label
@@ -276,34 +265,38 @@
                 for="css-inline-opt-link-tags"
                 ><strong>Link tags</strong>
                 <span class="mt-1 block text-xs text-gray-500"
-                  >What happens to link tags and their CSS. Loading stylesheets
-                  is not supported here.</span
+                  >What happens to link tags. Loading stylesheets is not
+                  supported here.</span
                 >
                 <select
                   id="css-inline-opt-link-tags"
                   class="mt-2 w-full rounded-md border border-gray-200 bg-gray-50 p-2 text-gray-900 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 sm:text-sm"
                 >
-                  <option value="keep">Keep, do not inline</option>
-                  <option value="remove">Remove, do not inline</option>
-                  <option value="inline" selected>Inline and remove</option>
-                  <option value="inline_keep">Inline and keep</option>
-                  <option value="inline_keep_uninlined">
-                    Inline and keep rules that cannot be inlined
-                  </option>
+                  <option value="keep" selected>Keep</option>
+                  <option value="remove">Remove</option>
                 </select>
               </label>
-              <label class="flex items-start gap-3 text-sm text-gray-900">
-                <input
-                  id="css-inline-opt-keep-at-rules"
-                  type="checkbox"
-                  class="mt-1 h-4 w-4 shrink-0 rounded border-gray-300 accent-indigo-600 focus:ring-indigo-600"
-                />
-                <span>
-                  <strong>Keep media/@rules</strong>
-                  <span class="block text-xs text-gray-500"
-                    >Preserve media queries and other at-rules.</span
-                  >
-                </span>
+              <label
+                class="block text-sm text-gray-900"
+                for="css-inline-opt-keep-uninlined-css"
+                ><strong>Keep uninlined CSS</strong>
+                <span class="mt-1 block text-xs text-gray-500"
+                  >Which CSS that was not inlined stays in the output.</span
+                >
+                <select
+                  id="css-inline-opt-keep-uninlined-css"
+                  class="mt-2 w-full rounded-md border border-gray-200 bg-gray-50 p-2 text-gray-900 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 sm:text-sm"
+                >
+                  <option value="none" selected>None</option>
+                  <option value="at_rules">At-rules, such as @media</option>
+                  <option value="used_at_rules">
+                    At-rules, without rules that match no element
+                  </option>
+                  <option value="all">All, such as :hover and @media</option>
+                  <option value="used">
+                    All, without rules that match no element
+                  </option>
+                </select>
               </label>
               <label class="flex items-start gap-3 text-sm text-gray-900">
                 <input
@@ -344,20 +337,6 @@
                   <span class="block text-xs text-gray-500"
                     >Replace var() references with their values and drop the --*
                     declarations.</span
-                  >
-                </span>
-              </label>
-              <label class="flex items-start gap-3 text-sm text-gray-900">
-                <input
-                  id="css-inline-opt-remove-unused-at-rules"
-                  type="checkbox"
-                  class="mt-1 h-4 w-4 shrink-0 rounded border-gray-300 accent-indigo-600 focus:ring-indigo-600"
-                />
-                <span>
-                  <strong>Remove unused at-rules</strong>
-                  <span class="block text-xs text-gray-500"
-                    >Drop rules inside kept at-rules that match no
-                    element.</span
                   >
                 </span>
               </label>
@@ -463,9 +442,9 @@
         </p>
         <h2 class="mt-6 text-xl font-semibold">Keeping media queries</h2>
         <p class="mt-2">
-          Media queries and :hover rules cannot be inlined. Turn on "Keep
-          media/@rules" to keep media queries in a style tag, or "Remove inlined
-          selectors" to keep every rule that could not be inlined.
+          Media queries and :hover rules cannot be inlined. Set "Keep uninlined
+          CSS" to "At-rules" to keep media queries in the style tag, or to "All"
+          to keep every rule that could not be inlined.
         </p>
         <h2 class="mt-6 text-xl font-semibold">Use it in your code</h2>
         <ul class="mt-2 list-disc pl-6">

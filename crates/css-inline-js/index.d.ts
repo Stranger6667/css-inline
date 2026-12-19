@@ -43,14 +43,15 @@ export declare function inlineMany(htmls: Array<string>, options?: InlineOptions
 export declare function inlineManyFragments(htmls: Array<string>, css: string, options?: InlineOptions | undefined | null): Array<string>
 
 export interface InlineOptions {
-  /**
-   * What happens to `<style>` tags and their CSS: `keep`, `remove`, `inline` (default),
-   * `inline_keep`, or `inline_keep_uninlined` to keep only the rules that cannot be inlined,
-   * such as `:hover` or `@media`.
-   */
-  styleTags?: 'keep' | 'remove' | 'inline' | 'inline_keep' | 'inline_keep_uninlined'
+  /** What happens to `<style>` tags and their CSS: `keep`, `remove` or `inline` (default). */
+  styleTags?: 'keep' | 'remove' | 'inline'
   /** What happens to `<link>` tags and their CSS, with the same values as `styleTags`. */
-  linkTags?: 'keep' | 'remove' | 'inline' | 'inline_keep' | 'inline_keep_uninlined'
+  linkTags?: 'keep' | 'remove' | 'inline'
+  /**
+   * Which CSS that was not inlined stays in the output: `none` (default), `at_rules`,
+   * `used_at_rules`, `all` or `used`.
+   */
+  keepUninlinedCss?: 'none' | 'at_rules' | 'used_at_rules' | 'all' | 'used'
   /**
    * Whether to inline CSS from "style" tags.
    *
@@ -94,7 +95,7 @@ export interface InlineOptions {
   /**
    * Remove selectors that were successfully inlined from inline `<style>` blocks.
    *
-   * @deprecated Use `styleTags`
+   * @deprecated Use `keepUninlinedCss: "all"`
    */
   removeInlinedSelectors?: boolean
   /**

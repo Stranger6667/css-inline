@@ -486,8 +486,6 @@ pub mod tests {
     #[test_case("keep", r#"<html><head><style>h1 { color: blue; } h1:hover { color: red; }</style></head><body><h1>T</h1></body></html>"#; "keep")]
     #[test_case("remove", "<html><head></head><body><h1>T</h1></body></html>"; "remove")]
     #[test_case("inline", r#"<html><head></head><body><h1 style="color: blue;">T</h1></body></html>"#; "inline")]
-    #[test_case("inline_keep", r#"<html><head><style>h1 { color: blue; } h1:hover { color: red; }</style></head><body><h1 style="color: blue;">T</h1></body></html>"#; "inline_keep")]
-    #[test_case("inline_keep_uninlined", r#"<html><head><style>h1:hover { color: red; }</style></head><body><h1 style="color: blue;">T</h1></body></html>"#; "inline_keep_uninlined")]
     fn style_tags(value: &str, expected: &str) {
         css_inline()
             .write_stdin(r#"<html><head><style>h1 { color: blue; } h1:hover { color: red; }</style></head><body><h1>T</h1></body></html>"#)
@@ -515,7 +513,29 @@ pub mod tests {
             .arg(format!("--{flag}=drop"))
             .assert()
             .code(2)
-            .stderr(format!("Failed to parse value 'drop' for flag '{flag}': unknown tag handling `drop`, expected one of: keep, remove, inline, inline_keep, inline_keep_uninlined\n"));
+            .stderr(format!("Failed to parse value 'drop' for flag '{flag}': unknown tag handling `drop`, expected one of: keep, remove, inline\n"));
+    }
+
+    #[test_case("none", r#"<html><head></head><body><h1 style="color: blue;">T</h1></body></html>"#; "none")]
+    #[test_case("at_rules", r#"<html><head><style>@media (max-width: 600px) { h1 { color: red; } .unused { color: red; } }</style></head><body><h1 style="color: blue;">T</h1></body></html>"#; "at_rules")]
+    #[test_case("used", r#"<html><head><style>h1:hover { color: red; }
+@media (max-width: 600px) { h1 { color: red; } }</style></head><body><h1 style="color: blue;">T</h1></body></html>"#; "used")]
+    fn keep_uninlined_css(value: &str, expected: &str) {
+        css_inline()
+            .write_stdin(r#"<html><head><style>h1 { color: blue; } h1:hover { color: red; } .unused { color: red; } @media (max-width: 600px) { h1 { color: red; } .unused { color: red; } }</style></head><body><h1>T</h1></body></html>"#)
+            .arg(format!("--keep-uninlined-css={value}"))
+            .assert()
+            .success()
+            .stdout(expected.to_string());
+    }
+
+    #[test]
+    fn unknown_keep_uninlined_css() {
+        css_inline()
+            .arg("--keep-uninlined-css=some")
+            .assert()
+            .code(2)
+            .stderr("Failed to parse value 'some' for flag 'keep-uninlined-css': unknown keep_uninlined_css value `some`, expected one of: none, at_rules, used_at_rules, all, used\n");
     }
 
     #[test]

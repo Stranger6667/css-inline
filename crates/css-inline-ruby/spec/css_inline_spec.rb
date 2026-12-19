@@ -357,9 +357,7 @@ h2 { color: red; }
   {
     'keep' => [tag_handling_style, '<h1>T</h1>'],
     'remove' => ['', '<h1>T</h1>'],
-    'inline' => ['', inlined_h1],
-    'inline_keep' => [tag_handling_style, inlined_h1],
-    'inline_keep_uninlined' => ['<style>h1:hover { color: red; }</style>', inlined_h1]
+    'inline' => ['', inlined_h1]
   }.each do |value, (head, body)|
     it "Handles style tags with #{value}" do
       expected = "<html><head>#{head}</head><body>#{body}</body></html>"
@@ -377,14 +375,37 @@ h2 { color: red; }
 
   %w[style_tags link_tags].each do |name|
     it "Rejects an unknown #{name} value" do
-      expect { CSSInline::CSSInliner.new(name.to_sym => 'drop') }.to raise_error(ArgumentError, 'unknown tag handling `drop`, expected one of: keep, remove, inline, inline_keep, inline_keep_uninlined')
+      expect { CSSInline::CSSInliner.new(name.to_sym => 'drop') }.to raise_error(ArgumentError, 'unknown tag handling `drop`, expected one of: keep, remove, inline')
     end
+  end
+
+  keep_uninlined_css_style = '<style>h1 { color: blue; } h1:hover { color: red; } .unused { color: red; } ' \
+                             '@media (max-width: 600px) { h1 { color: red; } .unused { color: red; } }</style>'
+  keep_uninlined_css_html = "<html><head>#{keep_uninlined_css_style}</head><body><h1>T</h1></body></html>"
+
+  {
+    'none' => '',
+    'at_rules' => '<style>@media (max-width: 600px) { h1 { color: red; } .unused { color: red; } }</style>',
+    'used_at_rules' => '<style>@media (max-width: 600px) { h1 { color: red; } }</style>',
+    'all' => "<style>h1:hover { color: red; }\n.unused { color: red; }\n" \
+             '@media (max-width: 600px) { h1 { color: red; } .unused { color: red; } }</style>',
+    'used' => "<style>h1:hover { color: red; }\n@media (max-width: 600px) { h1 { color: red; } }</style>"
+  }.each do |value, head|
+    it "Keeps uninlined CSS with #{value}" do
+      expected = "<html><head>#{head}</head><body>#{inlined_h1}</body></html>"
+      expect(CSSInline.inline(keep_uninlined_css_html, keep_uninlined_css: value)).to eq(expected)
+      expect(CSSInline::CSSInliner.new(keep_uninlined_css: value).inline(keep_uninlined_css_html)).to eq(expected)
+    end
+  end
+
+  it 'Rejects an unknown keep_uninlined_css value' do
+    expect { CSSInline::CSSInliner.new(keep_uninlined_css: 'some') }.to raise_error(ArgumentError, 'unknown keep_uninlined_css value `some`, expected one of: none, at_rules, used_at_rules, all, used')
   end
 
   [
     [{ inline_style_tags: false }, { style_tags: 'remove' }],
-    [{ keep_style_tags: true }, { style_tags: 'inline_keep' }],
-    [{ remove_inlined_selectors: true }, { style_tags: 'inline_keep_uninlined' }],
+    [{ inline_style_tags: false, keep_style_tags: true }, { style_tags: 'keep' }],
+    [{ remove_inlined_selectors: true }, { keep_uninlined_css: 'all' }],
     [{ load_remote_stylesheets: false }, { link_tags: 'remove' }],
     [{ load_remote_stylesheets: false, keep_link_tags: true }, { link_tags: 'keep' }]
   ].each do |options, equivalent|

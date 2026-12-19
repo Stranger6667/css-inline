@@ -217,12 +217,6 @@ for (const [value, head, body] of [
   ["keep", tagHandlingStyle, "<h1>T</h1>"],
   ["remove", "", "<h1>T</h1>"],
   ["inline", "", inlinedH1],
-  ["inline_keep", tagHandlingStyle, inlinedH1],
-  [
-    "inline_keep_uninlined",
-    "<style>h1:hover { color: red; }</style>",
-    inlinedH1,
-  ],
 ] as const) {
   test(`style tags ${value}`, (t) => {
     t.is(
@@ -257,7 +251,52 @@ for (const option of ["styleTags", "linkTags"]) {
     });
     t.is(
       error.message,
-      "unknown tag handling `drop`, expected one of: keep, remove, inline, inline_keep, inline_keep_uninlined",
+      "unknown tag handling `drop`, expected one of: keep, remove, inline",
+    );
+  });
+}
+
+const keepUninlinedCssStyle =
+  "<style>h1 { color: blue; } h1:hover { color: red; } .unused { color: red; } @media (max-width: 600px) { h1 { color: red; } .unused { color: red; } }</style>";
+
+for (const [value, head] of [
+  ["none", ""],
+  [
+    "at_rules",
+    "<style>@media (max-width: 600px) { h1 { color: red; } .unused { color: red; } }</style>",
+  ],
+  [
+    "used_at_rules",
+    "<style>@media (max-width: 600px) { h1 { color: red; } }</style>",
+  ],
+  [
+    "all",
+    "<style>h1:hover { color: red; }\n.unused { color: red; }\n@media (max-width: 600px) { h1 { color: red; } .unused { color: red; } }</style>",
+  ],
+  [
+    "used",
+    "<style>h1:hover { color: red; }\n@media (max-width: 600px) { h1 { color: red; } }</style>",
+  ],
+] as const) {
+  test(`keep uninlined css ${value}`, (t) => {
+    t.is(
+      inline(
+        `<html><head>${keepUninlinedCssStyle}</head><body><h1>T</h1></body></html>`,
+        { keepUninlinedCss: value },
+      ),
+      `<html><head>${head}</head><body>${inlinedH1}</body></html>`,
+    );
+  });
+}
+
+for (const option of ["keepUninlinedCss"]) {
+  test(`unknown ${option} value`, (t) => {
+    const error = t.throws(() => {
+      inline("<html></html>", { [option]: "some" });
+    });
+    t.is(
+      error.message,
+      "unknown keep_uninlined_css value `some`, expected one of: none, at_rules, used_at_rules, all, used",
     );
   });
 }

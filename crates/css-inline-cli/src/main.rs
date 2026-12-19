@@ -1,6 +1,8 @@
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     use core::fmt;
-    use css_inline::{CssInliner, InlineOptions, TagHandling, TemplateSyntax, Url};
+    use css_inline::{
+        CssInliner, InlineOptions, KeepUninlinedCss, TagHandling, TemplateSyntax, Url,
+    };
     use std::{
         borrow::Cow,
         error::Error,
@@ -75,6 +77,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         template_syntax: Vec<TemplateSyntax>,
         style_tags: Option<TagHandling>,
         link_tags: Option<TagHandling>,
+        keep_uninlined_css: Option<KeepUninlinedCss>,
     }
 
     impl Default for ParsedArgs {
@@ -108,6 +111,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 template_syntax: Vec::new(),
                 style_tags: None,
                 link_tags: None,
+                keep_uninlined_css: None,
             }
         }
     }
@@ -145,6 +149,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 Long("link-tags") => {
                     parsed.link_tags = Some(parse_value(parser.value()?, "link-tags")?);
+                }
+                Long("keep-uninlined-css") => {
+                    parsed.keep_uninlined_css =
+                        Some(parse_value(parser.value()?, "keep-uninlined-css")?);
                 }
                 Long("keep-style-tags") => parsed.keep_style_tags = true,
                 Long("keep-link-tags") => parsed.keep_link_tags = true,
@@ -267,16 +275,21 @@ OPTIONS:
 
     --style-tags <VALUE>
         What happens to "style" tags and their CSS: `keep` (do not inline, keep the tags),
-        `remove` (do not inline, remove the tags), `inline` (inline, remove the tags),
-        `inline_keep` (inline, keep the tags) or `inline_keep_uninlined` (inline, keep only
-        rules that cannot be inlined, such as `:hover` or `@media`). Rules from `--extra-css`
-        that cannot be inlined follow it too. The default value is `inline`.
+        `remove` (do not inline, remove the tags) or `inline` (inline, remove the tags).
+        The default value is `inline`.
 
     --link-tags <VALUE>
         What happens to "link" tags and their CSS, with the same values as `--style-tags`.
-        With `inline_keep_uninlined`, a "link" tag is replaced by a "style" tag with the rules
-        that cannot be inlined. Use `keep` or `remove` for untrusted HTML: other values load
-        stylesheets over the network or from local files. The default value is `inline`.
+        Use `keep` or `remove` for untrusted HTML: `inline` loads stylesheets over the network
+        or from local files. The default value is `inline`.
+
+    --keep-uninlined-css <VALUE>
+        Which CSS that was not inlined stays in the output: `none`, `at_rules` (such as
+        `@media`), `used_at_rules` (at-rules without rules that match no element), `all`
+        (every rule that was not inlined, such as `:hover`) or `used` (`all` without rules
+        that match no element). Inlined "style" tags keep it in place; inlined "link" tags
+        and `--extra-css` keep it in a new "style" tag at the end of "head". The default value
+        is `none`.
 
     --inline-style-tags
         Deprecated: use `--style-tags`. Whether to inline CSS from "style" tags. The default
@@ -295,7 +308,7 @@ OPTIONS:
         Minify CSS by removing trailing semicolons and spaces between properties and values.
 
     --remove-inlined-selectors
-        Deprecated: use `--style-tags=inline_keep_uninlined`. Remove selectors that were
+        Deprecated: use `--keep-uninlined-css=all`. Remove selectors that were
         successfully inlined from inline <style> blocks.
 
     --remove-unused-at-rules
@@ -434,6 +447,9 @@ OPTIONS:
             }
             if let Some(handling) = args.link_tags {
                 options = options.link_tags(handling);
+            }
+            if let Some(kept) = args.keep_uninlined_css {
+                options = options.keep_uninlined_css(kept);
             }
             {
                 options = options.cache(

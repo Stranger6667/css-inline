@@ -33,24 +33,29 @@ module CSSInline
       ActionMailer::Base.register_preview_interceptor(Hook)
     end
 
-    # `keep_at_rules` by default: media queries cannot be inlined, and dropping
-    # them breaks responsive and dark-mode mail.
+    # `keep_uninlined_css: "at_rules"` by default: media queries cannot be
+    # inlined, and dropping them breaks responsive and dark-mode mail.
     #
     # `url_options` are a mailer's `url_options`; the URL they build is the
     # default `rewrite_urls_against`, so relative links work in mail clients.
     def self.inline(html, url_options: nil)
-      options = {keep_at_rules: true}
-        .merge(config.fetch(:inline_options, {}).to_h.symbolize_keys)
+      options = config.fetch(:inline_options, {}).to_h.symbolize_keys
+      unless options.key?(:keep_uninlined_css) || options.key?(:keep_at_rules)
+        options[:keep_uninlined_css] = "at_rules"
+      end
       # Linked stylesheets come from the strategies as `extra_css`; css_inline never loads them.
       options.delete(:load_remote_stylesheets)
-      keep_links = options.delete(:keep_link_tags) || %w[keep inline_keep].include?(options[:link_tags].to_s)
-      options[:link_tags] = keep_links ? "keep" : "remove"
+      keep_link_tags = options.delete(:keep_link_tags)
+      link_tags = options[:link_tags]&.to_s || (keep_link_tags ? "keep" : "inline")
+      feeds_links = link_tags == "inline" || (keep_link_tags && !options.key?(:link_tags))
+      options[:link_tags] = (link_tags == "inline") ? "remove" : link_tags
       unless options.key?(:rewrite_urls_against)
         base_url = base_url_for(url_options)
         options[:rewrite_urls_against] = base_url if base_url
       end
       # Configured `extra_css` is kept, not replaced by what the links resolved to.
-      extra_css = [options[:extra_css], CSSHelper.css_for_html(html)].compact.join("\n")
+      linked_css = CSSHelper.css_for_html(html) if feeds_links
+      extra_css = [options[:extra_css], linked_css].compact.join("\n")
       options[:extra_css] = extra_css unless extra_css.empty?
       inliner_for(options).inline(html)
     end

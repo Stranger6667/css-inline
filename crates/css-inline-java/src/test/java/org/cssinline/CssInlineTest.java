@@ -299,9 +299,7 @@ class CssInlineTest {
       return Stream.of(
               Arguments.of(TagHandling.KEEP, TAG_HANDLING_STYLE, "<h1>T</h1>"),
               Arguments.of(TagHandling.REMOVE, "", "<h1>T</h1>"),
-              Arguments.of(TagHandling.INLINE, "", INLINED_H1),
-              Arguments.of(TagHandling.INLINE_KEEP, TAG_HANDLING_STYLE, INLINED_H1),
-              Arguments.of(TagHandling.INLINE_KEEP_UNINLINED, "<style>h1:hover { color: red; }</style>", INLINED_H1));
+              Arguments.of(TagHandling.INLINE, "", INLINED_H1));
   }
 
   @ParameterizedTest
@@ -326,6 +324,31 @@ class CssInlineTest {
       CssInlineConfig cfg = new CssInlineConfig.Builder().setLinkTags(handling).build();
 
       assertEquals("<html><head>" + head + "</head><body><h1>T</h1></body></html>", CssInline.inline(html, cfg));
+  }
+
+  private static final String KEEP_UNINLINED_CSS_STYLE = "<style>h1 { color: blue; } h1:hover { color: red; } .unused { color: red; } "
+          + "@media (max-width: 600px) { h1 { color: red; } .unused { color: red; } }</style>";
+
+  static Stream<Arguments> keepUninlinedCssCases() {
+      return Stream.of(
+              Arguments.of(KeepUninlinedCss.NONE, ""),
+              Arguments.of(KeepUninlinedCss.AT_RULES,
+                      "<style>@media (max-width: 600px) { h1 { color: red; } .unused { color: red; } }</style>"),
+              Arguments.of(KeepUninlinedCss.USED_AT_RULES, "<style>@media (max-width: 600px) { h1 { color: red; } }</style>"),
+              Arguments.of(KeepUninlinedCss.ALL, "<style>h1:hover { color: red; }\n.unused { color: red; }\n"
+                      + "@media (max-width: 600px) { h1 { color: red; } .unused { color: red; } }</style>"),
+              Arguments.of(KeepUninlinedCss.USED,
+                      "<style>h1:hover { color: red; }\n@media (max-width: 600px) { h1 { color: red; } }</style>"));
+  }
+
+  @ParameterizedTest
+  @MethodSource("keepUninlinedCssCases")
+  void keepUninlinedCss(KeepUninlinedCss kept, String head) {
+      String html = "<html><head>" + KEEP_UNINLINED_CSS_STYLE + "</head><body><h1>T</h1></body></html>";
+
+      CssInlineConfig cfg = new CssInlineConfig.Builder().setKeepUninlinedCss(kept).build();
+
+      assertEquals("<html><head>" + head + "</head><body>" + INLINED_H1 + "</body></html>", CssInline.inline(html, cfg));
   }
 
   @Test

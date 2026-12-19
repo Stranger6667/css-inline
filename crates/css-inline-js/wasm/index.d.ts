@@ -2,10 +2,12 @@
 
 /* tslint:disable */
 /* eslint-disable */
-export type TagHandling = "keep" | "remove" | "inline" | "inline_keep" | "inline_keep_uninlined";
+export type TagHandling = "keep" | "remove" | "inline";
+export type KeepUninlinedCss = "none" | "at_rules" | "used_at_rules" | "all" | "used";
 export interface InlineOptions {
 	styleTags?: TagHandling;
 	linkTags?: TagHandling;
+	keepUninlinedCss?: KeepUninlinedCss;
 	/** @deprecated Use styleTags */
 	inlineStyleTags?: boolean;
 	/** @deprecated Use styleTags */
@@ -19,7 +21,7 @@ export interface InlineOptions {
 	loadRemoteStylesheets?: boolean;
 	extraCss?: string;
 	preallocateNodeCapacity?: number;
-	/** @deprecated Use styleTags */
+	/** @deprecated Use keepUninlinedCss */
 	removeInlinedSelectors?: boolean;
 	cssToAttributes?: boolean;
 	/** @deprecated Use cssToAttributes */
