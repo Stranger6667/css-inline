@@ -27,6 +27,13 @@ impl TagHandling {
     }
 }
 
+impl fmt::Display for TagHandling {
+    /// The name, such as `inline`.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
 /// Error for a [`TagHandling`] name that does not exist.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ParseTagHandlingError(String);
@@ -89,6 +96,13 @@ impl KeepUninlinedCss {
             KeepUninlinedCss::All => "all",
             KeepUninlinedCss::Used => "used",
         }
+    }
+}
+
+impl fmt::Display for KeepUninlinedCss {
+    /// The name, such as `used_at_rules`.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
     }
 }
 

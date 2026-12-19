@@ -9,6 +9,7 @@
 - `css_to_attributes` option to add HTML attributes that repeat inlined CSS, such as `bgcolor` and `align`, for email clients that ignore it.
 - `style_tags` and `link_tags` options to choose what happens to `<style>` and `<link>` tags and their CSS: keep, remove or inline.
 - `keep_uninlined_css` option to choose which CSS that was not inlined stays in the output, such as `@media` or `:hover` rules.
+- `FutureWarning` for output that depends on the `keep_uninlined_css` and `link_tags` defaults that change in 1.0, with the options that keep it.
 
 ### Deprecated
 
@@ -16,6 +17,7 @@
 - `inline_style_tags` and `keep_style_tags` in favor of `style_tags`.
 - `remove_inlined_selectors` in favor of `keep_uninlined_css`.
 - `load_remote_stylesheets` and `keep_link_tags` in favor of `link_tags`.
+- `keep_at_rules` and `remove_unused_at_rules` in favor of `keep_uninlined_css`.
 
 ### Fixed
 

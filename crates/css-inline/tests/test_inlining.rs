@@ -5671,11 +5671,11 @@ fn deprecated_options_resolve_with_new_options(
 #[test_case("inline", Ok(TagHandling::Inline))]
 #[test_case("inline_keep", Err("unknown tag handling `inline_keep`, expected one of: keep, remove, inline".to_string()))]
 fn tag_handling_from_name(name: &str, expected: Result<TagHandling, String>) {
-    assert_eq!(
-        name.parse::<TagHandling>()
-            .map_err(|error| error.to_string()),
-        expected
-    );
+    let parsed = name.parse::<TagHandling>();
+    if let Ok(handling) = &parsed {
+        assert_eq!(handling.to_string(), name);
+    }
+    assert_eq!(parsed.map_err(|error| error.to_string()), expected);
 }
 
 const LEFTOVER_CSS: &str = "h1 { color: blue; } a:hover { color: red; } .unused { margin: 0; } @media (max-width: 600px) { h1 { font-size: 10px; } }";
@@ -5902,11 +5902,11 @@ fn keep_uninlined_css_in_fragment() {
 #[test_case("used", Ok(KeepUninlinedCss::Used))]
 #[test_case("at-rules", Err("unknown keep_uninlined_css value `at-rules`, expected one of: none, at_rules, used_at_rules, all, used".to_string()))]
 fn keep_uninlined_css_from_name(name: &str, expected: Result<KeepUninlinedCss, String>) {
-    assert_eq!(
-        name.parse::<KeepUninlinedCss>()
-            .map_err(|error| error.to_string()),
-        expected
-    );
+    let parsed = name.parse::<KeepUninlinedCss>();
+    if let Ok(kept) = &parsed {
+        assert_eq!(kept.to_string(), name);
+    }
+    assert_eq!(parsed.map_err(|error| error.to_string()), expected);
 }
 
 #[test_case(KeepUninlinedCss::Used)]
@@ -6312,4 +6312,131 @@ fn keep_uninlined_css_used_in_fragment(kept: KeepUninlinedCss, css: &str) {
         )
         .unwrap();
     assert_eq!(inlined, format!("<style>{css}</style><h1>a</h1>"));
+}
+
+#[test_case(CssInliner::options(), TagHandling::Inline, Some(TagHandling::Inline), KeepUninlinedCss::None, false; "defaults")]
+#[test_case(CssInliner::options().inline_style_tags(false), TagHandling::Remove, Some(TagHandling::Inline), KeepUninlinedCss::None, false; "inline_style_tags false")]
+#[test_case(CssInliner::options().inline_style_tags(false).keep_style_tags(true), TagHandling::Keep, Some(TagHandling::Inline), KeepUninlinedCss::None, false; "style tags kept without inlining")]
+#[test_case(CssInliner::options().keep_style_tags(true), TagHandling::Inline, Some(TagHandling::Inline), KeepUninlinedCss::All, false; "keep_style_tags")]
+#[test_case(CssInliner::options().keep_style_tags(true).remove_unused_at_rules(true), TagHandling::Inline, Some(TagHandling::Inline), KeepUninlinedCss::Used, false; "keep_style_tags with remove_unused_at_rules")]
+#[test_case(CssInliner::options().remove_inlined_selectors(true), TagHandling::Inline, Some(TagHandling::Inline), KeepUninlinedCss::All, false; "remove_inlined_selectors")]
+#[test_case(CssInliner::options().keep_at_rules(true), TagHandling::Inline, Some(TagHandling::Inline), KeepUninlinedCss::AtRules, false; "keep_at_rules")]
+#[test_case(CssInliner::options().keep_at_rules(true).remove_unused_at_rules(true), TagHandling::Inline, Some(TagHandling::Inline), KeepUninlinedCss::UsedAtRules, false; "keep_at_rules with remove_unused_at_rules")]
+#[test_case(CssInliner::options().remove_unused_at_rules(true), TagHandling::Inline, Some(TagHandling::Inline), KeepUninlinedCss::None, false; "remove_unused_at_rules alone")]
+#[test_case(CssInliner::options().inline_style_tags(false).keep_at_rules(true), TagHandling::Remove, Some(TagHandling::Inline), KeepUninlinedCss::AtRules, true; "at-rules kept without inlining")]
+#[test_case(CssInliner::options().load_remote_stylesheets(false), TagHandling::Inline, Some(TagHandling::Remove), KeepUninlinedCss::None, false; "load_remote_stylesheets false")]
+#[test_case(CssInliner::options().load_remote_stylesheets(false).keep_link_tags(true), TagHandling::Inline, Some(TagHandling::Keep), KeepUninlinedCss::None, false; "link tags kept without loading")]
+#[test_case(CssInliner::options().keep_link_tags(true), TagHandling::Inline, None, KeepUninlinedCss::None, false; "keep_link_tags with loading")]
+#[test_case(CssInliner::options().keep_link_tags(true).link_tags(TagHandling::Keep), TagHandling::Inline, Some(TagHandling::Keep), KeepUninlinedCss::None, false; "new options stay")]
+fn replacement_of_deprecated_options(
+    options: InlineOptions<'_>,
+    style_tags: TagHandling,
+    link_tags: Option<TagHandling>,
+    keep_uninlined_css: KeepUninlinedCss,
+    style_at_rules_without_inlining: bool,
+) {
+    let replacement = options.replacement();
+    assert_eq!(replacement.style_tags, style_tags);
+    assert_eq!(replacement.link_tags, link_tags);
+    assert_eq!(replacement.keep_uninlined_css, keep_uninlined_css);
+    assert_eq!(
+        replacement.style_at_rules_without_inlining,
+        style_at_rules_without_inlining
+    );
+}
+
+struct PlainStylesheet;
+
+impl StylesheetResolver for PlainStylesheet {
+    fn retrieve(&self, _: &str) -> css_inline::Result<String> {
+        Ok("h1 { color: blue; }".to_string())
+    }
+}
+
+const MEDIA_STYLE: &str =
+    "<style>h1 { color: blue; } @media (max-width: 600px) { h1 { color: red; } }</style>";
+const PRINT_STYLE: &str = r#"<style media="print">h1 { color: blue; }</style>"#;
+const PRINT_LINK: &str = r#"<link rel="stylesheet" media="print" href="print.css">"#;
+const LINK: &str = r#"<link rel="stylesheet" href="linked.css">"#;
+
+fn default_changes(options: InlineOptions<'_>, head: &str) -> (bool, bool) {
+    let inliner = options.resolver(Arc::new(PlainStylesheet)).build();
+    inliner
+        .inline(&format!(
+            "<html><head>{head}</head><body><h1>a</h1></body></html>"
+        ))
+        .unwrap();
+    let changes = inliner.default_changes();
+    (
+        changes.keep_uninlined_css == Some(KeepUninlinedCss::None),
+        changes.link_tags == Some(TagHandling::Inline),
+    )
+}
+
+#[test_case(CssInliner::options(), MEDIA_STYLE, (true, false); "style tag with media rule on defaults")]
+#[test_case(CssInliner::options(), PRINT_STYLE, (true, false); "style tag for print on defaults")]
+#[test_case(CssInliner::options(), PRINT_LINK, (true, true); "link tag for print on defaults")]
+#[test_case(CssInliner::options(), LINK, (false, true); "loaded link tag")]
+#[test_case(CssInliner::options(), r#"<link rel="stylesheet" href="">"#, (false, true); "link tag without href")]
+#[test_case(CssInliner::options(), r#"<link rel="stylesheet" href="linked.css" data-css-inline="ignore">"#, (false, true); "ignored link tag")]
+#[test_case(CssInliner::options().extra_css("@font-face { font-family: X; }"), "", (true, false); "extra css with font face")]
+#[test_case(CssInliner::options().remove_inlined_selectors(true), PRINT_LINK, (false, true); "remove_inlined_selectors with link tag for print")]
+#[test_case(CssInliner::options().style_tags(TagHandling::Inline), MEDIA_STYLE, (true, false); "style_tags without keep_uninlined_css")]
+#[test_case(CssInliner::options().keep_uninlined_css(KeepUninlinedCss::None), PRINT_LINK, (false, true); "keep_uninlined_css set")]
+#[test_case(CssInliner::options().link_tags(TagHandling::Inline), PRINT_LINK, (true, false); "link_tags set")]
+#[test_case(CssInliner::options(), "<style>@media (max-width: 480px) {}</style>", (false, false); "empty media rule")]
+#[test_case(CssInliner::options(), "<style>h1 { color: blue; } @charset \"utf-8\";</style>", (false, false); "charset after a rule")]
+#[test_case(CssInliner::options(), "<style>@layer base { h1 { color: blue; } }</style>", (false, false); "layer with plain rules")]
+#[test_case(CssInliner::options(), "<style>@layer base { @media (max-width: 600px) { h1 { color: red; } } }</style>", (true, false); "media rule in a layer")]
+#[test_case(CssInliner::options().media_type("print"), "<style>@media print { h1 { color: red; } }</style>", (false, false); "media rule for the media type")]
+#[test_case(CssInliner::options().keep_at_rules(true), MEDIA_STYLE, (false, false); "keep_at_rules true")]
+#[test_case(CssInliner::options().keep_at_rules(false), MEDIA_STYLE, (false, false); "keep_at_rules false")]
+#[test_case(CssInliner::options().remove_inlined_selectors(true), MEDIA_STYLE, (false, false); "remove_inlined_selectors with media rule")]
+#[test_case(CssInliner::options().keep_style_tags(true), MEDIA_STYLE, (false, false); "keep_style_tags with media rule")]
+#[test_case(CssInliner::options().inline_style_tags(false), PRINT_STYLE, (false, false); "style tag for print without inlining")]
+#[test_case(CssInliner::options().inline_style_tags(false), MEDIA_STYLE, (false, false); "media rule without inlining")]
+#[test_case(CssInliner::options().load_remote_stylesheets(false), PRINT_LINK, (false, false); "link tag for print without loading")]
+#[test_case(CssInliner::options().keep_style_tags(true), PRINT_STYLE, (false, false); "keep_style_tags with style tag for print")]
+#[test_case(CssInliner::options().keep_link_tags(true), PRINT_LINK, (false, false); "keep_link_tags with link tag for print")]
+#[test_case(CssInliner::options().keep_at_rules(true), PRINT_LINK, (false, false); "keep_at_rules with link tag for print")]
+#[test_case(CssInliner::options(), r#"<style data-css-inline="keep">@media (max-width: 600px) { h1 { color: red; } }</style>"#, (false, false); "style tag marked keep")]
+#[test_case(CssInliner::options(), r#"<style media="print" data-css-inline="keep">h1 { color: blue; }</style>"#, (false, false); "style tag for print marked keep")]
+#[test_case(CssInliner::options(), r#"<style media="print" data-css-inline="ignore">h1 { color: blue; }</style>"#, (false, false); "ignored style tag for print")]
+fn default_changes_of_one_call(options: InlineOptions<'_>, head: &str, expected: (bool, bool)) {
+    assert_eq!(default_changes(options, head), expected);
+}
+
+#[test_case(MEDIA_STYLE, "", true; "style tag with media rule")]
+#[test_case("", "@media (max-width: 600px) { h1 { color: red; } }", false; "media rule in the css argument")]
+fn default_changes_of_fragment(fragment: &str, css: &str, expected: bool) {
+    let inliner = CssInliner::options()
+        .extra_css("@font-face { font-family: X; }")
+        .build();
+    inliner
+        .inline_fragment(&format!("{fragment}<h1>a</h1>"), css)
+        .unwrap();
+    assert_eq!(
+        inliner.default_changes().keep_uninlined_css == Some(KeepUninlinedCss::None),
+        expected
+    );
+}
+
+#[test]
+fn default_changes_stay_after_later_calls() {
+    let inliner = CssInliner::options().build();
+    inliner.inline(&html!(MEDIA_STYLE, "")).unwrap();
+    inliner.inline("<h1>a</h1>").unwrap();
+    assert_eq!(
+        inliner.default_changes().keep_uninlined_css,
+        Some(KeepUninlinedCss::None)
+    );
+}
+
+#[test]
+fn default_changes_of_failed_call() {
+    let inliner = CssInliner::options().build();
+    assert!(inliner
+        .inline(r#"<html><head><link rel="stylesheet" href="missing.css"></head></html>"#)
+        .is_err());
+    assert_eq!(inliner.default_changes(), Default::default());
 }

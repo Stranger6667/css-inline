@@ -8,20 +8,21 @@ export interface InlineOptions {
 	styleTags?: TagHandling;
 	linkTags?: TagHandling;
 	keepUninlinedCss?: KeepUninlinedCss;
-	/** @deprecated Use styleTags */
+	/** @deprecated Use `styleTags`: `"inline"` for `true`, `"remove"` or `"keep"` for `false`; set both `linkTags` and `keepUninlinedCss`, their defaults change in 1.0 */
 	inlineStyleTags?: boolean;
-	/** @deprecated Use styleTags */
+	/** @deprecated Use `styleTags: "keep"` without inlining, or `keepUninlinedCss: "all"` with it (`"used"` with `removeUnusedAtRules`); set both `linkTags` and `keepUninlinedCss`, their defaults change in 1.0 */
 	keepStyleTags?: boolean;
-	/** @deprecated Use linkTags */
+	/** @deprecated Use `linkTags`: `"keep"` keeps the tag without loading the stylesheet, `"inline"` loads it and removes the tag; set both `linkTags` and `keepUninlinedCss`, their defaults change in 1.0 */
 	keepLinkTags?: boolean;
+	/** @deprecated Use `keepUninlinedCss: "at_rules"` (`"used_at_rules"` with `removeUnusedAtRules`); set both `linkTags` and `keepUninlinedCss`, their defaults change in 1.0 */
 	keepAtRules?: boolean;
 	minifyCss?: boolean;
 	baseUrl?: string;
-	/** @deprecated Use linkTags */
+	/** @deprecated Use `linkTags`: `"inline"` for `true`, `"remove"` or `"keep"` for `false`; set both `linkTags` and `keepUninlinedCss`, their defaults change in 1.0 */
 	loadRemoteStylesheets?: boolean;
 	extraCss?: string;
 	preallocateNodeCapacity?: number;
-	/** @deprecated Use keepUninlinedCss */
+	/** @deprecated Use `keepUninlinedCss: "all"` (`"used"` with `removeUnusedAtRules`); set both `linkTags` and `keepUninlinedCss`, their defaults change in 1.0 */
 	removeInlinedSelectors?: boolean;
 	cssToAttributes?: boolean;
 	/** @deprecated Use cssToAttributes */
@@ -31,6 +32,7 @@ export interface InlineOptions {
 	resolveCssVariables?: boolean;
 	mediaType?: string;
 	keepClasses?: boolean;
+	/** @deprecated Use `keepUninlinedCss: "used_at_rules"` or `"used"`; set both `linkTags` and `keepUninlinedCss`, their defaults change in 1.0 */
 	removeUnusedAtRules?: boolean;
 	keepIds?: boolean;
 	keepImportant?: boolean;

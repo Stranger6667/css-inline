@@ -40,10 +40,14 @@ use std::{
     borrow::Cow,
     cell::Cell,
     ffi::c_void,
+    fmt::Write,
     num::NonZeroUsize,
     panic::{AssertUnwindSafe, catch_unwind, resume_unwind},
     ptr::null_mut,
-    sync::OnceLock,
+    sync::{
+        OnceLock,
+        atomic::{AtomicBool, AtomicU8, Ordering},
+    },
 };
 
 type RubyResult<T> = Result<T, magnus::Error>;
@@ -274,26 +278,6 @@ fn parse_options<Req>(
     let ruby = Ruby::get_with(args.keywords);
     for (used, message) in [
         (
-            kwargs.inline_style_tags.is_some(),
-            "`inline_style_tags` is deprecated, use `style_tags`",
-        ),
-        (
-            kwargs.keep_style_tags.is_some(),
-            "`keep_style_tags` is deprecated, use `style_tags`",
-        ),
-        (
-            kwargs.remove_inlined_selectors.is_some(),
-            "`remove_inlined_selectors` is deprecated, use `keep_uninlined_css`",
-        ),
-        (
-            kwargs.keep_link_tags.is_some(),
-            "`keep_link_tags` is deprecated, use `link_tags`",
-        ),
-        (
-            kwargs.load_remote_stylesheets.is_some(),
-            "`load_remote_stylesheets` is deprecated, use `link_tags`",
-        ),
-        (
             kwargs.apply_width_attributes.is_some(),
             "`apply_width_attributes` is deprecated, use `css_to_attributes`",
         ),
@@ -360,7 +344,82 @@ fn parse_options<Req>(
     if let Some(kept) = kwargs.keep_uninlined_css {
         options = options.keep_uninlined_css(kept);
     }
+    let replacement = options.replacement();
+    let replaced = [
+        kwargs.inline_style_tags,
+        kwargs.keep_style_tags,
+        kwargs.remove_inlined_selectors,
+        kwargs.keep_at_rules,
+        kwargs.load_remote_stylesheets,
+        kwargs.keep_link_tags,
+        kwargs.remove_unused_at_rules,
+    ];
+    for (index, (option, value)) in REPLACED_OPTIONS.iter().zip(replaced).enumerate() {
+        let bit = 1 << index;
+        if value.is_some() && WARNED_REPLACED_OPTIONS.fetch_or(bit, Ordering::Relaxed) & bit == 0 {
+            warn_deprecated(&ruby, &replaced_option_message(option, replacement))?;
+        }
+    }
     Ok(options)
+}
+
+/// Options replaced by `style_tags`, `link_tags` and `keep_uninlined_css`.
+const REPLACED_OPTIONS: [&str; 7] = [
+    "inline_style_tags",
+    "keep_style_tags",
+    "remove_inlined_selectors",
+    "keep_at_rules",
+    "load_remote_stylesheets",
+    "keep_link_tags",
+    "remove_unused_at_rules",
+];
+
+/// Replaced options already warned about, one bit each in `REPLACED_OPTIONS` order.
+static WARNED_REPLACED_OPTIONS: AtomicU8 = AtomicU8::new(0);
+static WARNED_DEFAULT_CHANGES: AtomicBool = AtomicBool::new(false);
+
+/// The deprecation message of a replaced option, with the call that replaces every replaced option.
+fn replaced_option_message(option: &str, replacement: rust_inline::Replacement) -> String {
+    let style_tags = format!("style_tags: \"{}\"", replacement.style_tags);
+    let kept = format!("keep_uninlined_css: \"{}\"", replacement.keep_uninlined_css);
+    let mut message =
+        format!("`{option}` is deprecated; in place of the deprecated options, pass `");
+    if let Some(link_tags) = replacement.link_tags {
+        write!(message, "{style_tags}, link_tags: \"{link_tags}\", {kept}`")
+            .expect("Failed to write to buffer");
+    } else {
+        write!(message, "{style_tags}, {kept}` with `link_tags: \"inline\"` (stylesheet loaded, `<link>` removed) or `link_tags: \"keep\"` (`<link>` kept, not loaded)")
+            .expect("Failed to write to buffer");
+    }
+    if replacement.style_at_rules_without_inlining {
+        message.push_str(
+            "; `<style>` at-rules are no longer kept: `style_tags: \"inline\"` keeps them and inlines the other rules",
+        );
+    }
+    message
+}
+
+/// Warn, once per process, when a default that changes in 1.0 changed the output of a call.
+fn warn_default_changes(inliner: &rust_inline::CssInliner<'_>) -> RubyResult<()> {
+    let changes = inliner.default_changes();
+    let mut call = Vec::new();
+    if let Some(kept) = changes.keep_uninlined_css {
+        call.push(format!("keep_uninlined_css: \"{kept}\""));
+    }
+    if let Some(link_tags) = changes.link_tags {
+        call.push(format!("link_tags: \"{link_tags}\""));
+    }
+    if call.is_empty() || WARNED_DEFAULT_CHANGES.swap(true, Ordering::Relaxed) {
+        return Ok(());
+    }
+    let ruby = Ruby::get().expect("Always called from a Ruby thread");
+    warn_deprecated(
+        &ruby,
+        &format!(
+            "This output depends on defaults that change in css-inline 1.0; to keep it, pass `{}`",
+            call.join(", ")
+        ),
+    )
 }
 
 /// Options of the module functions, which build a fresh inliner per call, so a cache would never be reused.
@@ -593,28 +652,35 @@ impl CSSInliner {
     #[allow(clippy::needless_pass_by_value)]
     fn inline(&self, html: String) -> RubyResult<String> {
         let inner = self.inner()?;
-        Ok(without_gvl(|| inner.inline(&html)).map_err(InlineErrorWrapper)?)
+        let output = without_gvl(|| inner.inline(&html)).map_err(InlineErrorWrapper)?;
+        warn_default_changes(inner)?;
+        Ok(output)
     }
 
     #[allow(clippy::needless_pass_by_value)]
     fn inline_fragment(&self, html: String, css: String) -> RubyResult<String> {
         let inner = self.inner()?;
-        Ok(without_gvl(|| inner.inline_fragment(&html, &css)).map_err(InlineErrorWrapper)?)
+        let output =
+            without_gvl(|| inner.inline_fragment(&html, &css)).map_err(InlineErrorWrapper)?;
+        warn_default_changes(inner)?;
+        Ok(output)
     }
 
     #[allow(clippy::needless_pass_by_value)]
     fn inline_many(&self, html: Vec<String>) -> RubyResult<Vec<String>> {
         let inner = self.inner()?;
-        Ok(without_gvl(|| inline_many_impl(&html, inner)).map_err(InlineErrorWrapper)?)
+        let output = without_gvl(|| inline_many_impl(&html, inner)).map_err(InlineErrorWrapper)?;
+        warn_default_changes(inner)?;
+        Ok(output)
     }
 
     #[allow(clippy::needless_pass_by_value)]
     fn inline_many_fragments(&self, html: Vec<String>, css: String) -> RubyResult<Vec<String>> {
         let inner = self.inner()?;
-        Ok(
-            without_gvl(|| inline_many_fragments_impl(&html, &css, inner))
-                .map_err(InlineErrorWrapper)?,
-        )
+        let output = without_gvl(|| inline_many_fragments_impl(&html, &css, inner))
+            .map_err(InlineErrorWrapper)?;
+        warn_default_changes(inner)?;
+        Ok(output)
     }
 }
 
@@ -622,10 +688,10 @@ fn inline(args: &[Value]) -> RubyResult<String> {
     let args = scan_args::<(String,), _, _, _, _, _>(args)?;
     let options = parse_module_options(&args)?;
     let html = args.required.0;
-    Ok(
-        without_gvl(|| rust_inline::CssInliner::new(options).inline(&html))
-            .map_err(InlineErrorWrapper)?,
-    )
+    let inliner = rust_inline::CssInliner::new(options);
+    let output = without_gvl(|| inliner.inline(&html)).map_err(InlineErrorWrapper)?;
+    warn_default_changes(&inliner)?;
+    Ok(output)
 }
 
 fn inline_fragment(args: &[Value]) -> RubyResult<String> {
@@ -633,20 +699,21 @@ fn inline_fragment(args: &[Value]) -> RubyResult<String> {
     let options = parse_module_options(&args)?;
     let html = args.required.0;
     let css = args.required.1;
-    Ok(
-        without_gvl(|| rust_inline::CssInliner::new(options).inline_fragment(&html, &css))
-            .map_err(InlineErrorWrapper)?,
-    )
+    let inliner = rust_inline::CssInliner::new(options);
+    let output =
+        without_gvl(|| inliner.inline_fragment(&html, &css)).map_err(InlineErrorWrapper)?;
+    warn_default_changes(&inliner)?;
+    Ok(output)
 }
 
 fn inline_many(args: &[Value]) -> RubyResult<Vec<String>> {
     let args = scan_args::<(Vec<String>,), _, _, _, _, _>(args)?;
     let options = parse_module_options(&args)?;
     let htmls = args.required.0;
-    Ok(
-        without_gvl(|| inline_many_impl(&htmls, &rust_inline::CssInliner::new(options)))
-            .map_err(InlineErrorWrapper)?,
-    )
+    let inliner = rust_inline::CssInliner::new(options);
+    let output = without_gvl(|| inline_many_impl(&htmls, &inliner)).map_err(InlineErrorWrapper)?;
+    warn_default_changes(&inliner)?;
+    Ok(output)
 }
 
 fn inline_many_impl(
@@ -660,10 +727,11 @@ fn inline_many_fragments(args: &[Value]) -> RubyResult<Vec<String>> {
     let args = scan_args::<(Vec<String>, String), _, _, _, _, _>(args)?;
     let options = parse_module_options(&args)?;
     let (htmls, css) = args.required;
-    Ok(without_gvl(|| {
-        inline_many_fragments_impl(&htmls, &css, &rust_inline::CssInliner::new(options))
-    })
-    .map_err(InlineErrorWrapper)?)
+    let inliner = rust_inline::CssInliner::new(options);
+    let output = without_gvl(|| inline_many_fragments_impl(&htmls, &css, &inliner))
+        .map_err(InlineErrorWrapper)?;
+    warn_default_changes(&inliner)?;
+    Ok(output)
 }
 
 fn inline_many_fragments_impl(

@@ -10,7 +10,7 @@ mod templates;
 mod variables;
 
 pub(crate) use self::selectors::Specificity;
-pub(crate) use document::Document;
+pub(crate) use document::{Document, SkippedTags};
 pub(crate) use node::{NodeData, NodeId, Text};
 pub(crate) use parser::InliningMode;
 pub(crate) use serializer::{AttributeConversions, HeadStyle};

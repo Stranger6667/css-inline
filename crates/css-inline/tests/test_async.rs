@@ -1,7 +1,8 @@
 #![cfg(feature = "async")]
 #![allow(deprecated)]
 use css_inline::{
-    CssInliner, InlineError, RetrieveFuture, StylesheetResolver, TagHandling, TemplateSyntax, Url,
+    CssInliner, DefaultChanges, InlineError, RetrieveFuture, StylesheetResolver, TagHandling,
+    TemplateSyntax, Url,
 };
 use std::sync::{
     atomic::{AtomicUsize, Ordering},
@@ -63,6 +64,29 @@ async fn skips_stylesheets_for_other_media() {
     let inlined = inliner.inline_async(html).await.expect("Inlining failed");
     assert_eq!(resolver.hits.load(Ordering::SeqCst), 1);
     assert!(inlined.contains(r#"<h1>Big Text</h1><h2 style="color: red;">Smaller Text</h2>"#));
+}
+
+#[tokio::test]
+async fn default_changes_of_tags_for_other_media_kept_as_written() {
+    let inliner = CssInliner::options()
+        .keep_at_rules(true)
+        .resolver(Arc::new(Counting::default()))
+        .build();
+    let html = r#"<link href="a.css" rel="stylesheet" media="print"><h1>Big Text</h1>"#;
+    inliner.inline_async(html).await.expect("Inlining failed");
+    assert_eq!(inliner.default_changes(), DefaultChanges::default());
+}
+
+#[tokio::test]
+async fn default_changes_of_loaded_links() {
+    let inliner = CssInliner::options()
+        .resolver(Arc::new(Counting::default()))
+        .build();
+    inliner.inline_async(HTML).await.expect("Inlining failed");
+    assert_eq!(
+        inliner.default_changes().link_tags,
+        Some(TagHandling::Inline)
+    );
 }
 
 #[tokio::test]

@@ -17,6 +17,7 @@
 - `css_inliner_options_set_inline_style_tags()` and `css_inliner_options_set_keep_style_tags()` in favor of `css_inliner_options_set_style_tags()`.
 - `css_inliner_options_set_remove_inlined_selectors()` in favor of `css_inliner_options_set_keep_uninlined_css()`.
 - `css_inliner_options_set_load_remote_stylesheets()` and `css_inliner_options_set_keep_link_tags()` in favor of `css_inliner_options_set_link_tags()`.
+- `css_inliner_options_set_keep_at_rules()` and `css_inliner_options_set_remove_unused_at_rules()` in favor of `css_inliner_options_set_keep_uninlined_css()`.
 
 ### Fixed
 

@@ -40,10 +40,13 @@ module CSSInline
     # default `rewrite_urls_against`, so relative links work in mail clients.
     def self.inline(html, url_options: nil)
       options = config.fetch(:inline_options, {}).to_h.symbolize_keys
-      options[:keep_uninlined_css] = keep_uninlined_css_for(options) unless options.key?(:keep_uninlined_css)
-      # Linked stylesheets come from the strategies as `extra_css`; css_inline never loads them.
-      options.delete(:load_remote_stylesheets)
-      link_tags = link_tags_for(options.delete(:keep_link_tags), options[:link_tags]&.to_s)
+      replaced = REPLACED_OPTIONS.to_h { |name| [name, options.delete(name)] }.compact
+      check_replaced(replaced, options)
+      style_tags = style_tags_for(replaced)
+      options[:style_tags] = style_tags if style_tags && !options.key?(:style_tags)
+      options[:keep_uninlined_css] = keep_uninlined_css_for(replaced) unless options.key?(:keep_uninlined_css)
+      link_tags = link_tags_for(replaced[:keep_link_tags], options[:link_tags]&.to_s)
+      warn_replaced(replaced, options.merge(link_tags:))
       feeds_links = link_tags == "inline"
       options[:link_tags] = feeds_links ? "remove" : link_tags
       unless options.key?(:rewrite_urls_against)
@@ -56,6 +59,105 @@ module CSSInline
       options[:extra_css] = extra_css unless extra_css.empty?
       inliner_for(options).inline(html)
     end
+
+    # Deprecated css_inline options; the gem passes css_inline only the options that replace them.
+    # `load_remote_stylesheets` has no replacement: linked stylesheets come from the strategies as
+    # `extra_css`, and css_inline never loads them.
+    REPLACED_OPTIONS = %i[
+      inline_style_tags keep_style_tags remove_inlined_selectors keep_at_rules
+      remove_unused_at_rules keep_link_tags load_remote_stylesheets
+    ].freeze
+    private_constant :REPLACED_OPTIONS
+
+    # The options each deprecated option is replaced by.
+    REPLACEMENTS = {
+      inline_style_tags: %i[style_tags],
+      keep_style_tags: %i[style_tags keep_uninlined_css],
+      remove_inlined_selectors: %i[keep_uninlined_css],
+      keep_at_rules: %i[keep_uninlined_css],
+      remove_unused_at_rules: %i[keep_uninlined_css],
+      keep_link_tags: %i[link_tags],
+      load_remote_stylesheets: []
+    }.freeze
+    private_constant :REPLACEMENTS
+
+    @warned_replaced = Set.new
+    @warned_replaced_lock = Mutex.new
+
+    # Once per process for each deprecated option.
+    def self.warn_replaced(replaced, resolved)
+      fresh = @warned_replaced_lock.synchronize do
+        replaced.keys.reject { |name| @warned_replaced.include?(name) }.each { |name| @warned_replaced << name }
+      end
+      return if fresh.empty?
+
+      targets = replaced.keys.flat_map { |name| REPLACEMENTS[name] }
+      call = %i[style_tags link_tags keep_uninlined_css].select { |name| targets.include?(name) }
+        .map { |name| "#{name}: #{resolved[name].to_s.inspect}" }.join(", ")
+      fresh.each do |name|
+        if name == :load_remote_stylesheets
+          warn "`load_remote_stylesheets` in `inline_options` is deprecated and has no effect; remove it"
+        else
+          warn "`#{name}` in `inline_options` is deprecated; in place of the deprecated options, set `inline_options: { #{call} }`"
+        end
+      end
+    end
+    private_class_method :warn_replaced
+
+    TAG_HANDLINGS = %w[keep remove inline].freeze
+    KEPT_CSS = %w[none at_rules used_at_rules all used].freeze
+    private_constant :TAG_HANDLINGS, :KEPT_CSS
+
+    # Values of `style_tags` and `keep_uninlined_css` that one deprecated option allows, as css_inline checks them.
+    def self.allowed(name, value, replaced)
+      inlines = replaced[:inline_style_tags] != false
+      keeps_whole_style_tags = replaced[:keep_style_tags] == true && inlines
+      keeps_rules = keeps_whole_style_tags ? %w[all used] : []
+      case [name, value]
+      in [:inline_style_tags, true] then {style_tags: %w[inline]}
+      in [:inline_style_tags, false] then {style_tags: %w[keep remove]}
+      in [:keep_style_tags, true]
+        {style_tags: %w[keep inline], keep_uninlined_css: keeps_whole_style_tags ? %w[all used] : KEPT_CSS}
+      in [:keep_style_tags, false] then {style_tags: %w[inline remove]}
+      in [:remove_inlined_selectors, true] then inlines ? {style_tags: %w[inline], keep_uninlined_css: %w[all used]} : {}
+      in [:remove_inlined_selectors, false] then {keep_uninlined_css: %w[none at_rules used_at_rules] + keeps_rules}
+      in [:keep_at_rules, true] then {keep_uninlined_css: %w[at_rules used_at_rules all used]}
+      in [:keep_at_rules, false]
+        {keep_uninlined_css: %w[none] + ((replaced[:remove_inlined_selectors] == true) ? %w[all used] : keeps_rules)}
+      in [:remove_unused_at_rules, true] then {keep_uninlined_css: %w[none used_at_rules used]}
+      in [:remove_unused_at_rules, false] then {keep_uninlined_css: %w[none at_rules all]}
+      else {}
+      end
+    end
+    private_class_method :allowed
+
+    # A deprecated option that contradicts the option replacing it raises, as in css_inline.
+    def self.check_replaced(replaced, options)
+      replaced.each do |name, value|
+        allowed(name, value, replaced).each do |option, values|
+          next unless options.key?(option)
+
+          given = options[option].to_s
+          next if values.include?(given)
+          next unless (option == :style_tags) ? TAG_HANDLINGS.include?(given) : KEPT_CSS.include?(given)
+
+          raise ArgumentError, "`#{name}=#{value}` conflicts with `#{option}=\"#{given}\"`; remove `#{name}`"
+        end
+      end
+    end
+    private_class_method :check_replaced
+
+    # The `style_tags` value the deprecated style options give, if any is set.
+    def self.style_tags_for(replaced)
+      return unless replaced.key?(:inline_style_tags) || replaced.key?(:keep_style_tags)
+
+      if replaced[:inline_style_tags] == false
+        (replaced[:keep_style_tags] == true) ? "keep" : "remove"
+      else
+        "inline"
+      end
+    end
+    private_class_method :style_tags_for
 
     # The value the deprecated style options give, with `keep_at_rules: true`
     # when it is not set.

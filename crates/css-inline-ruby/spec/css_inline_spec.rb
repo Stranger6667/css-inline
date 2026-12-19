@@ -1,7 +1,22 @@
 # frozen_string_literal: true
 
+require 'open3'
+require 'rbconfig'
 require 'rspec'
 require_relative "../lib/css_inline"
+
+# Warnings that `code` prints in a new Ruby process, as deprecations are shown once per process.
+def warnings_in_new_process(code)
+  script = "require_relative #{File.expand_path('../lib/css_inline', __dir__).inspect}\n#{code}"
+  _, stderr, status = Open3.capture3(RbConfig.ruby, '-e', script)
+  raise stderr unless status.success?
+
+  stderr.lines.map { |line| line.chomp.sub(/\A-e:\d+: warning: /, '') }
+end
+
+def deprecated(option, call, note = '')
+  "`#{option}` is deprecated; in place of the deprecated options, pass `#{call}`#{note}"
+end
 
 def make_html(style, body)
   "<html><head><style>#{style}</style></head><body>#{body}</body></html>"
@@ -402,21 +417,31 @@ h2 { color: red; }
     expect { CSSInline::CSSInliner.new(keep_uninlined_css: 'some') }.to raise_error(ArgumentError, 'unknown keep_uninlined_css value `some`, expected one of: none, at_rules, used_at_rules, all, used')
   end
 
+  at_rules_without_inlining = '; `<style>` at-rules are no longer kept: `style_tags: "inline"` keeps them and inlines the other rules'
   [
-    [{ inline_style_tags: false }, { style_tags: 'remove' }],
-    [{ inline_style_tags: false, keep_style_tags: true }, { style_tags: 'keep' }],
-    [{ remove_inlined_selectors: true }, { keep_uninlined_css: 'all' }],
-    [{ load_remote_stylesheets: false }, { link_tags: 'remove' }],
-    [{ load_remote_stylesheets: false, keep_link_tags: true }, { link_tags: 'keep' }]
-  ].each do |options, equivalent|
-    it "Warns that #{options.keys.last} is deprecated" do
-      replacement = equivalent.keys.first
-      html = tag_handling_html
-      html = html.sub('<head>', "<head>#{tag_handling_link}") if replacement == :link_tags
-      result = nil
-      expect { result = CSSInline.inline(html, **options) }.to output(/`#{options.keys.last}` is deprecated, use `#{replacement}`/).to_stderr
-      expect(result).to eq(CSSInline.inline(html, **equivalent))
+    [{ inline_style_tags: false }, [deprecated('inline_style_tags', 'style_tags: "remove", link_tags: "inline", keep_uninlined_css: "none"')]],
+    [{ inline_style_tags: false, keep_style_tags: true }, %w[inline_style_tags keep_style_tags].map { |option| deprecated(option, 'style_tags: "keep", link_tags: "inline", keep_uninlined_css: "none"') }],
+    [{ keep_style_tags: true }, [deprecated('keep_style_tags', 'style_tags: "inline", link_tags: "inline", keep_uninlined_css: "all"')]],
+    [{ remove_inlined_selectors: true, remove_unused_at_rules: true }, %w[remove_inlined_selectors remove_unused_at_rules].map { |option| deprecated(option, 'style_tags: "inline", link_tags: "inline", keep_uninlined_css: "used"') }],
+    [{ keep_at_rules: true }, [deprecated('keep_at_rules', 'style_tags: "inline", link_tags: "inline", keep_uninlined_css: "at_rules"')]],
+    [{ keep_at_rules: true, remove_unused_at_rules: true }, %w[keep_at_rules remove_unused_at_rules].map { |option| deprecated(option, 'style_tags: "inline", link_tags: "inline", keep_uninlined_css: "used_at_rules"') }],
+    [{ inline_style_tags: false, keep_at_rules: true }, %w[inline_style_tags keep_at_rules].map { |option| deprecated(option, 'style_tags: "remove", link_tags: "inline", keep_uninlined_css: "at_rules"', at_rules_without_inlining) }],
+    [{ load_remote_stylesheets: false }, [deprecated('load_remote_stylesheets', 'style_tags: "inline", link_tags: "remove", keep_uninlined_css: "none"')]],
+    [{ keep_link_tags: true }, [deprecated('keep_link_tags', 'style_tags: "inline", keep_uninlined_css: "none"', ' with `link_tags: "inline"` (stylesheet loaded, `<link>` removed) or `link_tags: "keep"` (`<link>` kept, not loaded)')]],
+    [{ keep_at_rules: true, style_tags: 'inline' }, [deprecated('keep_at_rules', 'style_tags: "inline", link_tags: "inline", keep_uninlined_css: "at_rules"')]]
+  ].each do |options, expected|
+    it "Prints the replacement of #{options}" do
+      expect(warnings_in_new_process("CSSInline::CSSInliner.new(**#{options.inspect})")).to eq(expected)
     end
+  end
+
+  it 'Warns about each deprecated option once per process' do
+    caught = warnings_in_new_process(<<~RUBY)
+      CSSInline.inline('<h1>a</h1>', keep_at_rules: true)
+      CSSInline::CSSInliner.new(keep_at_rules: false, remove_unused_at_rules: true)
+      CSSInline.inline_many(['<h1>a</h1>'], remove_unused_at_rules: false)
+    RUBY
+    expect(caught.map { |message| message.split(';').first }).to eq(['`keep_at_rules` is deprecated', '`remove_unused_at_rules` is deprecated'])
   end
 
   {
@@ -425,11 +450,54 @@ h2 { color: red; }
     remove_inlined_selectors: false,
     keep_link_tags: false,
     load_remote_stylesheets: true,
-    apply_width_attributes: false,
-    apply_height_attributes: false
+    keep_at_rules: false,
+    remove_unused_at_rules: false
   }.each do |name, default|
     it "Warns that #{name} is deprecated when set to its default" do
-      expect { CSSInline::CSSInliner.new(name => default) }.to output(/`#{name}` is deprecated/).to_stderr
+      expect(warnings_in_new_process("CSSInline::CSSInliner.new(#{name}: #{default})")).to eq([deprecated(name, 'style_tags: "inline", link_tags: "inline", keep_uninlined_css: "none"')])
+    end
+  end
+
+  %w[apply_width_attributes apply_height_attributes].each do |name|
+    it "Warns that #{name} is deprecated when set to its default" do
+      expect { CSSInline::CSSInliner.new(name.to_sym => false) }.to output(/`#{name}` is deprecated/).to_stderr
+    end
+  end
+
+  default_changes = 'This output depends on defaults that change in css-inline 1.0; to keep it, pass `%s`'
+  media_rule_html = '<html><head><style>h1 { color: blue; } @media (max-width: 600px) { h1 { color: red; } }</style></head><body><h1>a</h1></body></html>'
+  print_link_html = '<html><head><link rel="stylesheet" media="print" href="print.css"></head><body><h1>a</h1></body></html>'
+  loaded_link_html = '<html><head><link rel="stylesheet" href="../css-inline/tests/external.css"></head><body><h1>a</h1></body></html>'
+
+  [
+    [media_rule_html, {}, 'keep_uninlined_css: "none"'],
+    [print_link_html, {}, 'keep_uninlined_css: "none", link_tags: "inline"'],
+    [loaded_link_html, {}, 'link_tags: "inline"'],
+    [media_rule_html, { style_tags: 'inline' }, 'keep_uninlined_css: "none"'],
+    [print_link_html, { keep_uninlined_css: 'none' }, 'link_tags: "inline"'],
+    [media_rule_html, { keep_uninlined_css: 'none' }, nil],
+    [media_rule_html, { keep_at_rules: false }, nil],
+    [print_link_html, { link_tags: 'inline', keep_uninlined_css: 'none' }, nil]
+  ].each do |html, options, call|
+    it "Warns about default changes for #{html} with #{options}" do
+      caught = warnings_in_new_process("CSSInline.inline(#{html.inspect}, **#{options.inspect})").grep_v(/is deprecated/)
+      expect(caught).to eq(call.nil? ? [] : [format(default_changes, call)])
+    end
+  end
+
+  [
+    'CSSInline.inline(HTML)',
+    "CSSInline.inline_fragment(HTML, '')",
+    'CSSInline.inline_many([HTML])',
+    "CSSInline.inline_many_fragments([HTML], '')",
+    'CSSInline::CSSInliner.new.inline(HTML)',
+    "CSSInline::CSSInliner.new.inline_fragment(HTML, '')",
+    'CSSInline::CSSInliner.new.inline_many([HTML])',
+    "CSSInline::CSSInliner.new.inline_many_fragments([HTML], '')"
+  ].each do |code|
+    it "Warns about default changes once per process with #{code}" do
+      caught = warnings_in_new_process("HTML = #{media_rule_html.inspect}\n#{code}\n#{code}\nCSSInline.inline(#{print_link_html.inspect})")
+      expect(caught).to eq([format(default_changes, 'keep_uninlined_css: "none"')])
     end
   end
 

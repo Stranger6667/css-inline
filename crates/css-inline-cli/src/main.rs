@@ -1,7 +1,8 @@
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     use core::fmt;
     use css_inline::{
-        CssInliner, InlineError, InlineOptions, KeepUninlinedCss, TagHandling, TemplateSyntax, Url,
+        CssInliner, DefaultChanges, InlineError, InlineOptions, KeepUninlinedCss, Replacement,
+        TagHandling, TemplateSyntax, Url,
     };
     use std::{
         borrow::Cow,
@@ -13,7 +14,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         num::NonZeroUsize,
         path::PathBuf,
         str::FromStr,
-        sync::atomic::{AtomicI32, AtomicUsize, Ordering},
+        sync::{
+            atomic::{AtomicI32, AtomicUsize, Ordering},
+            Mutex,
+        },
         thread,
     };
 
@@ -239,6 +243,41 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         })
     }
 
+    /// The deprecation message of a replaced flag, with the flags that replace every replaced flag.
+    fn replaced_flag_message(flag: &str, replacement: Replacement) -> String {
+        let style_tags = format!("--style-tags={}", replacement.style_tags);
+        let kept = format!("--keep-uninlined-css={}", replacement.keep_uninlined_css);
+        let mut message =
+            format!("WARNING: `{flag}` is deprecated; in place of the deprecated options, pass `");
+        if let Some(link_tags) = replacement.link_tags {
+            write!(message, "{style_tags} --link-tags={link_tags} {kept}`")
+                .expect("Failed to write to buffer");
+        } else {
+            write!(message, "{style_tags} {kept}` with `--link-tags=inline` (stylesheet loaded, `<link>` removed) or `--link-tags=keep` (`<link>` kept, not loaded)").expect("Failed to write to buffer");
+        }
+        if replacement.style_at_rules_without_inlining {
+            message.push_str("; `<style>` at-rules are no longer kept: `--style-tags=inline` keeps them and inlines the other rules");
+        }
+        message
+    }
+
+    /// The warning for defaults that change in 1.0 and changed the output.
+    fn default_changes_message(changes: DefaultChanges) -> Option<String> {
+        let mut flags = Vec::new();
+        if let Some(kept) = changes.keep_uninlined_css {
+            flags.push(format!("--keep-uninlined-css={kept}"));
+        }
+        if let Some(link_tags) = changes.link_tags {
+            flags.push(format!("--link-tags={link_tags}"));
+        }
+        (!flags.is_empty()).then(|| {
+            format!(
+                "WARNING: This output depends on defaults that change in css-inline 1.0; to keep it, pass `{}`",
+                flags.join(" ")
+            )
+        })
+    }
+
     fn format_error(filename: Option<&str>, error: impl fmt::Display) {
         let mut buffer = String::with_capacity(128);
         if let Some(filename) = filename {
@@ -303,7 +342,7 @@ OPTIONS:
         Deprecated: use `--link-tags`. Keep "link" tags after inlining.
 
     --keep-at-rules
-        Keep "at-rules" after inlining.
+        Deprecated: use `--keep-uninlined-css=at_rules`. Keep "at-rules" after inlining.
 
     --minify-css
         Minify CSS by removing trailing semicolons and spaces between properties and values.
@@ -313,6 +352,7 @@ OPTIONS:
         successfully inlined from inline <style> blocks.
 
     --remove-unused-at-rules
+        Deprecated: use `--keep-uninlined-css=used_at_rules` or `--keep-uninlined-css=used`.
         Remove rules that match no element from the conditional at-rules (@media,
         @supports, ...) kept in the output.
 
@@ -421,7 +461,7 @@ OPTIONS:
                 std::process::exit(1);
             }
         };
-        let new_inliner = |base_url: Option<Url>| {
+        let new_options = |base_url: Option<Url>| {
             #[allow(deprecated)]
             let mut options = InlineOptions::default()
                 .minify_css(args.minify_css)
@@ -476,10 +516,34 @@ OPTIONS:
                         .map(css_inline::StylesheetCache::new),
                 );
             }
-            options = options.media_type(args.media_type.as_deref().map(Cow::Borrowed));
-            CssInliner::new(options)
+            options.media_type(args.media_type.as_deref().map(Cow::Borrowed))
         };
+        let new_inliner = |base_url: Option<Url>| CssInliner::new(new_options(base_url));
+        let replacement = new_options(None).replacement();
+        for (flag, value) in [
+            ("--inline-style-tags", args.inline_style_tags),
+            ("--keep-style-tags", args.keep_style_tags),
+            ("--remove-inlined-selectors", args.remove_inlined_selectors),
+            ("--keep-at-rules", args.keep_at_rules),
+            ("--load-remote-stylesheets", args.load_remote_stylesheets),
+            ("--keep-link-tags", args.keep_link_tags),
+            ("--remove-unused-at-rules", args.remove_unused_at_rules),
+        ] {
+            if value.is_some() {
+                eprintln!("{}", replaced_flag_message(flag, replacement));
+            }
+        }
         let shared_inliner = new_inliner(base_url.clone());
+        // Calls with a per-file inliner merge what they found here.
+        let default_changes = Mutex::new(DefaultChanges::default());
+        let merge_default_changes = |inliner: &CssInliner<'_>| {
+            let found = inliner.default_changes();
+            let mut changes = default_changes
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            changes.keep_uninlined_css = changes.keep_uninlined_css.or(found.keep_uninlined_css);
+            changes.link_tags = changes.link_tags.or(found.link_tags);
+        };
         // Conflicting options fail every document, so they are reported once, before any is read.
         if let Err(error @ InlineError::ConflictingOptions { .. }) = shared_inliner.inline("") {
             format_error(None, error);
@@ -508,7 +572,10 @@ OPTIONS:
                         let directory = fs::canonicalize(file_path)?
                             .parent()
                             .and_then(|directory| Url::from_directory_path(directory).ok());
-                        new_inliner(directory).inline(&contents)?
+                        let inliner = new_inliner(directory);
+                        let inlined = inliner.inline(&contents)?;
+                        merge_default_changes(&inliner);
+                        inlined
                     };
                     let mut new_filename = args
                         .output_filename_prefix
@@ -545,6 +612,13 @@ OPTIONS:
                     });
                 }
             });
+        }
+        merge_default_changes(&shared_inliner);
+        let changes = default_changes
+            .into_inner()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(message) = default_changes_message(changes) {
+            eprintln!("{message}");
         }
     }
     std::process::exit(exit_code.into_inner());
