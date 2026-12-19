@@ -639,6 +639,21 @@ fn is_closed_plain(value: &str) -> bool {
     depth == 0
 }
 
+/// Whether text written after `value` would be read as part of it: a string, comment, escape or
+/// block left open by the end of the stylesheet.
+pub(crate) fn runs_into_what_follows(value: &str) -> bool {
+    if is_closed_plain(value) {
+        return false;
+    }
+    let text = format!("{value};");
+    let mut input = cssparser::Parser::new(&text);
+    let _ = input.parse_until_before(cssparser::Delimiter::Semicolon, |rest| {
+        while rest.next().is_ok() {}
+        Ok::<_, cssparser::ParseError<()>>(())
+    });
+    input.position().byte_index() != value.len()
+}
+
 fn exhaust<'i>(input: &mut cssparser::Parser<'i>) -> &'i str {
     let start = input.position();
     while input.next().is_ok() {}

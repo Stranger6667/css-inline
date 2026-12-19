@@ -5,6 +5,7 @@
 ### Fixed
 
 - Template code in `<style>` tags, and CSS after a comment in an `<svg>` `<style>`, lost with `keepUninlinedCss` other than `"none"`.
+- Extra `;` and `}` in kept rules whose last value is left open at the end of their stylesheet, such as by an unterminated string, with `keepUninlinedCss` set to `'all'` or `'used'`, or with `removeInlinedSelectors`.
 
 ## [0.29.0] - 2026-12-19
 

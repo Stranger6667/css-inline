@@ -442,12 +442,21 @@ impl<'a, 'i> KeptCss<'a, 'i> {
                     out.push(format!("@layer {prelude};"));
                 }
             } else {
+                let is_open = inner
+                    .last()
+                    .is_some_and(|rule| parser::runs_into_what_follows(rule));
                 let inner = inner.join(sep);
-                if prelude.is_empty() {
-                    out.push(format!("@layer {{{sep}{inner}{sep}}}"));
+                let mut text = if prelude.is_empty() {
+                    format!("@layer {{{sep}{inner}")
                 } else {
-                    out.push(format!("@layer {prelude} {{{sep}{inner}{sep}}}"));
+                    format!("@layer {prelude} {{{sep}{inner}")
+                };
+                // A rule left open by the end of the stylesheet would take in the closing brace
+                if !is_open {
+                    text.push_str(sep);
+                    text.push('}');
                 }
+                out.push(text);
             }
             i = j;
         }
@@ -529,11 +538,12 @@ impl CssBuffer {
         }
         let start = self.raw.len();
         self.raw.push_str(content);
+        // The separator is not part of the stylesheet: a newline would end a string open at its end
+        self.ends.push(self.raw.len());
         if append_newline {
             self.raw.push('\n');
         }
         let end = self.raw.len();
-        self.ends.push(end);
         if let Some(chunks) = &mut self.chunks {
             chunks.push(CssChunk {
                 range: start..end,
@@ -750,9 +760,19 @@ fn append_rule<'i>(
         buffer.push_str(name);
         buffer.push(':');
         buffer.push(' ');
-        let value_trimmed = value.trim();
-        buffer.push_str(value_trimmed);
-        if !value_trimmed.ends_with(';') {
+        let value = value.trim_start();
+        let mut written = value.trim_end();
+        if parser::runs_into_what_follows(written) {
+            if parser::runs_into_what_follows(value) {
+                // Left open by the end of the stylesheet: a `;` or `}` would become part of it
+                buffer.push_str(written);
+                return;
+            }
+            // The newline ends an invalid string
+            written = value;
+        }
+        buffer.push_str(written);
+        if !written.ends_with(';') {
             buffer.push(';');
         }
     }
