@@ -59,7 +59,7 @@ Check that PHP loads it:
 php -m | grep css_inline
 ```
 
-For IDE completion and static analysis, add [the stubs](https://raw.githubusercontent.com/Stranger6667/css-inline/php-v0.29.0/crates/css-inline-php/stubs/css_inline.php) to your project and list them under PHPStan's `scanFiles`.
+For IDE completion and static analysis, add [the stubs](https://raw.githubusercontent.com/Stranger6667/css-inline/php-v0.29.1/crates/css-inline-php/stubs/css_inline.php) to your project and list them under PHPStan's `scanFiles`.
 
 ### Building from source
 
@@ -413,7 +413,7 @@ Behaviour differences:
 
 `css_inline` is 5-780x faster than `css-to-inline-styles` and `emogrifier` on the inputs below:
 
-|                   | Size    | `css_inline 0.29.0` | `css-to-inline-styles 2.4.0` | `emogrifier 8.3.0`     |
+|                   | Size    | `css_inline 0.29.1` | `css-to-inline-styles 2.4.0` | `emogrifier 8.3.0`     |
 |-------------------|---------|---------------------|------------------------------|------------------------|
 | Simple            | 230 B   | 4.72 µs             | 27.37 µs (**5.80x**)         | 166.88 µs (**35.36x**) |
 | Realistic email 1 | 8.58 KB | 61.93 µs            | 283.64 µs (**4.58x**)        | 676.80 µs (**10.93x**) |
