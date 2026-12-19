@@ -328,6 +328,10 @@ function __wbg_get_imports() {
       const ret = arg0 in arg1;
       return ret;
     },
+    __wbg___wbindgen_is_function_741ff2bb612836f5: function(arg0) {
+      const ret = typeof arg0 === "function";
+      return ret;
+    },
     __wbg___wbindgen_is_object_8b968c3ab8e96595: function(arg0) {
       const val = arg0;
       const ret = typeof val === "object" && val !== null;
@@ -372,6 +376,12 @@ function __wbg_get_imports() {
         arg0.append(getStringFromWasm0(arg1, arg2), getStringFromWasm0(arg3, arg4));
       }, arguments);
     },
+    __wbg_call_40b008ba32f73991: function() {
+      return handleError(function(arg0, arg1) {
+        const ret = arg0.call(arg1);
+        return ret;
+      }, arguments);
+    },
     __wbg_call_a410eb4b59ed5965: function() {
       return handleError(function(arg0, arg1, arg2) {
         const ret = arg0.call(arg1, arg2);
@@ -397,6 +407,12 @@ function __wbg_get_imports() {
     __wbg_fetch_7a37768ab67c5bd8: function(arg0) {
       const ret = fetch(arg0);
       return ret;
+    },
+    __wbg_get_635eea311fa1a291: function() {
+      return handleError(function(arg0, arg1) {
+        const ret = Reflect.get(arg0, arg1);
+        return ret;
+      }, arguments);
     },
     __wbg_get_d7176cfb76d71114: function(arg0, arg1) {
       const ret = arg0[arg1 >>> 0];
@@ -456,6 +472,10 @@ function __wbg_get_imports() {
     },
     __wbg_isSafeInteger_1a35ba4d31e71d38: function(arg0) {
       const ret = Number.isSafeInteger(arg0);
+      return ret;
+    },
+    __wbg_iterator_e4c5e8f68ada7b58: function() {
+      const ret = Symbol.iterator;
       return ret;
     },
     __wbg_keys_105f5c0857898f84: function(arg0) {
@@ -521,6 +541,10 @@ function __wbg_get_imports() {
         const ret = new Request(getStringFromWasm0(arg0, arg1), arg2);
         return ret;
       }, arguments);
+    },
+    __wbg_next_178c1651c11432b3: function(arg0) {
+      const ret = arg0.next;
+      return ret;
     },
     __wbg_next_af5ac6a08bb0a717: function() {
       return handleError(function(arg0) {
