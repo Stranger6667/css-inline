@@ -35,6 +35,9 @@ pub enum CssResult {
     /// Unknown name for which CSS that was not inlined stays in the output, or a name that is not
     /// UTF-8.
     InvalidKeepUninlinedCss,
+    /// Base URL or cache set while css_inliner_options_set_link_tags() is not `inline`; set it to
+    /// `inline` or remove them.
+    UnusedLoadingOptions,
 }
 
 impl From<InlineError> for CssResult {
@@ -43,6 +46,7 @@ impl From<InlineError> for CssResult {
             InlineError::Io(_) => CssResult::IoError,
             InlineError::Network { .. } => CssResult::RemoteStylesheetNotAvailable,
             InlineError::MissingStylesheet { .. } => CssResult::MissingStylesheet,
+            InlineError::UnusedLoadingOptions { .. } => CssResult::UnusedLoadingOptions,
             _ => unreachable!("every `InlineError` variant has a result code"),
         }
     }
@@ -162,7 +166,9 @@ unsafe fn optional_url(value: *const c_char) -> Result<Option<Url>, CssResult> {
     }
 }
 
-/// @brief Cache up to @p size external stylesheets. Only supported by css_inliner_new.
+/// @brief Cache up to @p size external stylesheets. Only supported by css_inliner_new. Needs
+/// css_inliner_options_set_link_tags() set to `inline`; otherwise inlining returns
+/// CSS_RESULT_UNUSED_LOADING_OPTIONS.
 /// @return CSS_RESULT_INVALID_CACHE_SIZE if @p size is 0, CSS_RESULT_NULL_OPTIONS if @p options is NULL.
 #[allow(clippy::missing_safety_doc)]
 #[must_use]
@@ -177,7 +183,9 @@ pub unsafe extern "C" fn css_inliner_options_set_cache(
     set_option!(options, cache_size, Some(size))
 }
 
-/// @brief Used for loading external stylesheets via relative URLs. NULL clears it.
+/// @brief Used for loading external stylesheets via relative URLs. Needs
+/// css_inliner_options_set_link_tags() set to `inline`; otherwise inlining returns
+/// CSS_RESULT_UNUSED_LOADING_OPTIONS. NULL clears it.
 /// @return CSS_RESULT_INVALID_URL if @p value is not a valid URL, CSS_RESULT_NULL_OPTIONS if @p options is NULL.
 #[allow(clippy::missing_safety_doc)]
 #[must_use]
@@ -351,8 +359,8 @@ pub unsafe extern "C" fn css_inliner_options_set_style_tags(
 }
 
 /// @brief What happens to "link" tags and their CSS, with the same names as
-/// css_inliner_options_set_style_tags(). Use `keep` or `remove` for untrusted HTML: `inline`
-/// loads stylesheets over the network or from local files.
+/// css_inliner_options_set_style_tags(); the default is `keep`. Use `keep` or `remove` for
+/// untrusted HTML: `inline` loads stylesheets over the network or from local files.
 /// NULL restores the default.
 /// @return CSS_RESULT_INVALID_TAG_HANDLING if @p name is not one of these names,
 /// CSS_RESULT_NULL_OPTIONS if @p options is NULL.
@@ -366,7 +374,7 @@ pub unsafe extern "C" fn css_inliner_options_set_link_tags(
     set_tag_handling!(options, link_tags, name)
 }
 
-/// @brief Which CSS that was not inlined stays in the output: `none` (default), `at_rules`,
+/// @brief Which CSS that was not inlined stays in the output: `none`, `at_rules` (default),
 /// `used_at_rules`, `all` or `used`. Inlined "style" tags keep it in place; inlined "link" tags
 /// and extra CSS keep it in a new "style" tag at the end of "head".
 /// NULL restores the default.

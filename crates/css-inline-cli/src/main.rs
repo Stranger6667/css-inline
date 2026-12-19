@@ -274,7 +274,7 @@ OPTIONS:
     --link-tags <VALUE>
         What happens to "link" tags and their CSS, with the same values as `--style-tags`.
         Use `keep` or `remove` for untrusted HTML: `inline` loads stylesheets over the network
-        or from local files. The default value is `inline`.
+        or from local files. The default value is `keep`.
 
     --keep-uninlined-css <VALUE>
         Which CSS that was not inlined stays in the output: `none`, `at_rules` (such as
@@ -282,7 +282,7 @@ OPTIONS:
         (every rule that was not inlined, such as `:hover`) or `used` (`all` without rules
         that match no element). Inlined "style" tags keep it in place; inlined "link" tags
         and `--extra-css` keep it in a new "style" tag at the end of "head". The default value
-        is `none`.
+        is `at_rules`.
 
     --minify-css
         Minify CSS by removing trailing semicolons and spaces between properties and values.
@@ -308,14 +308,16 @@ OPTIONS:
         is `true`. To remove it use `--keep-important=false`.
 
     --base-url
-        Used for loading external stylesheets via relative URLs.
+        Used for loading external stylesheets via relative URLs. Needs `--link-tags=inline`;
+        otherwise inlining fails.
 
     --rewrite-urls-against
         Rewrite relative URLs in "href", "src", "srcset", "poster" and "background" attributes
         and in CSS url() values to absolute URLs against this base, e.g. `https://example.com/`.
 
     --cache-size
-        Set the cache size for remote stylesheets.
+        Set the cache size for remote stylesheets. Needs `--link-tags=inline`; otherwise
+        inlining fails.
 
     --extra-css
         Additional CSS to inline.
@@ -427,15 +429,16 @@ OPTIONS:
                 let inline = || -> Result<(), Box<dyn Error>> {
                     let contents = read_to_string(file_path)?;
                     // Inline into memory first, so a failure leaves no output file behind
-                    let inlined = if base_url.is_some() {
-                        shared_inliner.inline(&contents)?
-                    } else {
-                        // Relative `link` hrefs resolve against the document's own directory
-                        let directory = fs::canonicalize(file_path)?
-                            .parent()
-                            .and_then(|directory| Url::from_directory_path(directory).ok());
-                        new_inliner(directory).inline(&contents)?
-                    };
+                    let inlined =
+                        if base_url.is_some() || args.link_tags != Some(TagHandling::Inline) {
+                            shared_inliner.inline(&contents)?
+                        } else {
+                            // Relative `link` hrefs resolve against the document's own directory
+                            let directory = fs::canonicalize(file_path)?
+                                .parent()
+                                .and_then(|directory| Url::from_directory_path(directory).ok());
+                            new_inliner(directory).inline(&contents)?
+                        };
                     let mut new_filename = args
                         .output_filename_prefix
                         .clone()

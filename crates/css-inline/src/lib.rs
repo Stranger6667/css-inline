@@ -118,6 +118,8 @@ pub struct InlineOptions<'a> {
     preallocate_node_capacity: usize,
     /// A way to resolve stylesheets from various sources.
     resolver: Arc<dyn StylesheetResolver>,
+    /// Whether `resolver` was set, as the default one is always present.
+    custom_resolver: bool,
     /// Add HTML attributes that repeat inlined CSS for email clients that ignore it.
     css_to_attributes: bool,
     /// Substitute `var()` references with the values of the custom properties they refer to
@@ -791,14 +793,17 @@ impl<'a> InlineOptions<'a> {
         self
     }
 
-    /// Base URL for relative stylesheet `link` hrefs.
+    /// Base URL for relative stylesheet `link` hrefs. Used only with
+    /// [`TagHandling::Inline`] link tags; otherwise inlining returns
+    /// [`InlineError::UnusedLoadingOptions`].
     #[must_use]
     pub fn base_url(mut self, base_url: impl Into<Option<Url>>) -> Self {
         self.base_url = base_url.into();
         self
     }
 
-    /// Cache for external stylesheets.
+    /// Cache for external stylesheets. Used only with [`TagHandling::Inline`] link tags; otherwise
+    /// inlining returns [`InlineError::UnusedLoadingOptions`].
     #[must_use]
     #[cfg(feature = "stylesheet-cache")]
     pub fn cache(mut self, cache: impl Into<Option<StylesheetCache>>) -> Self {
@@ -821,10 +826,12 @@ impl<'a> InlineOptions<'a> {
         self
     }
 
-    /// Resolver that loads external stylesheets.
+    /// Resolver that loads external stylesheets. Used only with [`TagHandling::Inline`] link tags;
+    /// otherwise inlining returns [`InlineError::UnusedLoadingOptions`].
     #[must_use]
     pub fn resolver(mut self, resolver: Arc<dyn StylesheetResolver>) -> Self {
         self.resolver = resolver;
+        self.custom_resolver = true;
         self
     }
 
@@ -930,7 +937,7 @@ impl<'a> InlineOptions<'a> {
     }
 
     /// What happens to `<link rel="stylesheet">` tags and their CSS. Default:
-    /// [`TagHandling::Inline`].
+    /// [`TagHandling::Keep`].
     ///
     /// Inlining loads the stylesheets over the network or from local files; a `link` tag can
     /// point to any URL the process can reach or any file it can read, so use
@@ -944,7 +951,7 @@ impl<'a> InlineOptions<'a> {
     /// Which CSS that was not inlined stays in the output. Inlined `<style>` tags keep theirs in
     /// place and are removed when nothing is left. Inlined `<link>` tags and `extra_css` keep
     /// theirs in a new `<style>` at the end of `<head>`, which fragments do not get. Tags kept as
-    /// written are not changed. Default: [`KeepUninlinedCss::None`].
+    /// written are not changed. Default: [`KeepUninlinedCss::AtRules`].
     #[must_use]
     pub fn keep_uninlined_css(mut self, kept: KeepUninlinedCss) -> Self {
         self.keep_uninlined_css = Some(kept);
@@ -969,6 +976,7 @@ impl Default for InlineOptions<'_> {
             extra_css: None,
             preallocate_node_capacity: 32,
             resolver: Arc::new(DefaultStylesheetResolver::new()),
+            custom_resolver: false,
             css_to_attributes: false,
             resolve_css_variables: false,
             media_type: None,
@@ -1009,6 +1017,8 @@ pub struct CssInliner<'a> {
     /// `extra_css`, parsed on first use.
     extra_css: OnceLock<ParsedStylesheet>,
     template_delimiters: Option<TemplateDelimiters>,
+    /// Options that load stylesheets, set while `link_tags` does not load them.
+    unused_loading_options: Vec<&'static str>,
 }
 
 impl std::fmt::Debug for CssInliner<'_> {
@@ -1050,9 +1060,24 @@ impl<'a> CssInliner<'a> {
     #[inline]
     pub fn new(options: InlineOptions<'a>) -> Self {
         let style_tags = options.style_tags.unwrap_or(TagHandling::Inline);
-        let link_tags = options.link_tags.unwrap_or(TagHandling::Inline);
-        let keep_uninlined_css = options.keep_uninlined_css.unwrap_or(KeepUninlinedCss::None);
+        let link_tags = options.link_tags.unwrap_or(TagHandling::Keep);
+        let keep_uninlined_css = options
+            .keep_uninlined_css
+            .unwrap_or(KeepUninlinedCss::AtRules);
         let keeps = keep_uninlined_css != KeepUninlinedCss::None;
+        let mut unused_loading_options = Vec::new();
+        if link_tags != TagHandling::Inline {
+            if options.base_url.is_some() {
+                unused_loading_options.push("base_url");
+            }
+            if options.custom_resolver {
+                unused_loading_options.push("resolver");
+            }
+            #[cfg(feature = "stylesheet-cache")]
+            if options.cache.is_some() {
+                unused_loading_options.push("cache");
+            }
+        }
         CssInliner {
             template_delimiters: TemplateDelimiters::new(&options.template_syntax),
             options,
@@ -1069,6 +1094,7 @@ impl<'a> CssInliner<'a> {
                 extra_css: keeps,
             },
             extra_css: OnceLock::new(),
+            unused_loading_options,
         }
     }
 
@@ -1076,13 +1102,14 @@ impl<'a> CssInliner<'a> {
     ///
     /// # Examples
     ///
-    /// Set the base URL:
+    /// Load linked stylesheets with relative hrefs:
     ///
     /// ```rust
-    /// use css_inline::{CssInliner, Url};
+    /// use css_inline::{CssInliner, TagHandling, Url};
     /// # fn run() -> Result<(), Box<dyn std::error::Error>> {
     /// let url = Url::parse("https://api.example.com")?;
     /// let inliner = CssInliner::options()
+    ///     .link_tags(TagHandling::Inline)
     ///     .base_url(url)
     ///     .build();
     /// # Ok(())
@@ -1100,7 +1127,8 @@ impl<'a> CssInliner<'a> {
     ///
     /// # Errors
     ///
-    /// Returns an error if a stylesheet fails to load.
+    /// Returns an error if an option that loads stylesheets is set without
+    /// [`TagHandling::Inline`] link tags, or a stylesheet fails to load.
     #[inline]
     pub fn inline(&self, html: &str) -> Result<String> {
         let mut out = allocate_output_buffer(html);
@@ -1112,9 +1140,11 @@ impl<'a> CssInliner<'a> {
     ///
     /// # Errors
     ///
-    /// Returns an error if a stylesheet fails to load or writing to `target` fails.
+    /// Returns an error if an option that loads stylesheets is set without
+    /// [`TagHandling::Inline`] link tags, a stylesheet fails to load or writing to `target` fails.
     #[inline]
     pub fn inline_to<W: Write>(&self, html: &str, target: &mut W) -> Result<()> {
+        self.check_options()?;
         self.inline_to_impl(html, None, target, InliningMode::Document, &|url| {
             self.options.resolver.retrieve(url)
         })
@@ -1128,7 +1158,8 @@ impl<'a> CssInliner<'a> {
     ///
     /// # Errors
     ///
-    /// Returns an error if a stylesheet fails to load.
+    /// Returns an error if an option that loads stylesheets is set without
+    /// [`TagHandling::Inline`] link tags, or a stylesheet fails to load.
     pub fn inline_fragment(&self, html: &str, css: &str) -> Result<String> {
         let mut out = allocate_output_buffer(html);
         self.inline_fragment_to(html, css, &mut out)?;
@@ -1140,16 +1171,27 @@ impl<'a> CssInliner<'a> {
     ///
     /// # Errors
     ///
-    /// Returns an error if a stylesheet fails to load or writing to `target` fails.
+    /// Returns an error if an option that loads stylesheets is set without
+    /// [`TagHandling::Inline`] link tags, a stylesheet fails to load or writing to `target` fails.
     pub fn inline_fragment_to<W: Write>(
         &self,
         html: &str,
         css: &str,
         target: &mut W,
     ) -> Result<()> {
+        self.check_options()?;
         self.inline_to_impl(html, Some(css), target, InliningMode::Fragment, &|url| {
             self.options.resolver.retrieve(url)
         })
+    }
+
+    fn check_options(&self) -> Result<()> {
+        if !self.unused_loading_options.is_empty() {
+            return Err(InlineError::UnusedLoadingOptions {
+                options: self.unused_loading_options.clone(),
+            });
+        }
+        Ok(())
     }
 
     /// Non-blocking version of [`CssInliner::inline`]. Fetches external stylesheets concurrently
@@ -1172,6 +1214,7 @@ impl<'a> CssInliner<'a> {
     /// Same as [`CssInliner::inline_to`].
     #[cfg(feature = "async")]
     pub async fn inline_to_async<W: Write>(&self, html: &str, target: &mut W) -> Result<()> {
+        self.check_options()?;
         let stylesheets = self.fetch_stylesheets(html, InliningMode::Document).await?;
         self.inline_to_impl(html, None, target, InliningMode::Document, &|url| {
             // `fetch_stylesheets` collects the same URLs from the same HTML
@@ -1203,6 +1246,7 @@ impl<'a> CssInliner<'a> {
         css: &str,
         target: &mut W,
     ) -> Result<()> {
+        self.check_options()?;
         let stylesheets = self.fetch_stylesheets(html, InliningMode::Fragment).await?;
         self.inline_to_impl(html, Some(css), target, InliningMode::Fragment, &|url| {
             // `fetch_stylesheets` collects the same URLs from the same HTML

@@ -80,10 +80,10 @@ final class CssInliner
 {
     /**
      * @param bool $minifyCss Remove trailing semicolons and spaces
-     * @param string|null $baseUrl Base URL for resolving relative URLs
+     * @param string|null $baseUrl Base URL for resolving relative link hrefs, used with $linkTags 'inline'
      * @param string|null $extraCss Additional CSS to inline
      * @param int $preallocateNodeCapacity Pre-allocate capacity for HTML nodes
-     * @param StylesheetCache|null $cache Cache for external stylesheets
+     * @param StylesheetCache|null $cache Cache for external stylesheets, used with $linkTags 'inline'
      * @param bool $cssToAttributes Add HTML attributes that repeat inlined CSS, such as bgcolor and align, for email clients that ignore it
      * @param bool $resolveCssVariables Replace var() references with the values of the custom properties they refer to and drop the --* declarations
      * @param string|null $mediaType Inline rules from @media blocks that apply to this media type
@@ -94,8 +94,8 @@ final class CssInliner
      * @param list<string>|null $templateSyntax Keep template code in these syntaxes as written: handlebars, jinja, erb, php, blade or freemarker
      * @param list<array{string, string}>|null $templateDelimiters Keep template code between these start and end delimiters as written
      * @param 'keep'|'remove'|'inline'|null $styleTags What happens to style tags and their CSS: keep, remove or inline (default)
-     * @param 'keep'|'remove'|'inline'|null $linkTags What happens to link tags and their CSS, with the same values as $styleTags
-     * @param 'none'|'at_rules'|'used_at_rules'|'all'|'used'|null $keepUninlinedCss Which CSS that was not inlined stays in the output: none (default), at_rules, used_at_rules, all or used
+     * @param 'keep'|'remove'|'inline'|null $linkTags What happens to link tags and their CSS, with the same values as $styleTags; keep by default
+     * @param 'none'|'at_rules'|'used_at_rules'|'all'|'used'|null $keepUninlinedCss Which CSS that was not inlined stays in the output: none, at_rules (default), used_at_rules, all or used
      */
     public function __construct(
         bool $minifyCss = false,

@@ -36,7 +36,7 @@ test("valid baseURL", (t) => {
   t.is(
     inline(
       "<html><head><style>h1 { color:red; }</style></head><body><h1>Test</h1></body></html>",
-      { baseUrl: "http://127.0.0.1" },
+      { baseUrl: "http://127.0.0.1", linkTags: "inline" },
     ),
     '<html><head></head><body><h1 style="color: red;">Test</h1></body></html>',
   );
@@ -139,6 +139,7 @@ test("invalid href", (t) => {
   const error = t.throws(() => {
     inline(
       "<html><head><link href='http:' rel='stylesheet' type='text/css'></head><body></body></html>",
+      { linkTags: "inline" },
     );
   });
   t.is(error.code, "Network");
@@ -149,6 +150,7 @@ test("missing stylesheet", (t) => {
   const error = t.throws(() => {
     inline(
       "<html><head><link href='__test__/missing.css' rel='stylesheet'></head><body></body></html>",
+      { linkTags: "inline" },
     );
   });
   t.is(error.code, "MissingStylesheet");
@@ -159,6 +161,7 @@ test("unreadable stylesheet", (t) => {
   const error = t.throws(() => {
     inline(
       "<html><head><link href='__test__' rel='stylesheet'></head><body></body></html>",
+      { linkTags: "inline" },
     );
   });
   t.is(error.code, "Io");
@@ -177,7 +180,8 @@ const inlinedHtml = `<html><head>
 
 test("remote file stylesheet", (t) => {
   t.is(
-    inline(`<html>
+    inline(
+      `<html>
 <head>
 <link href="../css-inline/tests/external.css" rel="stylesheet">
 <link rel="alternate" type="application/rss+xml" title="RSS" href="/rss.xml">
@@ -189,14 +193,17 @@ h2 { color: red; }
 <h1>Big Text</h1>
 <h2>Smaller Text</h2>
 </body>
-</html>`),
+</html>`,
+      { linkTags: "inline" },
+    ),
     inlinedHtml,
   );
 });
 
 test("remote network stylesheet", (t) => {
   t.is(
-    inline(`<html>
+    inline(
+      `<html>
 <head>
 <link href="http://127.0.0.1:1234/external.css" rel="stylesheet">
 <link rel="alternate" type="application/rss+xml" title="RSS" href="/rss.xml">
@@ -208,7 +215,9 @@ h2 { color: red; }
 <h1>Big Text</h1>
 <h2>Smaller Text</h2>
 </body>
-</html>`),
+</html>`,
+      { linkTags: "inline" },
+    ),
     inlinedHtml,
   );
 });
@@ -229,7 +238,7 @@ h2 { color: red; }
 <h2>Smaller Text</h2>
 </body>
 </html>`,
-      { baseUrl: "http://127.0.0.1:1234" },
+      { baseUrl: "http://127.0.0.1:1234", linkTags: "inline" },
     ),
     inlinedHtml,
   );
@@ -237,7 +246,7 @@ h2 { color: red; }
 
 test("cache external stylesheets", (t) => {
   t.is(
-    new CssInliner({ cache: { size: 5 } }).inline(
+    new CssInliner({ cache: { size: 5 }, linkTags: "inline" }).inline(
       `<html>
 <head>
 <link href="http://127.0.0.1:1234/external.css" rel="stylesheet">
@@ -370,7 +379,7 @@ test("media type", (t) => {
   t.is(
     inline(
       "<html><head><style>@media print { h1 { color: red } } @media screen { h1 { color: blue } }</style></head><body><h1>Test</h1></body></html>",
-      { mediaType: "print" },
+      { mediaType: "print", keepUninlinedCss: "none" },
     ),
     '<html><head></head><body><h1 style="color: red;">Test</h1></body></html>',
   );
@@ -524,13 +533,14 @@ h2 { color: red; }
 </html>`;
 
 test("async remote network stylesheet", async (t) => {
-  t.is(await inlineAsync(remoteHtml), inlinedHtml);
+  t.is(await inlineAsync(remoteHtml, { linkTags: "inline" }), inlinedHtml);
 });
 
 test("async remote network relative stylesheet", async (t) => {
   t.is(
     await inlineAsync(remoteHtml.replace("http://127.0.0.1:1234/", ""), {
       baseUrl: "http://127.0.0.1:1234",
+      linkTags: "inline",
     }),
     inlinedHtml,
   );
@@ -543,13 +553,14 @@ test("async remote file stylesheet", async (t) => {
         "http://127.0.0.1:1234/external.css",
         "../css-inline/tests/external.css",
       ),
+      { linkTags: "inline" },
     ),
     inlinedHtml,
   );
 });
 
 test("async matches sync with cache", async (t) => {
-  const inliner = new CssInliner({ cache: { size: 2 } });
+  const inliner = new CssInliner({ cache: { size: 2 }, linkTags: "inline" });
   t.is(await inliner.inlineAsync(remoteHtml), inliner.inline(remoteHtml));
   t.is(await inliner.inlineAsync(remoteHtml), inlinedHtml);
 });
@@ -559,6 +570,7 @@ test("async inline fragment", async (t) => {
     await inlineFragmentAsync(
       '<link href="http://127.0.0.1:1234/external.css" rel="stylesheet"><h1>Test</h1><h2>Sub</h2>',
       "h2 { color: red; }",
+      { linkTags: "inline" },
     ),
     '<h1 style="color: blue;">Test</h1><h2 style="color: red;">Sub</h2>',
   );
@@ -568,6 +580,7 @@ test("async network error", async (t) => {
   const error = await t.throwsAsync(
     inlineAsync(
       '<html><head><link href="http://127.0.0.1:1/external.css" rel="stylesheet"></head><body></body></html>',
+      { linkTags: "inline" },
     ),
   );
   t.is(error.code, "Network");
@@ -591,6 +604,7 @@ test("async does not block the event loop", async (t) => {
     t.is(
       await inlineAsync(
         `<html><head><link href="http://127.0.0.1:${port}/style.css" rel="stylesheet"></head><body><h1>Test</h1></body></html>`,
+        { linkTags: "inline" },
       ),
       '<html><head></head><body><h1 style="color: blue;">Test</h1></body></html>',
     );
@@ -617,7 +631,7 @@ test("inliner reuses options across calls", (t) => {
 });
 
 test("inliner missing stylesheet", async (t) => {
-  const inliner = new CssInliner();
+  const inliner = new CssInliner({ linkTags: "inline" });
   const html =
     "<html><head><link href='__test__/missing.css' rel='stylesheet'></head><body></body></html>";
   t.is(t.throws(() => inliner.inline(html)).code, "MissingStylesheet");
@@ -641,7 +655,7 @@ test("inliner fetches a cached stylesheet once", async (t) => {
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const { port } = server.address() as AddressInfo;
-  const inliner = new CssInliner({ cache: { size: 5 } });
+  const inliner = new CssInliner({ cache: { size: 5 }, linkTags: "inline" });
   const html = `<html><head><link href="http://127.0.0.1:${port}/style.css" rel="stylesheet"></head><body><h1>Test</h1></body></html>`;
   const expected =
     '<html><head></head><body><h1 style="color: blue;">Test</h1></body></html>';
@@ -711,8 +725,82 @@ test("inline many fragments reports an error", (t) => {
     inlineManyFragments(
       ["<link href='__test__/missing.css' rel='stylesheet'><h1>A</h1>"],
       "h1 { color: red; }",
+      { linkTags: "inline" },
     ),
   );
   t.is(error.code, "MissingStylesheet");
   t.is(error.message, "Missing stylesheet file: __test__/missing.css");
+});
+
+test("defaults keep at-rules and link tags", (t) => {
+  t.is(
+    inline(
+      '<html><head><style>h1 { color: blue; } @media (max-width: 600px) { h1 { color: red; } }</style><link rel="stylesheet" href="missing.css"></head><body><h1>T</h1></body></html>',
+    ),
+    '<html><head><style>@media (max-width: 600px) { h1 { color: red; } }</style><link rel="stylesheet" href="missing.css"></head><body><h1 style="color: blue;">T</h1></body></html>',
+  );
+});
+
+const unusedLoadingOptions = (names: string[]) =>
+  names.length === 1
+    ? `\`${names[0]}\` is used only with \`link_tags="inline"\`: set \`link_tags="inline"\` or remove it`
+    : `${names
+        .slice(0, -1)
+        .map((name) => `\`${name}\``)
+        .join(
+          ", ",
+        )} and \`${names[names.length - 1]}\` are used only with \`link_tags="inline"\`: set \`link_tags="inline"\` or remove them`;
+
+for (const linkTags of [undefined, "keep", "remove"]) {
+  test(`baseUrl with linkTags ${linkTags}`, async (t) => {
+    const html = '<link rel="stylesheet" href="a.css"><h1>T</h1>';
+    const options = { baseUrl: "http://127.0.0.1:1234/", linkTags };
+    for (const call of [
+      () => inline(html, options),
+      () => inlineFragment(html, "", options),
+      () => inlineMany([html], options),
+      () => inlineManyFragments([html], "", options),
+      () => new CssInliner(options).inline(html),
+    ]) {
+      const error = t.throws(call);
+      t.is(error.code, "UnusedLoadingOptions");
+      t.is(error.message, unusedLoadingOptions(["base_url"]));
+    }
+    for (const call of [
+      () => inlineAsync(html, options),
+      () => inlineFragmentAsync(html, "", options),
+    ]) {
+      const error = await t.throwsAsync(call);
+      t.is(error.code, "UnusedLoadingOptions");
+    }
+  });
+
+  test(`cache with linkTags ${linkTags}`, (t) => {
+    const error = t.throws(() =>
+      new CssInliner({ cache: { size: 5 }, linkTags }).inline("<h1>T</h1>"),
+    );
+    t.is(error.code, "UnusedLoadingOptions");
+    t.is(error.message, unusedLoadingOptions(["cache"]));
+  });
+}
+
+test("baseUrl and cache without linkTags", (t) => {
+  const error = t.throws(() =>
+    new CssInliner({
+      baseUrl: "http://127.0.0.1:1234/",
+      cache: { size: 5 },
+    }).inline("<h1>T</h1>"),
+  );
+  t.is(error.message, unusedLoadingOptions(["base_url", "cache"]));
+});
+
+test("baseUrl and cache with linkTags inline", (t) => {
+  t.is(
+    new CssInliner({
+      baseUrl: "http://127.0.0.1:1234/",
+      cache: { size: 5 },
+      linkTags: "inline",
+    }).inline("<h1>T</h1>"),
+    "<html><head></head><body><h1>T</h1></body></html>",
+  );
 });

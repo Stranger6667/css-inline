@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **BREAKING**: `base_url` or `cache` in `inline_options` to an `ArgumentError`, as the gem loads linked stylesheets itself. Remove them from `inline_options`.
+
 ### Removed
 
 - **BREAKING**: `inline_style_tags`, `keep_style_tags`, `remove_inlined_selectors`, `keep_at_rules`, `remove_unused_at_rules`, `keep_link_tags` and `load_remote_stylesheets` in `inline_options`. Use `style_tags`, `link_tags` and `keep_uninlined_css`.

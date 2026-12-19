@@ -141,7 +141,7 @@ public final class CssInlineConfig {
 		}
 
 		/**
-		 * What happens to "link" tags and their CSS. Default: {@link TagHandling#INLINE}. Use
+		 * What happens to "link" tags and their CSS. Default: {@link TagHandling#KEEP}. Use
 		 * {@link TagHandling#KEEP} or {@link TagHandling#REMOVE} for untrusted HTML: {@link TagHandling#INLINE}
 		 * loads stylesheets over the network or from local files.
 		 *
@@ -156,7 +156,8 @@ public final class CssInlineConfig {
 
 		/**
 		 * Which CSS that was not inlined stays in the output. Inlined "style" tags keep it in place; inlined "link"
-		 * tags and extraCss keep it in a new "style" tag at the end of "head". Default: {@link KeepUninlinedCss#NONE}.
+		 * tags and extraCss keep it in a new "style" tag at the end of "head". Default:
+		 * {@link KeepUninlinedCss#AT_RULES}.
 		 *
 		 * @param kept which CSS stays
 		 * @return this builder instance for method chaining
@@ -179,7 +180,8 @@ public final class CssInlineConfig {
 		}
 
 		/**
-		 * Used for loading external stylesheets via relative URLs.
+		 * Used for loading external stylesheets via relative URLs with {@link #setLinkTags} set to
+		 * {@link TagHandling#INLINE}. Without link tags, inlining throws {@link IllegalArgumentException}.
 		 *
 		 * @param url the base URL as a string, or null to use no base URL
 		 * @return this builder instance for method chaining

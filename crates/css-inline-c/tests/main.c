@@ -156,6 +156,7 @@ static void test_missing_stylesheet(void) {
   char html[] =
       "<html><head><link href=\"tests/missing.css\" rel=\"stylesheet\" "
       "type=\"text/css\"></head><body><h1>Big Text</h1></body>";
+  assert(css_inliner_options_set_link_tags(options, "inline") == CSS_RESULT_OK);
   char output[MAX_SIZE];
   assert(css_inline_to(options, html, output, sizeof(output)) ==
          CSS_RESULT_MISSING_STYLESHEET);
@@ -166,6 +167,7 @@ static void test_invalid_base_url(void) {
   char html[] = "<html><head><link href=\"external.css\" rel=\"stylesheet\" "
                 "type=\"text/css\"></head><body><h1>Big Text</h1></body>";
   CssInlinerOptions *options = css_inliner_options_new();
+  assert(css_inliner_options_set_link_tags(options, "inline") == CSS_RESULT_OK);
   assert(css_inliner_options_set_base_url(options, "file://tests/") ==
          CSS_RESULT_OK);
   assert(css_inliner_options_set_base_url(options, "foo") ==
@@ -210,6 +212,7 @@ static void test_file_scheme(void) {
   char html[] = "<html><head><link href=\"external.css\" rel=\"stylesheet\" "
                 "type=\"text/css\"></head><body><h1>Big Text</h1></body>";
   CssInlinerOptions *options = css_inliner_options_new();
+  assert(css_inliner_options_set_link_tags(options, "inline") == CSS_RESULT_OK);
   assert(css_inliner_options_set_base_url(options, "file://tests/") ==
          CSS_RESULT_OK);
   char output[MAX_SIZE];
@@ -347,6 +350,7 @@ static void test_media_type(void) {
   char html[] = "<html><head><style>@media print { h1 { color: red } } @media screen { h1 { color: blue } }</style></head><body><h1>Test</h1></body></html>";
   CssInlinerOptions *options = css_inliner_options_new();
   assert(css_inliner_options_set_media_type(options, "print") == CSS_RESULT_OK);
+  assert(css_inliner_options_set_keep_uninlined_css(options, "none") == CSS_RESULT_OK);
   char output[MAX_SIZE];
   assert(css_inline_to(options, html, output, sizeof(output)) == CSS_RESULT_OK);
   assert(strcmp(output, "<html><head></head><body><h1 style=\"color: red;\">Test</h1></body></html>") == 0);
@@ -401,6 +405,68 @@ static void test_link_tags(void) {
   assert_link_tags("remove", "<html><head></head><body><h1>T</h1></body></html>");
 }
 
+static void test_defaults(void) {
+  char html[] = "<html><head><style>h1 { color: blue; } @media (max-width: 600px) "
+                "{ h1 { color: red; } }</style>" TAG_HANDLING_LINK
+                "</head><body><h1>T</h1></body></html>";
+  CssInlinerOptions *options = css_inliner_options_new();
+  char output[MAX_SIZE];
+  assert(css_inline_to(options, html, output, sizeof(output)) == CSS_RESULT_OK);
+  assert(strcmp(output, "<html><head><style>@media (max-width: 600px) { h1 { "
+                        "color: red; } }</style>" TAG_HANDLING_LINK
+                        "</head><body>" INLINED_H1 "</body></html>") == 0);
+  css_inliner_options_free(options);
+}
+
+static void check_unused_loading_options(const char *link_tags) {
+  char html[] = "<html><head>" TAG_HANDLING_LINK "</head><body><h1>T</h1></body></html>";
+  char output[MAX_SIZE];
+  CssInlinerOptions *options = css_inliner_options_new();
+  if (link_tags != NULL) {
+    assert(css_inliner_options_set_link_tags(options, link_tags) == CSS_RESULT_OK);
+  }
+  assert(css_inliner_options_set_base_url(options, "https://example.com/") ==
+         CSS_RESULT_OK);
+  assert(css_inline_to(options, html, output, sizeof(output)) ==
+         CSS_RESULT_UNUSED_LOADING_OPTIONS);
+  assert(css_inline_fragment_to(options, html, "", output, sizeof(output)) ==
+         CSS_RESULT_UNUSED_LOADING_OPTIONS);
+  CssInliner *inliner = NULL;
+  assert(css_inliner_new(options, &inliner) == CSS_RESULT_OK);
+  assert(css_inliner_inline_to(inliner, html, output, sizeof(output)) ==
+         CSS_RESULT_UNUSED_LOADING_OPTIONS);
+  css_inliner_free(inliner);
+  assert(css_inliner_options_set_base_url(options, NULL) == CSS_RESULT_OK);
+  assert(css_inliner_options_set_cache(options, 8) == CSS_RESULT_OK);
+  assert(css_inliner_new(options, &inliner) == CSS_RESULT_OK);
+  assert(css_inliner_inline_to(inliner, html, output, sizeof(output)) ==
+         CSS_RESULT_UNUSED_LOADING_OPTIONS);
+  css_inliner_free(inliner);
+  css_inliner_options_free(options);
+}
+
+static void test_unused_loading_options(void) {
+  check_unused_loading_options(NULL);
+  check_unused_loading_options("keep");
+  check_unused_loading_options("remove");
+}
+
+static void test_loading_options_with_inlined_link_tags(void) {
+  CssInlinerOptions *options = css_inliner_options_new();
+  assert(css_inliner_options_set_link_tags(options, "inline") == CSS_RESULT_OK);
+  assert(css_inliner_options_set_base_url(options, "https://example.com/") ==
+         CSS_RESULT_OK);
+  assert(css_inliner_options_set_cache(options, 8) == CSS_RESULT_OK);
+  CssInliner *inliner = NULL;
+  assert(css_inliner_new(options, &inliner) == CSS_RESULT_OK);
+  char output[MAX_SIZE];
+  assert(css_inliner_inline_to(inliner, "<h1>T</h1>", output, sizeof(output)) ==
+         CSS_RESULT_OK);
+  assert(strcmp(output, "<html><head></head><body><h1>T</h1></body></html>") == 0);
+  css_inliner_free(inliner);
+  css_inliner_options_free(options);
+}
+
 static void test_invalid_tag_handling(void) {
   char html[] = "<html><head>" TAG_HANDLING_STYLE "</head><body><h1>T</h1></body></html>";
   CssInlinerOptions *options = css_inliner_options_new();
@@ -452,7 +518,7 @@ static void test_invalid_keep_uninlined_css(void) {
   assert(css_inliner_options_set_keep_uninlined_css(options, NULL) == CSS_RESULT_OK);
   char output[MAX_SIZE];
   assert(css_inline_to(options, html, output, sizeof(output)) == CSS_RESULT_OK);
-  assert(strcmp(output, "<html><head></head><body>" INLINED_H1 "</body></html>") == 0);
+  assert(strcmp(output, "<html><head><style>@media (max-width: 600px) { h1 { color: red; } .unused { color: red; } }</style></head><body>" INLINED_H1 "</body></html>") == 0);
   css_inliner_options_free(options);
 }
 
@@ -560,6 +626,7 @@ static void test_inliner_keeps_stylesheet_cache(void) {
   const char expected[] = "<html><head></head><body><h1 style=\"color: "
                           "blue;\">Test</h1></body></html>";
   CssInlinerOptions *options = css_inliner_options_new();
+  assert(css_inliner_options_set_link_tags(options, "inline") == CSS_RESULT_OK);
   assert(css_inliner_options_set_cache(options, 8) == CSS_RESULT_OK);
   char output[MAX_SIZE];
   CssInliner *inliner = NULL;
@@ -604,6 +671,9 @@ int main(void) {
   test_style_tags();
   test_link_tags();
   test_invalid_tag_handling();
+  test_defaults();
+  test_unused_loading_options();
+  test_loading_options_with_inlined_link_tags();
   test_keep_uninlined_css();
   test_invalid_keep_uninlined_css();
   test_inliner_reuse_with_extra_css();

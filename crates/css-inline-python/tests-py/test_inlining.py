@@ -1,4 +1,5 @@
 import asyncio
+import re
 import subprocess
 import sys
 from contextlib import suppress
@@ -70,7 +71,8 @@ def test_missing_stylesheet():
 <body>
 <h1>Big Text</h1>
 </body>
-</html>"""
+</html>""",
+            link_tags="inline",
         )
 
 
@@ -85,15 +87,16 @@ def test_file_scheme():
 </body>
 </html>""",
         base_url="file://tests-py/",
+        link_tags="inline",
     )
 
 
 @pytest.mark.parametrize(
     "href, kwargs",
     (
-        ("http://127.0.0.1:1234/external.css", {}),
-        ("../css-inline/tests/external.css", {}),
-        ("external.css", {"base_url": "http://127.0.0.1:1234"}),
+        ("http://127.0.0.1:1234/external.css", {"link_tags": "inline"}),
+        ("../css-inline/tests/external.css", {"link_tags": "inline"}),
+        ("external.css", {"base_url": "http://127.0.0.1:1234", "link_tags": "inline"}),
     ),
 )
 def test_remote_stylesheet(href, kwargs):
@@ -131,9 +134,9 @@ h2 {{ color: red; }}
 @pytest.mark.parametrize(
     "href, kwargs",
     (
-        ("http://127.0.0.1:1234/external.css", {}),
-        ("../css-inline/tests/external.css", {}),
-        ("external.css", {"base_url": "http://127.0.0.1:1234"}),
+        ("http://127.0.0.1:1234/external.css", {"link_tags": "inline"}),
+        ("../css-inline/tests/external.css", {"link_tags": "inline"}),
+        ("external.css", {"base_url": "http://127.0.0.1:1234", "link_tags": "inline"}),
     ),
 )
 def test_inline_async(href, kwargs):
@@ -147,7 +150,7 @@ def test_inline_async(href, kwargs):
 
 
 def test_inline_async_concurrently():
-    inliner = css_inline.CSSInliner()
+    inliner = css_inline.CSSInliner(link_tags="inline")
     htmls = [
         f"""<html><head><link href="http://127.0.0.1:1234/external.css" rel="stylesheet"></head><body><h1>{i}</h1></body></html>"""
         for i in range(10)
@@ -160,7 +163,7 @@ def test_inline_async_concurrently():
 
 
 def test_inline_async_error():
-    inliner = css_inline.CSSInliner()
+    inliner = css_inline.CSSInliner(link_tags="inline")
 
     async def run():
         return await inliner.inline_async('<html><head><link href="tests/missing.css" rel="stylesheet"></head></html>')
@@ -208,13 +211,16 @@ def test_invalid_href():
     </head>
     <body>
     </body>
-    </html>"""
+    </html>""",
+            link_tags="inline",
         )
 
 
 def test_unreadable_stylesheet():
     with pytest.raises(css_inline.IoError):
-        css_inline.inline('<html><head><link href="tests-py" rel="stylesheet"></head><body></body></html>')
+        css_inline.inline(
+            '<html><head><link href="tests-py" rel="stylesheet"></head><body></body></html>', link_tags="inline"
+        )
 
 
 @pytest.mark.parametrize(
@@ -229,7 +235,7 @@ def test_errors_are_inline_errors(name):
 
 @pytest.mark.parametrize("cache", (css_inline.StylesheetCache(), css_inline.StylesheetCache(size=3)))
 def test_cache(cache):
-    inliner = css_inline.CSSInliner(cache=cache)
+    inliner = css_inline.CSSInliner(cache=cache, link_tags="inline")
     html = """<html>
 <head>
 <link href="http://127.0.0.1:1234/external.css" rel="stylesheet">
@@ -635,9 +641,9 @@ def test_resolve_css_variables_inliner():
 
 def test_media_type():
     html = "<html><head><style>@media print { h1 { color: red } } @media screen { h1 { color: blue } }</style></head><body><h1>Test</h1></body></html>"
-    result = css_inline.inline(html, media_type="print")
+    result = css_inline.inline(html, media_type="print", keep_uninlined_css="none")
     assert result == '<html><head></head><body><h1 style="color: red;">Test</h1></body></html>'
-    assert css_inline.CSSInliner(media_type="print").inline(html) == result
+    assert css_inline.CSSInliner(media_type="print", keep_uninlined_css="none").inline(html) == result
 
 
 @given(
@@ -720,10 +726,10 @@ def test_inline_many_rejects_str(func):
 @pytest.mark.parametrize(
     "func",
     (
-        css_inline.inline_many,
-        css_inline.CSSInliner().inline_many,
-        lambda htmls: css_inline.inline_many_fragments(htmls, ""),
-        lambda htmls: css_inline.CSSInliner().inline_many_fragments(htmls, ""),
+        lambda htmls: css_inline.inline_many(htmls, link_tags="inline"),
+        css_inline.CSSInliner(link_tags="inline").inline_many,
+        lambda htmls: css_inline.inline_many_fragments(htmls, "", link_tags="inline"),
+        lambda htmls: css_inline.CSSInliner(link_tags="inline").inline_many_fragments(htmls, ""),
     ),
 )
 def test_inline_many_error_names_document(func):
@@ -769,10 +775,10 @@ print(eval(sys.argv[1]))
 @pytest.mark.parametrize(
     "call",
     (
-        "css_inline.inline(html)",
-        "css_inline.CSSInliner().inline(html)",
-        "css_inline.inline_many([html])",
-        "css_inline.CSSInliner().inline_many([html])",
+        'css_inline.inline(html, link_tags="inline")',
+        'css_inline.CSSInliner(link_tags="inline").inline(html)',
+        'css_inline.inline_many([html], link_tags="inline")',
+        'css_inline.CSSInliner(link_tags="inline").inline_many([html])',
     ),
 )
 def test_stylesheet_from_same_process_server(call):
@@ -780,3 +786,70 @@ def test_stylesheet_from_same_process_server(call):
         [sys.executable, "-c", SAME_PROCESS_SERVER, call], capture_output=True, text=True, timeout=10, check=True
     )
     assert '<h1 style="color: blue;">a</h1>' in result.stdout
+
+
+DEFAULTS_HTML = (
+    "<html><head><style>h1 { color: blue; } @media (max-width: 600px) { h1 { color: red; } }</style>"
+    '<link rel="stylesheet" href="missing.css"></head><body><h1>T</h1></body></html>'
+)
+DEFAULTS_EXPECTED = (
+    "<html><head><style>@media (max-width: 600px) { h1 { color: red; } }</style>"
+    '<link rel="stylesheet" href="missing.css"></head><body><h1 style="color: blue;">T</h1></body></html>'
+)
+
+
+def test_defaults():
+    assert css_inline.inline(DEFAULTS_HTML) == DEFAULTS_EXPECTED
+    assert css_inline.CSSInliner().inline(DEFAULTS_HTML) == DEFAULTS_EXPECTED
+
+
+def unused_loading_options_message(names):
+    if len(names) == 1:
+        return f'`{names[0]}` is used only with `link_tags="inline"`: set `link_tags="inline"` or remove it'
+    subject = ", ".join(f"`{name}`" for name in names[:-1]) + f" and `{names[-1]}`"
+    return f'{subject} are used only with `link_tags="inline"`: set `link_tags="inline"` or remove them'
+
+
+LINK_TAGS_WITHOUT_LOADING = ({}, {"link_tags": "keep"}, {"link_tags": "remove"})
+
+
+@pytest.mark.parametrize("link_tags", LINK_TAGS_WITHOUT_LOADING)
+@pytest.mark.parametrize(
+    ("func", "prefix"),
+    (
+        (lambda **kwargs: css_inline.inline(DEFAULTS_HTML, **kwargs), ""),
+        (lambda **kwargs: css_inline.inline_fragment(DEFAULTS_HTML, "", **kwargs), ""),
+        (lambda **kwargs: css_inline.inline_many([DEFAULTS_HTML], **kwargs), "htmls[0]: "),
+        (lambda **kwargs: css_inline.inline_many_fragments([DEFAULTS_HTML], "", **kwargs), "htmls[0]: "),
+        (lambda **kwargs: css_inline.CSSInliner(**kwargs).inline(DEFAULTS_HTML), ""),
+        (lambda **kwargs: asyncio.run(css_inline.CSSInliner(**kwargs).inline_async(DEFAULTS_HTML)), ""),
+    ),
+)
+def test_unused_base_url(func, prefix, link_tags):
+    message = re.escape(prefix + unused_loading_options_message(["base_url"]))
+    with pytest.raises(css_inline.InlineError, match=f"^{message}$") as excinfo:
+        func(base_url="http://127.0.0.1:1234/", **link_tags)
+    assert excinfo.type is css_inline.InlineError
+    assert isinstance(excinfo.value, ValueError)
+
+
+@pytest.mark.parametrize("link_tags", LINK_TAGS_WITHOUT_LOADING)
+def test_unused_cache(link_tags):
+    inliner = css_inline.CSSInliner(cache=css_inline.StylesheetCache(), **link_tags)
+    message = re.escape(unused_loading_options_message(["cache"]))
+    with pytest.raises(css_inline.InlineError, match=f"^{message}$"):
+        inliner.inline(DEFAULTS_HTML)
+
+
+def test_unused_loading_options():
+    inliner = css_inline.CSSInliner(base_url="http://127.0.0.1:1234/", cache=css_inline.StylesheetCache())
+    message = re.escape(unused_loading_options_message(["base_url", "cache"]))
+    with pytest.raises(css_inline.InlineError, match=f"^{message}$"):
+        inliner.inline(DEFAULTS_HTML)
+
+
+def test_loading_options_with_inlined_link_tags():
+    inliner = css_inline.CSSInliner(
+        base_url="http://127.0.0.1:1234/", cache=css_inline.StylesheetCache(), link_tags="inline"
+    )
+    assert inliner.inline("<h1>a</h1>") == "<html><head></head><body><h1>a</h1></body></html>"

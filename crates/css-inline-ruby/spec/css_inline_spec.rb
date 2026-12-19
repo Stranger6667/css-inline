@@ -102,9 +102,9 @@ RSpec.describe 'CssInline' do
   end
 
   [
-    ["http://127.0.0.1:1234/external.css", {}],
-    ["../../crates/css-inline/tests/external.css", {}],
-    ["external.css", {"base_url": "http://127.0.0.1:1234"}]
+    ["http://127.0.0.1:1234/external.css", { link_tags: "inline" }],
+    ["../../crates/css-inline/tests/external.css", { link_tags: "inline" }],
+    ["external.css", { base_url: "http://127.0.0.1:1234", link_tags: "inline" }]
   ].each do |href, kwargs|
       it "Resolves remote stylesheets: #{href}" do
         # Fails with the following on Windows:
@@ -135,12 +135,12 @@ h2 { color: red; }
   end
 
   it 'Caches remote stylesheets' do
-    inliner = CSSInline::CSSInliner.new(cache: CSSInline::StylesheetCache.new(size: 5))
+    inliner = CSSInline::CSSInliner.new(link_tags: 'inline', cache: CSSInline::StylesheetCache.new(size: 5))
     expect(inliner.inline(SAMPLE_HTML)).to eq("<html><head></head><body>#{SAMPLE_INLINED}</body></html>")
   end
 
   it 'Caches remote stylesheets with default' do
-    inliner = CSSInline::CSSInliner.new(cache: CSSInline::StylesheetCache.new())
+    inliner = CSSInline::CSSInliner.new(link_tags: 'inline', cache: CSSInline::StylesheetCache.new())
     expect(inliner.inline(SAMPLE_HTML)).to eq("<html><head></head><body>#{SAMPLE_INLINED}</body></html>")
   end
 
@@ -192,7 +192,7 @@ h2 { color: red; }
     end
     cache = subclass.new
     expect(cache.initialized).to be true
-    expect(CSSInline::CSSInliner.new(cache: cache).inline(SAMPLE_HTML)).to eq("<html><head></head><body>#{SAMPLE_INLINED}</body></html>")
+    expect(CSSInline::CSSInliner.new(link_tags: 'inline', cache: cache).inline(SAMPLE_HTML)).to eq("<html><head></head><body>#{SAMPLE_INLINED}</body></html>")
   end
 
   [
@@ -276,7 +276,7 @@ h2 { color: red; }
 
   it 'Shows the stylesheet location in network errors' do
     expect {
-        CSSInline::CSSInliner.new.inline('''
+        CSSInline::CSSInliner.new(link_tags: 'inline').inline('''
         <html>
         <head>
         <link href="http:" rel="stylesheet">
@@ -290,13 +290,13 @@ h2 { color: red; }
 
   it 'Raises MissingStylesheetError for a missing stylesheet file' do
     expect {
-      CSSInline::inline('<html><head><link href="spec/missing.css" rel="stylesheet"></head><body></body></html>')
+      CSSInline::inline('<html><head><link href="spec/missing.css" rel="stylesheet"></head><body></body></html>', link_tags: 'inline')
     }.to raise_error(CSSInline::MissingStylesheetError, 'Missing stylesheet file: spec/missing.css')
   end
 
   it 'Raises IoError for an unreadable stylesheet' do
     expect {
-      CSSInline::inline('<html><head><link href="spec" rel="stylesheet"></head><body></body></html>')
+      CSSInline::inline('<html><head><link href="spec" rel="stylesheet"></head><body></body></html>', link_tags: 'inline')
     }.to raise_error(CSSInline::IoError)
   end
 
@@ -417,7 +417,7 @@ h2 { color: red; }
 
   it 'Inlines rules from media blocks that apply to the media type' do
     html = '<html><head><style>@media print { h1 { color: red } } @media screen { h1 { color: blue } }</style></head><body><h1>Test</h1></body></html>'
-    inliner = CSSInline::CSSInliner.new(media_type: 'print')
+    inliner = CSSInline::CSSInliner.new(media_type: 'print', keep_uninlined_css: 'none')
     expect(inliner.inline(html)).to eq('<html><head></head><body><h1 style="color: red;">Test</h1></body></html>')
   end
 
@@ -425,6 +425,55 @@ h2 { color: red; }
     html = '<html><head><style>td { color: red; }</style></head><body><table>{% for x in xs %}<tr><td>[[ x ]]</td></tr>{% endfor %}</table></body></html>'
     inliner = CSSInline::CSSInliner.new(template_syntax: ['jinja'], template_delimiters: [['[[', ']]']])
     expect(inliner.inline(html)).to eq('<html><head></head><body><table>{% for x in xs %}<tbody><tr><td style="color: red;">[[ x ]]</td></tr>{% endfor %}</tbody></table></body></html>')
+  end
+
+  defaults_html = '<html><head><style>h1 { color: blue; } @media (max-width: 600px) { h1 { color: red; } }</style>' \
+                  '<link rel="stylesheet" href="missing.css"></head><body><h1>T</h1></body></html>'
+
+  it 'Keeps at-rules and link tags by default' do
+    expected = '<html><head><style>@media (max-width: 600px) { h1 { color: red; } }</style>' \
+               '<link rel="stylesheet" href="missing.css"></head><body><h1 style="color: blue;">T</h1></body></html>'
+    expect(CSSInline.inline(defaults_html)).to eq(expected)
+    expect(CSSInline::CSSInliner.new.inline(defaults_html)).to eq(expected)
+  end
+
+  def unused_loading_options_message(names)
+    if names.length == 1
+      return "`#{names[0]}` is used only with `link_tags=\"inline\"`: set `link_tags=\"inline\"` or remove it"
+    end
+    subject = names[0...-1].map { |name| "`#{name}`" }.join(', ') + " and `#{names[-1]}`"
+    "#{subject} are used only with `link_tags=\"inline\"`: set `link_tags=\"inline\"` or remove them"
+  end
+
+  [['without link_tags', {}], ['with link_tags keep', { link_tags: 'keep' }], ['with link_tags remove', { link_tags: 'remove' }]].each do |(label, link_tags)|
+    [
+      ["CSSInline::inline", ->(**kwargs){ CSSInline::inline(defaults_html, **kwargs) }],
+      ["CSSInline::inline_fragment", ->(**kwargs){ CSSInline::inline_fragment(defaults_html, '', **kwargs) }],
+      ["CSSInline::inline_many", ->(**kwargs){ CSSInline::inline_many([defaults_html], **kwargs) }],
+      ["CSSInline::inline_many_fragments", ->(**kwargs){ CSSInline::inline_many_fragments([defaults_html], '', **kwargs) }],
+      ["CSSInline::CSSInliner#inline", ->(**kwargs){ CSSInline::CSSInliner.new(**kwargs).inline(defaults_html) }],
+    ].each do |(fname, func)|
+      it "Rejects base_url #{label} in #{fname}" do
+        expect { func.call(base_url: 'http://127.0.0.1:1234/', **link_tags) }
+          .to raise_error(ArgumentError, unused_loading_options_message(['base_url']))
+      end
+    end
+
+    it "Rejects cache #{label}" do
+      inliner = CSSInline::CSSInliner.new(cache: CSSInline::StylesheetCache.new, **link_tags)
+      expect { inliner.inline(defaults_html) }.to raise_error(ArgumentError, unused_loading_options_message(['cache']))
+    end
+  end
+
+  it 'Rejects base_url and cache without link_tags' do
+    inliner = CSSInline::CSSInliner.new(base_url: 'http://127.0.0.1:1234/', cache: CSSInline::StylesheetCache.new)
+    expect { inliner.inline(defaults_html) }
+      .to raise_error(ArgumentError, unused_loading_options_message(['base_url', 'cache']))
+  end
+
+  it 'Accepts base_url and cache with link_tags inline' do
+    inliner = CSSInline::CSSInliner.new(base_url: 'http://127.0.0.1:1234/', cache: CSSInline::StylesheetCache.new, link_tags: 'inline')
+    expect(inliner.inline('<h1>a</h1>')).to eq('<html><head></head><body><h1>a</h1></body></html>')
   end
 
   it 'Rejects an unknown template syntax' do

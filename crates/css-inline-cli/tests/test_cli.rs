@@ -18,6 +18,7 @@ pub mod tests {
     fn success() {
         css_inline()
             .arg("tests/example.html")
+            .arg("--link-tags=inline")
             .arg("--output-filename-prefix=inlined.success.")
             .assert()
             .success()
@@ -41,6 +42,7 @@ pub mod tests {
     fn keep_uninlined_css_all() {
         css_inline()
             .arg("tests/example.html")
+            .arg("--link-tags=inline")
             .arg("--keep-uninlined-css=all")
             .arg("--output-filename-prefix=inlined.keep-uninlined-css-all.")
             .assert()
@@ -63,6 +65,7 @@ pub mod tests {
     fn keep_uninlined_css_at_rules() {
         css_inline()
             .arg("tests/example.html")
+            .arg("--link-tags=inline")
             .arg("--keep-uninlined-css=at_rules")
             .arg("--output-filename-prefix=inlined.keep-uninlined-css-at-rules.")
             .assert()
@@ -85,6 +88,7 @@ pub mod tests {
     fn minify_css() {
         css_inline()
             .arg("tests/example.html")
+            .arg("--link-tags=inline")
             .arg("--minify-css")
             .arg("--output-filename-prefix=inlined.minify-css.")
             .assert()
@@ -163,6 +167,7 @@ pub mod tests {
     fn style_tags_remove() {
         css_inline()
             .arg("tests/example.html")
+            .arg("--link-tags=inline")
             .arg("--style-tags=remove")
             .arg("--output-filename-prefix=inlined.style-tags-remove.")
             .assert()
@@ -201,11 +206,10 @@ pub mod tests {
         )
     }
 
-    #[test_case(&[]; "default")]
-    #[test_case(&["--link-tags=inline"]; "inline")]
-    fn link_tags_inline(flags: &[&str]) {
+    #[test]
+    fn link_tags_inline() {
         css_inline()
-            .args(flags)
+            .arg("--link-tags=inline")
             .arg("--base-url=file://tests/")
             .write_stdin(r#"<html><head><link href="external.css" rel="stylesheet"></head><body><h1>Hello world!</h1></body></html>"#)
             .assert()
@@ -217,6 +221,7 @@ pub mod tests {
     fn base_url_overrides_file_directory() {
         css_inline()
             .arg("tests/example.html")
+            .arg("--link-tags=inline")
             .arg("--base-url=file://src/")
             .arg("--output-filename-prefix=inlined.base-url-override.")
             .assert()
@@ -228,6 +233,7 @@ pub mod tests {
     fn cache_valid() {
         css_inline()
             .arg("tests/example.html")
+            .arg("--link-tags=inline")
             .arg("--output-filename-prefix=inlined.cache-valid.")
             .arg("--cache-size=6")
             .assert()
@@ -336,6 +342,7 @@ pub mod tests {
         css_inline()
             .arg("--media-type")
             .arg("print")
+            .arg("--keep-uninlined-css=none")
             .write_stdin("<html><head><style>@media print { h1 { color: red } } @media screen { h1 { color: blue } }</style></head><body><h1>x</h1></body></html>")
             .assert()
             .success()
@@ -501,6 +508,59 @@ pub mod tests {
             .assert()
             .success()
             .stdout(expected.to_string());
+    }
+
+    #[test]
+    fn defaults() {
+        css_inline()
+            .write_stdin(r#"<html><head><style>h1 { color: blue; } @media (max-width: 600px) { h1 { color: red; } }</style><link rel="stylesheet" href="missing.css"></head><body><h1>T</h1></body></html>"#)
+            .assert()
+            .success()
+            .stdout(r#"<html><head><style>@media (max-width: 600px) { h1 { color: red; } }</style><link rel="stylesheet" href="missing.css"></head><body><h1 style="color: blue;">T</h1></body></html>"#);
+    }
+
+    #[test]
+    fn defaults_in_file() {
+        let _ = fs::remove_file("tests/inlined.defaults.missing-stylesheet.html");
+        css_inline()
+            .arg("tests/missing-stylesheet.html")
+            .arg("--output-filename-prefix=inlined.defaults.")
+            .assert()
+            .success()
+            .stdout("tests/missing-stylesheet.html: SUCCESS\n");
+        let content = fs::read_to_string("tests/inlined.defaults.missing-stylesheet.html").unwrap();
+        assert!(content.contains(r#"<link href="missing.css" rel="stylesheet">"#));
+    }
+
+    #[test_case("--base-url=file://tests/", "base_url", None)]
+    #[test_case("--base-url=file://tests/", "base_url", Some("keep"))]
+    #[test_case("--base-url=file://tests/", "base_url", Some("remove"))]
+    #[test_case("--cache-size=1", "cache", None)]
+    #[test_case("--cache-size=1", "cache", Some("keep"))]
+    #[test_case("--cache-size=1", "cache", Some("remove"))]
+    fn unused_loading_option(flag: &str, option: &str, link_tags: Option<&str>) {
+        let mut command = css_inline();
+        command.arg(flag);
+        if let Some(link_tags) = link_tags {
+            command.arg(format!("--link-tags={link_tags}"));
+        }
+        command
+            .write_stdin(r#"<html><head><link href="external.css" rel="stylesheet"></head><body></body></html>"#)
+            .assert()
+            .code(1)
+            .stderr(format!("Status: ERROR\nDetails: `{option}` is used only with `link_tags=\"inline\"`: set `link_tags=\"inline\"` or remove it\n"));
+    }
+
+    #[test]
+    fn unused_loading_options_in_file() {
+        css_inline()
+            .arg("tests/example.html")
+            .arg("--base-url=file://tests/")
+            .arg("--cache-size=1")
+            .arg("--output-filename-prefix=inlined.unused-loading-options.")
+            .assert()
+            .code(1)
+            .stderr("Filename: tests/example.html\nStatus: ERROR\nDetails: `base_url` and `cache` are used only with `link_tags=\"inline\"`: set `link_tags=\"inline\"` or remove them\n");
     }
 
     #[test_case("style-tags")]

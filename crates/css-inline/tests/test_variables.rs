@@ -7,6 +7,7 @@ use test_case::test_case;
 fn resolve(html: &str) -> String {
     CssInliner::options()
         .resolve_css_variables(true)
+        .keep_uninlined_css(KeepUninlinedCss::None)
         .build()
         .inline(html)
         .expect("Inlining failed")
@@ -410,6 +411,7 @@ fn registered_property(style: &str, body: &str, expected: &str) {
 fn registered_property_after_template_code() {
     let inlined = CssInliner::options()
         .resolve_css_variables(true)
+        .keep_uninlined_css(KeepUninlinedCss::None)
         .template_syntax([TemplateSyntax::Jinja])
         .build()
         .inline(r#"<html><head><title>{{ title }}</title><style>@property --c { syntax: "*"; inherits: false; initial-value: red; } p{color:var(--c)}</style></head><body><p>x</p></body></html>"#)
@@ -424,6 +426,7 @@ fn registered_property_after_template_code() {
 fn registered_property_from_extra_css() {
     let inlined = CssInliner::options()
         .resolve_css_variables(true)
+        .keep_uninlined_css(KeepUninlinedCss::None)
         .extra_css(Some(
             r#"@property --c { syntax: "*"; inherits: false; initial-value: red; }"#.into(),
         ))

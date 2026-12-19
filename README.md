@@ -162,6 +162,7 @@ fn main() -> css_inline::Result<()> {
 - `MissingStylesheet`: a stylesheet does not exist
 - `Network`: fetching a stylesheet failed
 - `Io`: reading a stylesheet failed, or writing to the `std::io::Write` target of `inline_to` / `inline_fragment_to` failed
+- `UnusedLoadingOptions`: `base_url`, `cache` or a custom `resolver` is set while `link_tags` is not `TagHandling::Inline`
 
 A stylesheet that fails to load aborts inlining with an error. Inside a `style` tag or stylesheet, `css-inline` skips rules with invalid or unsupported selectors and inlines the rest.
 
@@ -185,8 +186,8 @@ fn main() -> css_inline::Result<()> {
 `CssInliner` is `Send + Sync`: build it once and reuse it across calls and threads.
 
 - `style_tags`. What happens to `style` tags and their CSS, a `TagHandling`: `Keep` and `Remove` keep or remove the tags without inlining, `Inline` inlines and removes them. Default: `TagHandling::Inline`
-- `link_tags`. What happens to `link` tags and their CSS, with the same values. Inlining loads stylesheets over the network or from local files: a `link` tag can point to any URL the process can reach or any file it can read, so use `Keep` or `Remove` for untrusted HTML, or restrict loading with a custom `StylesheetResolver`. Default: `TagHandling::Inline`
-- `keep_uninlined_css`. Which CSS that was not inlined stays in the output, a `KeepUninlinedCss`: `None`, `AtRules` (such as `@media` or `@font-face`), `UsedAtRules` (at-rules without the rules inside them that match no element), `All` (every rule that was not inlined, such as `a:hover`) or `Used` (`All` without rules that match no element). Inlined `style` tags keep it in place; inlined `link` tags and `extra_css` keep it in a new `style` tag at the end of `head`. Default: `KeepUninlinedCss::None`
+- `link_tags`. What happens to `link` tags and their CSS, with the same values. Inlining loads stylesheets over the network or from local files: a `link` tag can point to any URL the process can reach or any file it can read, so use `Keep` or `Remove` for untrusted HTML, or restrict loading with a custom `StylesheetResolver`. Default: `TagHandling::Keep`
+- `keep_uninlined_css`. Which CSS that was not inlined stays in the output, a `KeepUninlinedCss`: `None`, `AtRules` (such as `@media` or `@font-face`), `UsedAtRules` (at-rules without the rules inside them that match no element), `All` (every rule that was not inlined, such as `a:hover`) or `Used` (`All` without rules that match no element). Inlined `style` tags keep it in place; inlined `link` tags and `extra_css` keep it in a new `style` tag at the end of `head`. Default: `KeepUninlinedCss::AtRules`
 - `minify_css`. Remove trailing semicolons and spaces between properties and values. Default: `false`
 - `base_url`. Base URL for relative stylesheet `link` hrefs. Use the `file://` scheme to load stylesheets from the filesystem. Default: `None`
 - `rewrite_urls_against`. Rewrite relative URLs in `href`, `src`, `srcset`, `poster` and `background` attributes and in CSS `url()` values to absolute URLs against this base, e.g. `https://example.com/`. `url()` values from `link` stylesheets resolve against it too, not the stylesheet's own URL. Default: `None`
@@ -200,6 +201,8 @@ fn main() -> css_inline::Result<()> {
 - `keep_ids`. Keep `id` attributes in the output. When disabled, id selectors in kept `<style>` blocks and at-rules match nothing. Default: `true`
 - `keep_important`. Keep `!important` in declarations inlined from stylesheets. Default: `true`
 - `template_syntax`. Keep template code in these syntaxes as written, for HTML that a template engine renders after inlining. Presets: `Handlebars`, `Jinja` (also Django, Nunjucks, Twig, Liquid), `Erb` (also EJS), `Php`, `Blade`, `Freemarker`; `TemplateSyntax::custom(start, end)` for other delimiters. Default: none
+
+`base_url`, `cache` and `resolver` apply only with `link_tags` set to `TagHandling::Inline`; with any other `link_tags`, inlining returns `InlineError::UnusedLoadingOptions`.
 
 The HTML parser moves text out of tables and reads `<` as the start of a tag, so template code breaks unless you list its syntax:
 
@@ -259,13 +262,13 @@ The tag stays even when `style_tags` removes `style` tags.
 </body>
 ```
 
-A `style` attribute cannot hold at-rules, so `css-inline` drops them by default.
-Set `keep_uninlined_css` to `KeepUninlinedCss::AtRules` to inline regular rules and keep at-rules such as `@media` in their `style` tag.
+A `style` attribute cannot hold at-rules, so `css-inline` inlines regular rules and keeps at-rules such as `@media` in their `style` tag.
+Set `keep_uninlined_css` to `KeepUninlinedCss::None` to drop them.
 `@layer` is the exception: rules inside cascade layers are inlined with layer precedence, and at-rules nested in a layer are kept wrapped in it.
 
 ```html
 <head>
-  <!-- With KeepUninlinedCss::AtRules "color:blue" will get inlined into <h1> but @media will be kept in <style> -->
+  <!-- "color:blue" will get inlined into <h1> but @media will be kept in <style> -->
   <style>h1 { color: blue; } @media (max-width: 600px) { h1 { font-size: 18px; } }</style>
 </head>
 <body>
@@ -305,7 +308,7 @@ Set `resolve_css_variables` to `true` for CSS that uses custom properties (e.g. 
 
 A declaration whose `var()` cannot be resolved and has no fallback is dropped. Custom properties defined inside `@media` and other at-rules are ignored.
 
-To load stylesheets from the filesystem, set `base_url` with the `file://` scheme.
+To load stylesheets from the filesystem, set `link_tags` to `inline` and `base_url` with the `file://` scheme.
 `css-inline` joins relative `link` hrefs onto it, so end the directory with `/`: with `file://styles/email/`, `href="main.css"` resolves to `styles/email/main.css`; without the slash, to `styles/main.css`.
 A standard URL parser reads `styles` in `file://styles/email/` as a host. `css-inline` instead treats `styles/email/` as a path relative to the current directory. Use `file:///abs/path/` for an absolute path.
 
@@ -315,6 +318,7 @@ const HTML: &str = "...";
 fn main() -> css_inline::Result<()> {
     let base_url = css_inline::Url::parse("file://styles/email/").expect("Invalid URL");
     let inliner = css_inline::CssInliner::options()
+        .link_tags(css_inline::TagHandling::Inline)
         .base_url(base_url)
         .build();
     let inlined = inliner.inline(HTML)?;
@@ -341,6 +345,7 @@ impl css_inline::StylesheetResolver for CustomStylesheetResolver {
 
 fn main() -> css_inline::Result<()> {
     let inliner = css_inline::CssInliner::options()
+        .link_tags(css_inline::TagHandling::Inline)
         .resolver(std::sync::Arc::new(CustomStylesheetResolver))
         .build();
     Ok(())
@@ -402,6 +407,7 @@ use std::num::NonZeroUsize;
 #[cfg(feature = "stylesheet-cache")]
 fn main() -> css_inline::Result<()> {
     let inliner = css_inline::CssInliner::options()
+        .link_tags(css_inline::TagHandling::Inline)
         .cache(
             // LRU cache keyed by resolved URL; holds up to 5 stylesheets
             css_inline::StylesheetCache::new(
@@ -428,8 +434,10 @@ fn main() -> css_inline::Result<()> {
 | `keep_style_tags(true)`                                          | `keep_uninlined_css(KeepUninlinedCss::All)`         |
 | `remove_inlined_selectors(true)`                                 | `keep_uninlined_css(KeepUninlinedCss::All)`         |
 | `remove_inlined_selectors(true)`, `remove_unused_at_rules(true)` | `keep_uninlined_css(KeepUninlinedCss::Used)`        |
+| `keep_at_rules(false)` (default)                                 | `keep_uninlined_css(KeepUninlinedCss::None)`        |
 | `keep_at_rules(true)`                                            | `keep_uninlined_css(KeepUninlinedCss::AtRules)`     |
 | `keep_at_rules(true)`, `remove_unused_at_rules(true)`            | `keep_uninlined_css(KeepUninlinedCss::UsedAtRules)` |
+| `load_remote_stylesheets(true)` (default)                        | `link_tags(TagHandling::Inline)`                    |
 | `load_remote_stylesheets(false)`                                 | `link_tags(TagHandling::Remove)`                    |
 | `load_remote_stylesheets(false)`, `keep_link_tags(true)`         | `link_tags(TagHandling::Keep)`                      |
 | `apply_width_attributes(true)`, `apply_height_attributes(true)`  | `css_to_attributes(true)`                           |
@@ -477,9 +485,9 @@ Without file arguments, `css-inline` reads stdin and writes to stdout: `cat emai
 
 Key flags:
 
-- `--style-tags <VALUE>`, `--link-tags <VALUE>`: what happens to `style` and `link` tags and their CSS: `keep`, `remove` or `inline` (default)
-- `--keep-uninlined-css <VALUE>`: which CSS that was not inlined stays in the output: `none` (default), `at_rules`, `used_at_rules`, `all` or `used`
-- `--base-url`: base URL for relative stylesheet links
+- `--style-tags <VALUE>`, `--link-tags <VALUE>`: what happens to `style` and `link` tags and their CSS: `keep`, `remove` or `inline`. Default: `inline` for `style` tags, `keep` for `link` tags
+- `--keep-uninlined-css <VALUE>`: which CSS that was not inlined stays in the output: `none`, `at_rules` (default), `used_at_rules`, `all` or `used`
+- `--base-url`: base URL for relative stylesheet links. `--base-url` and `--cache-size` need `--link-tags=inline`; otherwise inlining fails
 - `--extra-css-file <PATH>`: inline extra CSS from a file (repeatable)
 - `--media-type <TYPE>`: inline rules from `@media` blocks that apply to the media type, e.g. `print`
 - `--template-syntax <NAME>`: keep template code in this syntax as written, e.g. `jinja` (repeatable)

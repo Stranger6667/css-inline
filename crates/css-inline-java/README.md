@@ -109,8 +109,8 @@ public class ConfigExample {
         String html = "...";
 
         CssInlineConfig config = new CssInlineConfig.Builder()
-            .setLinkTags(TagHandling.REMOVE)
-            .setKeepUninlinedCss(KeepUninlinedCss.AT_RULES)
+            .setLinkTags(TagHandling.INLINE)
+            .setKeepUninlinedCss(KeepUninlinedCss.USED_AT_RULES)
             .setBaseUrl("https://example.com/")
             .build();
 
@@ -120,8 +120,8 @@ public class ConfigExample {
 ```
 
 - **`setStyleTags(TagHandling)`** - What happens to `style` tags and their CSS: `TagHandling.KEEP` and `TagHandling.REMOVE` keep or remove the tags without inlining, `TagHandling.INLINE` inlines and removes them (default: `TagHandling.INLINE`)
-- **`setLinkTags(TagHandling)`** - What happens to `link` tags and their CSS, with the same values. Inlining loads stylesheets over the network or from local files: a `link` tag can point to any URL the process can reach or any file it can read, so use `TagHandling.KEEP` or `TagHandling.REMOVE` for untrusted HTML (default: `TagHandling.INLINE`)
-- **`setKeepUninlinedCss(KeepUninlinedCss)`** - Which CSS that was not inlined stays in the output: `KeepUninlinedCss.NONE`, `KeepUninlinedCss.AT_RULES` (such as `@media` or `@font-face`), `KeepUninlinedCss.USED_AT_RULES` (at-rules without the rules inside them that match no element), `KeepUninlinedCss.ALL` (every rule that was not inlined, such as `a:hover`) or `KeepUninlinedCss.USED` (`ALL` without rules that match no element). Inlined `style` tags keep it in place; inlined `link` tags and `setExtraCss` keep it in a new `style` tag at the end of `head` (default: `KeepUninlinedCss.NONE`)
+- **`setLinkTags(TagHandling)`** - What happens to `link` tags and their CSS, with the same values. Inlining loads stylesheets over the network or from local files: a `link` tag can point to any URL the process can reach or any file it can read, so use `TagHandling.KEEP` or `TagHandling.REMOVE` for untrusted HTML (default: `TagHandling.KEEP`)
+- **`setKeepUninlinedCss(KeepUninlinedCss)`** - Which CSS that was not inlined stays in the output: `KeepUninlinedCss.NONE`, `KeepUninlinedCss.AT_RULES` (such as `@media` or `@font-face`), `KeepUninlinedCss.USED_AT_RULES` (at-rules without the rules inside them that match no element), `KeepUninlinedCss.ALL` (every rule that was not inlined, such as `a:hover`) or `KeepUninlinedCss.USED` (`ALL` without rules that match no element). Inlined `style` tags keep it in place; inlined `link` tags and `setExtraCss` keep it in a new `style` tag at the end of `head` (default: `KeepUninlinedCss.AT_RULES`)
 - **`setMinifyCss(boolean)`** - Remove trailing semicolons and spaces between properties and values (default: `false`)
 - **`setBaseUrl(String)`** - Base URL for relative stylesheet `link` hrefs (default: `null`)
 - **`setRewriteUrlsAgainst(String)`** - Rewrite relative URLs in `href`, `src`, `srcset`, `poster` and `background` attributes and in CSS `url()` values to absolute URLs against this base, e.g. `https://example.com/`. `url()` values from `link` stylesheets resolve against it too, not the stylesheet's own URL (default: `null`)
@@ -143,6 +143,7 @@ import org.cssinline.CssInliner;
 
 CssInlineConfig config = new CssInlineConfig.Builder()
     .setExtraCss("h1 { color: blue; }")
+    .setLinkTags(TagHandling.INLINE)
     .setCacheSize(5)
     .build();
 
@@ -166,6 +167,8 @@ Inlining methods throw `org.cssinline.CssInlineException` (a `RuntimeException`)
 - `IoException`: a stylesheet file cannot be read
 - `NetworkException`: a remote stylesheet cannot be loaded
 - `InvalidUrlException`: invalid `setBaseUrl` or `setRewriteUrlsAgainst` value; it passes `build()` and fails here
+
+`setBaseUrl` and `setCacheSize` apply only with `setLinkTags(TagHandling.INLINE)`; with any other link tags, inlining throws `IllegalArgumentException`.
 
 ### HTML Fragments
 
@@ -245,11 +248,11 @@ The tag stays even when `setStyleTags` removes `style` tags.
 </body>
 ```
 
-At-rules such as `@media` cannot go into a `style` attribute, so the inliner removes them by default. `setKeepUninlinedCss(KeepUninlinedCss.AT_RULES)` keeps them in their `style` tags and inlines the rest.
+At-rules such as `@media` cannot go into a `style` attribute, so the inliner keeps them in their `style` tags and inlines the rest. `setKeepUninlinedCss(KeepUninlinedCss.NONE)` removes them.
 
 ```html
 <head>
-  <!-- With setKeepUninlinedCss(KeepUninlinedCss.AT_RULES), "color:blue" will get inlined into <h1> but @media will be kept in <style> -->
+  <!-- "color:blue" will get inlined into <h1> but @media will be kept in <style> -->
   <style>h1 { color: blue; } @media (max-width: 600px) { h1 { font-size: 18px; } }</style>
 </head>
 <body>
@@ -280,8 +283,10 @@ The removed `CssInlineConfig.Builder` setters and their replacements:
 | `setKeepStyleTags(true)`                                          | `setKeepUninlinedCss(KeepUninlinedCss.ALL)`           |
 | `setRemoveInlinedSelectors(true)`                                 | `setKeepUninlinedCss(KeepUninlinedCss.ALL)`           |
 | `setRemoveInlinedSelectors(true)`, `setRemoveUnusedAtRules(true)` | `setKeepUninlinedCss(KeepUninlinedCss.USED)`          |
+| `setKeepAtRules(false)` (default)                                 | `setKeepUninlinedCss(KeepUninlinedCss.NONE)`          |
 | `setKeepAtRules(true)`                                            | `setKeepUninlinedCss(KeepUninlinedCss.AT_RULES)`      |
 | `setKeepAtRules(true)`, `setRemoveUnusedAtRules(true)`            | `setKeepUninlinedCss(KeepUninlinedCss.USED_AT_RULES)` |
+| `setLoadRemoteStylesheets(true)` (default)                        | `setLinkTags(TagHandling.INLINE)`                     |
 | `setLoadRemoteStylesheets(false)`                                 | `setLinkTags(TagHandling.REMOVE)`                     |
 | `setLoadRemoteStylesheets(false)`, `setKeepLinkTags(true)`        | `setLinkTags(TagHandling.KEEP)`                       |
 | `setApplyWidthAttributes(true)`, `setApplyHeightAttributes(true)` | `setCssToAttributes(true)`                            |

@@ -6,6 +6,7 @@ use std::sync::{
     atomic::{AtomicUsize, Ordering},
     Arc,
 };
+use test_case::test_case;
 
 const HTML: &str = r#"<html>
 <head>
@@ -57,7 +58,10 @@ impl StylesheetResolver for Blocking {
 #[tokio::test]
 async fn skips_stylesheets_for_other_media() {
     let resolver = Arc::new(Counting::default());
-    let inliner = CssInliner::options().resolver(resolver.clone()).build();
+    let inliner = CssInliner::options()
+        .link_tags(TagHandling::Inline)
+        .resolver(resolver.clone())
+        .build();
     let html = r#"<link href="a.css" rel="stylesheet" media="print"><link href="b.css" rel="stylesheet"><h1>Big Text</h1><h2>Smaller Text</h2>"#;
     let inlined = inliner.inline_async(html).await.expect("Inlining failed");
     assert_eq!(resolver.hits.load(Ordering::SeqCst), 1);
@@ -67,7 +71,10 @@ async fn skips_stylesheets_for_other_media() {
 #[tokio::test]
 async fn fetches_stylesheets_concurrently() {
     let resolver = Arc::new(Counting::default());
-    let inliner = CssInliner::options().resolver(resolver.clone()).build();
+    let inliner = CssInliner::options()
+        .link_tags(TagHandling::Inline)
+        .resolver(resolver.clone())
+        .build();
     inliner.inline_async(HTML).await.expect("Inlining failed");
     assert_eq!(resolver.hits.load(Ordering::SeqCst), 2);
     assert_eq!(resolver.max_in_flight.load(Ordering::SeqCst), 2);
@@ -76,11 +83,13 @@ async fn fetches_stylesheets_concurrently() {
 #[tokio::test]
 async fn matches_blocking_output() {
     let expected = CssInliner::options()
+        .link_tags(TagHandling::Inline)
         .resolver(Arc::new(Blocking))
         .build()
         .inline(HTML)
         .expect("Inlining failed");
     let inliner = CssInliner::options()
+        .link_tags(TagHandling::Inline)
         .resolver(Arc::new(Counting::default()))
         .build();
     assert_eq!(
@@ -100,11 +109,13 @@ async fn fragment_matches_blocking_output() {
     let fragment = r#"<link href="a.css" rel="stylesheet"><h1>Big Text</h1><h2>Smaller Text</h2>"#;
     let css = "h2 { font-size: 1px; }";
     let expected = CssInliner::options()
+        .link_tags(TagHandling::Inline)
         .resolver(Arc::new(Blocking))
         .build()
         .inline_fragment(fragment, css)
         .expect("Inlining failed");
     let inliner = CssInliner::options()
+        .link_tags(TagHandling::Inline)
         .resolver(Arc::new(Counting::default()))
         .build();
     assert_eq!(
@@ -119,11 +130,13 @@ async fn fragment_matches_blocking_output() {
 #[tokio::test]
 async fn falls_back_to_blocking_retrieve() {
     let expected = CssInliner::options()
+        .link_tags(TagHandling::Inline)
         .resolver(Arc::new(Blocking))
         .build()
         .inline(HTML)
         .expect("Inlining failed");
     let inlined = CssInliner::options()
+        .link_tags(TagHandling::Inline)
         .resolver(Arc::new(Blocking))
         .build()
         .inline_async(HTML)
@@ -135,6 +148,7 @@ async fn falls_back_to_blocking_retrieve() {
 #[tokio::test]
 async fn rewrite_urls_against() {
     let inliner = CssInliner::options()
+        .link_tags(TagHandling::Inline)
         .resolver(Arc::new(Counting::default()))
         .rewrite_urls_against(Some(
             Url::parse("https://example.com/mail/").expect("Invalid URL"),
@@ -155,6 +169,7 @@ async fn fetches_each_full_url_once() {
     let html = r#"<link href="a.css" rel="stylesheet"><link href="./a.css" rel="stylesheet"><h1>Big Text</h1>"#;
     let resolver = Arc::new(Counting::default());
     let inliner = CssInliner::options()
+        .link_tags(TagHandling::Inline)
         .base_url(Some(
             Url::parse("http://127.0.0.1:1234/").expect("Invalid URL"),
         ))
@@ -166,20 +181,10 @@ async fn fetches_each_full_url_once() {
 }
 
 #[tokio::test]
-async fn skips_fetching_when_link_tags_are_not_inlined() {
-    let resolver = Arc::new(Counting::default());
-    let inliner = CssInliner::options()
-        .link_tags(TagHandling::Remove)
-        .resolver(resolver.clone())
-        .build();
-    inliner.inline_async(HTML).await.expect("Inlining failed");
-    assert_eq!(resolver.hits.load(Ordering::SeqCst), 0);
-}
-
-#[tokio::test]
 async fn propagates_resolver_errors() {
     let html = r#"<link href="missing.css" rel="stylesheet"><h1>Big Text</h1>"#;
     let inliner = CssInliner::options()
+        .link_tags(TagHandling::Inline)
         .resolver(Arc::new(Counting::default()))
         .build();
     let error = inliner.inline_async(html).await.expect_err("Should fail");
@@ -191,6 +196,7 @@ async fn propagates_resolver_errors() {
 async fn does_not_fetch_cached_stylesheets() {
     let resolver = Arc::new(Counting::default());
     let inliner = CssInliner::options()
+        .link_tags(TagHandling::Inline)
         .resolver(resolver.clone())
         .cache(css_inline::StylesheetCache::new(
             std::num::NonZeroUsize::new(3).expect("Invalid size"),
@@ -210,6 +216,7 @@ async fn inliners_share_a_cloned_cache() {
         css_inline::StylesheetCache::new(std::num::NonZeroUsize::new(3).expect("Invalid size"));
     for _ in 0..2 {
         CssInliner::options()
+            .link_tags(TagHandling::Inline)
             .resolver(resolver.clone())
             .cache(cache.clone())
             .build()
@@ -223,7 +230,7 @@ async fn inliners_share_a_cloned_cache() {
 #[test]
 fn inlining_future_is_send() {
     fn assert_send<T: Send>(_: T) {}
-    let inliner = CssInliner::default();
+    let inliner = CssInliner::options().link_tags(TagHandling::Inline).build();
     assert_send(inliner.inline_async(HTML));
 }
 
@@ -232,7 +239,9 @@ fn inlining_future_is_send() {
 async fn default_resolver_fetches_over_http() {
     let html =
         r#"<link href="http://127.0.0.1:1234/external.css" rel="stylesheet"><h1>Big Text</h1>"#;
-    let inlined = CssInliner::default()
+    let inlined = CssInliner::options()
+        .link_tags(TagHandling::Inline)
+        .build()
         .inline_async(html)
         .await
         .expect("Inlining failed");
@@ -244,7 +253,9 @@ async fn default_resolver_fetches_over_http() {
 async fn default_resolver_rejects_http_error_status() {
     let html =
         r#"<link href="http://127.0.0.1:1234/missing.css" rel="stylesheet"><h1>Big Text</h1>"#;
-    let error = CssInliner::default()
+    let error = CssInliner::options()
+        .link_tags(TagHandling::Inline)
+        .build()
         .inline_async(html)
         .await
         .expect_err("Should fail");
@@ -255,7 +266,9 @@ async fn default_resolver_rejects_http_error_status() {
 #[cfg(feature = "file")]
 async fn default_resolver_reads_relative_paths_starting_with_http_from_disk() {
     let html = r#"<link href="httpdocs/missing.css" rel="stylesheet"><h1>Big Text</h1>"#;
-    let error = CssInliner::default()
+    let error = CssInliner::options()
+        .link_tags(TagHandling::Inline)
+        .build()
         .inline_async(html)
         .await
         .expect_err("Should fail");
@@ -300,7 +313,9 @@ async fn shortcuts_match_blocking_output() {
 #[tokio::test]
 async fn default_resolver_reports_invalid_url() {
     let html = r#"<link href="http:" rel="stylesheet"><h1>Big Text</h1>"#;
-    let error = CssInliner::default()
+    let error = CssInliner::options()
+        .link_tags(TagHandling::Inline)
+        .build()
         .inline_async(html)
         .await
         .expect_err("Should fail");
@@ -334,7 +349,7 @@ fn default_resolver_reads_files_without_blocking_executor() {
         let runtime = tokio::runtime::Builder::new_current_thread()
             .build()
             .expect("Failed to build a runtime");
-        let inliner = CssInliner::default();
+        let inliner = CssInliner::options().link_tags(TagHandling::Inline).build();
         let (inlined, ()) = runtime.block_on(async {
             tokio::join!(inliner.inline_async(&html), async {
                 std::fs::write(&fifo, "h1 { color: blue; }").expect("Failed to write");
@@ -353,6 +368,7 @@ fn default_resolver_reads_files_without_blocking_executor() {
 async fn keeps_template_code() {
     let html = r#"<html><head><link href="a.css" rel="stylesheet"></head><body><table>{% for x in xs %}<tr><td><h1>{{ x }}</h1></td></tr>{% endfor %}</table></body></html>"#;
     let inliner = CssInliner::options()
+        .link_tags(TagHandling::Inline)
         .resolver(Arc::new(Counting::default()))
         .template_syntax([TemplateSyntax::Jinja])
         .build();
@@ -360,4 +376,27 @@ async fn keeps_template_code() {
         inliner.inline_async(html).await.expect("Inlining failed"),
         r#"<html><head></head><body><table>{% for x in xs %}<tbody><tr><td><h1 style="color: blue;">{{ x }}</h1></td></tr>{% endfor %}</tbody></table></body></html>"#
     );
+}
+
+#[test_case(None)]
+#[test_case(Some(TagHandling::Keep))]
+#[test_case(Some(TagHandling::Remove))]
+#[tokio::test]
+async fn resolver_without_inlined_link_tags(handling: Option<TagHandling>) {
+    let resolver = Arc::new(Counting::default());
+    let mut options = CssInliner::options().resolver(resolver.clone());
+    if let Some(handling) = handling {
+        options = options.link_tags(handling);
+    }
+    let inliner = options.build();
+    for error in [
+        inliner.inline_async(HTML).await.expect_err("Should fail"),
+        inliner
+            .inline_fragment_async(HTML, "")
+            .await
+            .expect_err("Should fail"),
+    ] {
+        assert!(matches!(error, InlineError::UnusedLoadingOptions { .. }));
+    }
+    assert_eq!(resolver.hits.load(Ordering::SeqCst), 0);
 }

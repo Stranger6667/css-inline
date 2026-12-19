@@ -52,6 +52,7 @@ fn from_error(error: css_inline::InlineError) -> PhpException {
         css_inline::InlineError::Network { .. } => {
             PhpException::from_class::<NetworkError>(message)
         }
+        css_inline::InlineError::UnusedLoadingOptions { .. } => value_error(&message),
         _ => unreachable!("every `InlineError` variant has an exception class"),
     }
 }

@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Added
+
+- `ArgumentError` for `base_url` or `cache` set without `link_tags: "inline"`.
+
+### Changed
+
+- **BREAKING**: `link_tags` default to `"keep"`, which keeps `<link>` tags without loading their stylesheets. Pass `link_tags: "inline"` for the 0.29 output.
+- **BREAKING**: `keep_uninlined_css` default to `"at_rules"`, which keeps at-rules such as `@media` in their `<style>` tags. Pass `keep_uninlined_css: "none"` for the 0.29 output.
+
 ### Removed
 
 - **BREAKING**: `apply_width_attributes` and `apply_height_attributes` options. Use `css_to_attributes`.

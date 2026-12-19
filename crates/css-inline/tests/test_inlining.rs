@@ -13,6 +13,14 @@ use css_inline::{
 use std::num::NonZeroUsize;
 use test_case::{test_case, test_matrix};
 
+/// Inline `html` with its linked stylesheets loaded.
+fn inline_with_links(html: &str) -> css_inline::Result<String> {
+    CssInliner::options()
+        .link_tags(TagHandling::Inline)
+        .build()
+        .inline(html)
+}
+
 /// The messages an error reporter prints: the error and each of its sources.
 fn error_chain(error: &dyn Error) -> Vec<String> {
     let mut messages = vec![error.to_string()];
@@ -155,7 +163,7 @@ fn ignore_inlining_attribute_link() {
 <h1>Big Text</h1>
 </body>
 </html>"#;
-    let result = inline(html).unwrap();
+    let result = inline_with_links(html).unwrap();
     // Then it should be skipped
     assert!(result.ends_with(
         r#"<body>
@@ -763,6 +771,7 @@ fn do_not_process_style_tag_but_inline_linked_stylesheet(kept: KeepUninlinedCss)
     let html = r#"<html><head><link href="tests/external.css" rel="stylesheet"><style>h1 { background-color: blue; }</style></head><body><h1>Hello world!</h1></body></html>"#;
     let inliner = CssInliner::options()
         .style_tags(TagHandling::Remove)
+        .link_tags(TagHandling::Inline)
         .keep_uninlined_css(kept)
         .build();
     assert_file(
@@ -801,14 +810,15 @@ fn empty_style() {
 #[test]
 fn media_query_ignore() {
     // When the style value includes @media query
-    assert_inlined!(
-        style = r#"@media screen and (max-width: 992px) {
+    let style = r#"@media screen and (max-width: 992px) {
   body {
     background-color: blue;
   }
-}"#,
-        body = "<h1>Hello world!</h1>",
-        expected = "<h1>Hello world!</h1>"
+}"#;
+    // Then it is kept and not inlined
+    assert_eq!(
+        inline(&html!(style, "<h1>Hello world!</h1>")).unwrap(),
+        html!(style, "<h1>Hello world!</h1>")
     )
 }
 
@@ -836,7 +846,11 @@ fn remove_style_tag() {
         "@media (max-width: 600px) { h1 { font-size: 18px; } }\nh1 {background-color: blue;}",
         "<h1>Hello world!</h1>"
     );
-    let result = inline(&html).unwrap();
+    let result = CssInliner::options()
+        .keep_uninlined_css(KeepUninlinedCss::None)
+        .build()
+        .inline(&html)
+        .unwrap();
     assert_eq!(result, "<html><head></head><body><h1 style=\"background-color: blue;\">Hello world!</h1></body></html>")
 }
 
@@ -866,7 +880,11 @@ a {
 </body>
 </html>
     "#;
-    let result = inline(html).unwrap();
+    let result = CssInliner::options()
+        .keep_uninlined_css(KeepUninlinedCss::None)
+        .build()
+        .inline(html)
+        .unwrap();
     assert_eq!(
         result,
         r#"<html><head>
@@ -887,7 +905,11 @@ a {
 #[test_case("@media screen { p { color: red }", "<p>a</p>"; "media")]
 fn unclosed_style_tag(style: &str, paragraph: &str) {
     let html = format!("<html><head><style>{style}</style><style>div {{ color: blue }}</style></head><body><p>a</p><div>b</div></body></html>");
-    let inlined = inline(&html).unwrap();
+    let inlined = CssInliner::options()
+        .keep_uninlined_css(KeepUninlinedCss::None)
+        .build()
+        .inline(&html)
+        .unwrap();
     assert_eq!(
         inlined,
         format!(
@@ -1055,7 +1077,7 @@ h2 { color: red; }
 <h2>Smaller Text</h2>
 </body>
 </html>"#;
-    let inlined = inline(html);
+    let inlined = inline_with_links(html);
     assert_file(
         inlined,
         r#"<body>
@@ -1081,7 +1103,7 @@ fn missing_stylesheet(href: &str) {
 </body>
 </html>"#
     );
-    let inlined = inline(&html);
+    let inlined = inline_with_links(&html);
     #[cfg(feature = "file")]
     {
         let error = inlined.expect_err("Should be an error");
@@ -1099,8 +1121,9 @@ fn missing_stylesheet(href: &str) {
 
 #[test]
 fn directory_as_stylesheet() {
-    let inlined =
-        inline(r#"<html><head><link href="tests" rel="stylesheet"></head><body></body></html>"#);
+    let inlined = inline_with_links(
+        r#"<html><head><link href="tests" rel="stylesheet"></head><body></body></html>"#,
+    );
     #[cfg(feature = "file")]
     {
         let error = inlined.expect_err("Should be an error");
@@ -1134,7 +1157,7 @@ h2 { color: red; }
 <h2>Smaller Text</h2>
 </body>
 </html>"#;
-    let inlined = inline(html);
+    let inlined = inline_with_links(html);
     assert_file(
         inlined,
         r#"<body>
@@ -1164,7 +1187,7 @@ h2 {{ color: red; }}
 </body>
 </html>"#
     );
-    let inlined = inline(&html);
+    let inlined = inline_with_links(&html);
     assert_http(
         inlined,
         r#"<body>
@@ -1185,7 +1208,7 @@ fn remote_network_stylesheet_invalid_url() {
 <body>
 </body>
 </html>"#;
-    let error = inline(html).expect_err("Should fail");
+    let error = inline_with_links(html).expect_err("Should fail");
     #[cfg(feature = "http")]
     let expected = ["builder error: http:", "empty host"].as_slice();
     #[cfg(not(feature = "http"))]
@@ -1197,7 +1220,7 @@ fn remote_network_stylesheet_invalid_url() {
 #[cfg(feature = "http")]
 fn remote_network_stylesheet_not_found() {
     let html = r#"<html><head><link href="http://127.0.0.1:1234/missing.css" rel="stylesheet"></head><body></body></html>"#;
-    let error = inline(html).expect_err("Should fail");
+    let error = inline_with_links(html).expect_err("Should fail");
     assert_eq!(
         error.to_string(),
         "HTTP status client error (404 Not Found) for url (http://127.0.0.1:1234/missing.css): http://127.0.0.1:1234/missing.css"
@@ -1221,6 +1244,7 @@ h2 { color: red; }
 </body>
 </html>"#;
     let inliner = CssInliner::options()
+        .link_tags(TagHandling::Inline)
         .base_url(Some(Url::parse("http://127.0.0.1:1234").unwrap()))
         .build();
     let inlined = inliner.inline(html);
@@ -1251,6 +1275,7 @@ h2 { color: red; }
 </body>
 </html>"#;
     let inliner = CssInliner::options()
+        .link_tags(TagHandling::Inline)
         .base_url(Some(Url::parse("http://127.0.0.1:1234").unwrap()))
         .build();
     let inlined = inliner.inline(html);
@@ -1281,7 +1306,9 @@ h2 { color: red; }
 <h2>Smaller Text</h2>
 </body>
 </html>"#;
-    let options = InlineOptions::default().base_url(Url::parse(base_url).unwrap());
+    let options = InlineOptions::default()
+        .link_tags(TagHandling::Inline)
+        .base_url(Url::parse(base_url).unwrap());
     let inliner = CssInliner::new(options);
     let inlined = inliner.inline(html);
     assert_file(
@@ -1312,7 +1339,9 @@ fn file_scheme_absolute_path() {
 <h1>Big Text</h1>
 </body>
 </html>"#;
-    let options = InlineOptions::default().base_url(Some(base_url));
+    let options = InlineOptions::default()
+        .link_tags(TagHandling::Inline)
+        .base_url(Some(base_url));
     let inlined = CssInliner::new(options).inline(html);
     assert_file(
         inlined,
@@ -1540,6 +1569,7 @@ h2 { color: red; }
     let hits = Arc::new(Mutex::new(0));
 
     let inliner = CssInliner::options()
+        .link_tags(TagHandling::Inline)
         .resolver(Arc::new(CustomStylesheetResolver { hits: hits.clone() }))
         .cache(css_inline::StylesheetCache::new(
             NonZeroUsize::new(3).unwrap(),
@@ -1602,6 +1632,7 @@ impl css_inline::StylesheetResolver for FailingStylesheetResolver {
 #[test_case(true, "connection refused: style.css" ; "network")]
 fn custom_resolver_errors(network: bool, expected: &str) {
     let inliner = CssInliner::options()
+        .link_tags(TagHandling::Inline)
         .resolver(Arc::new(FailingStylesheetResolver { network }))
         .build();
     let error = inliner
@@ -1625,6 +1656,7 @@ fn test_resolver_without_implementation() {
     impl css_inline::StylesheetResolver for CustomStylesheetResolver {}
 
     let inliner = CssInliner::options()
+        .link_tags(TagHandling::Inline)
         .resolver(Arc::new(CustomStylesheetResolver))
         .build();
 
@@ -2587,6 +2619,7 @@ impl css_inline::StylesheetResolver for FixedStylesheetResolver {
 fn keep_uninlined_css_all_keeps_linked_stylesheet_leftovers() {
     let inliner = CssInliner::options()
         .keep_uninlined_css(KeepUninlinedCss::All)
+        .link_tags(TagHandling::Inline)
         .resolver(Arc::new(FixedStylesheetResolver(
             "p { color: blue } p:hover { color: red }",
         )))
@@ -3876,7 +3909,10 @@ fn root_selector_fragment(padding: &str) {
 #[test_case("print", "@layer a, b; @layer b { p { color: blue } } @layer a { @media print { p { color: red } } }", r#"<p style="color: blue;">x</p>"#; "media inside earlier layer")]
 #[test_case("print", "@layer a { @media print { p { color: red } } } @layer b { @media screen { p { color: blue } } }", r#"<p style="color: red;">x</p>"#; "media inside layers")]
 fn media_type(media_type: &str, style: &str, expected: &str) {
-    let inliner = CssInliner::options().media_type(media_type).build();
+    let inliner = CssInliner::options()
+        .media_type(media_type)
+        .keep_uninlined_css(KeepUninlinedCss::None)
+        .build();
     assert_eq!(
         inliner.inline(&html!(style, "<p>x</p>")).unwrap(),
         html!(expected)
@@ -3959,6 +3995,7 @@ fn media_type_reset() {
     let inliner = CssInliner::options()
         .media_type("print")
         .media_type(None)
+        .keep_uninlined_css(KeepUninlinedCss::None)
         .build();
     let html = html!("@media print { p { color: red } }", "<p>x</p>");
     assert_eq!(
@@ -4020,7 +4057,10 @@ fn style_media_attribute(open_tag: &str, inlined: bool) {
 #[test_case("screen", false; "other type")]
 #[test_case("print and (min-width: 1px)", false; "type with feature")]
 fn style_media_attribute_with_media_type(media: &str, inlined: bool) {
-    let inliner = CssInliner::options().media_type("print").build();
+    let inliner = CssInliner::options()
+        .media_type("print")
+        .keep_uninlined_css(KeepUninlinedCss::None)
+        .build();
     let html = format!(
         r#"<html><head><style media="{media}">p {{ color: red }}</style></head><body><p>x</p></body></html>"#
     );
@@ -4035,7 +4075,7 @@ fn style_media_attribute_with_media_type(media: &str, inlined: bool) {
 const RESPONSIVE: &str = r#"<html><head><style>p { color: red }</style><style media="screen and (min-width:480px)">p { width: 100% !important }</style></head><body><p>x</p></body></html>"#;
 
 #[test_case(
-    InlineOptions::default(),
+    InlineOptions::default().keep_uninlined_css(KeepUninlinedCss::None),
     r#"<html><head></head><body><p style="color: red;">x</p></body></html>"#;
     "dropped"
 )]
@@ -4073,9 +4113,9 @@ fn style_media_attribute_keeps_nested_at_rules_in_place() {
     );
 }
 
-#[test_case(InlineOptions::default(), "<html><head></head><body><h1>x</h1></body></html>"; "dropped")]
+#[test_case(InlineOptions::default().link_tags(TagHandling::Inline).keep_uninlined_css(KeepUninlinedCss::None), "<html><head></head><body><h1>x</h1></body></html>"; "dropped")]
 #[test_case(
-    InlineOptions::default().keep_uninlined_css(KeepUninlinedCss::AtRules),
+    InlineOptions::default().link_tags(TagHandling::Inline).keep_uninlined_css(KeepUninlinedCss::AtRules),
     r#"<html><head><link rel="stylesheet" href="tests/external.css" media="print"></head><body><h1>x</h1></body></html>"#;
     "kept with at rules"
 )]
@@ -4096,7 +4136,7 @@ fn link_media_attribute_applying(media: &str) {
         r#"<html><head><link rel="stylesheet" href="tests/external.css" media="{media}"></head><body><h1>x</h1></body></html>"#
     );
     assert_file(
-        inline(&html),
+        inline_with_links(&html),
         r#"<body><h1 style="color: blue;">x</h1></body></html>"#,
     );
 }
@@ -4433,6 +4473,7 @@ fn preallocate_node_capacity(capacity: usize) {
 #[test]
 fn unparsable_stylesheet_url_with_base_url() {
     let inliner = CssInliner::options()
+        .link_tags(TagHandling::Inline)
         .base_url(Some(Url::parse("https://example.com/").unwrap()))
         .build();
     let html = r#"<html><head><link href="http://[::1/a.css" rel="stylesheet"></head><body></body></html>"#;
@@ -4726,7 +4767,7 @@ fn unparsable_stylesheet_url_with_base_url() {
 #[test_case(
     "p{margin:0}",
     "<svg><style>{# c #}p{color:red}</style></svg><p>x</p>",
-    r#"<svg></svg><p style="margin: 0;color: red;">x</p>"#;
+    r#"<svg><style>{# c #}p{color:red}</style></svg><p style="margin: 0;color: red;">x</p>"#;
     "svg style starting with template code"
 )]
 #[test_case(
@@ -4989,12 +5030,12 @@ fn templates() -> InlineOptions<'static> {
 )]
 #[test_case(
     "<html><body><svg><style><!--c-->{{ x }}</style></svg></body></html>",
-    "<html><head></head><body><svg></svg></body></html>";
+    "<html><head></head><body><svg><style><!--c-->{{ x }}</style></svg></body></html>";
     "svg style starting with a comment"
 )]
 #[test_case(
     "<html><body><svg><style>{{ x }}<!--c--></style></svg></body></html>",
-    "<html><head></head><body><svg></svg></body></html>";
+    "<html><head></head><body><svg><style>{{ x }}<!--c--></style></svg></body></html>";
     "svg style with template code and a comment"
 )]
 fn template_code_document(html: &str, expected: &str) {
@@ -5338,6 +5379,7 @@ const LEFTOVER_INLINED_BODY: &str = r#"<h1 style="color: blue;">a</h1><a href="x
 
 fn with_keep_uninlined_css(leftover: KeepUninlinedCss, head: &str, body: &str) -> String {
     CssInliner::options()
+        .link_tags(TagHandling::Inline)
         .keep_uninlined_css(leftover)
         .build()
         .inline(&format!(
@@ -5615,6 +5657,7 @@ fn with_leftover_stylesheets(
         .collect();
     CssInliner::options()
         .keep_uninlined_css(leftover)
+        .link_tags(TagHandling::Inline)
         .resolver(Arc::new(Stylesheets(links.to_vec())))
         .extra_css(extra_css.to_string())
         .build()
@@ -5723,6 +5766,7 @@ fn keep_uninlined_css_extra_css_text(css: &str, kept: Option<&str>) {
 fn keep_uninlined_css_of_links_rewrites_urls() {
     let inlined = CssInliner::options()
         .keep_uninlined_css(KeepUninlinedCss::AtRules)
+        .link_tags(TagHandling::Inline)
         .resolver(Arc::new(Stylesheets(vec![(
             "a.css",
             "@import url(\"x.css\"); @font-face { src: url(\"f.woff\"); }",
@@ -5755,7 +5799,6 @@ fn keep_uninlined_css_does_not_change_link_tags_kept_as_written() {
     let inlined = CssInliner::options()
         .keep_uninlined_css(KeepUninlinedCss::All)
         .link_tags(TagHandling::Keep)
-        .resolver(Arc::new(Stylesheets(vec![("a.css", LEFTOVER_CSS)])))
         .build()
         .inline(&format!(
             r#"<html><head><link rel="stylesheet" href="a.css"></head><body>{LEFTOVER_BODY}</body></html>"#
@@ -5776,6 +5819,7 @@ fn keep_uninlined_css_in_fragment_drops_links_extra_css_and_css_argument(
 ) {
     let inlined = CssInliner::options()
         .keep_uninlined_css(leftover)
+        .link_tags(TagHandling::Inline)
         .resolver(Arc::new(Stylesheets(vec![(
             "a.css",
             "a:hover { color: red; } @media print { a { color: red; } }",
@@ -5917,10 +5961,6 @@ fn keep_uninlined_css_used_does_not_change_link_tags_kept_as_written(kept: KeepU
     let inlined = CssInliner::options()
         .keep_uninlined_css(kept)
         .link_tags(TagHandling::Keep)
-        .resolver(Arc::new(Stylesheets(vec![(
-            "a.css",
-            "h1 { color: blue; } .unused { margin: 0; } @media print { .unused { margin: 0; } }",
-        )])))
         .build()
         .inline(r#"<html><head><link rel="stylesheet" href="a.css"></head><body><h1>a</h1></body></html>"#)
         .unwrap();
@@ -5936,6 +5976,7 @@ fn keep_uninlined_css_used_of_links_and_extra_css(kept: KeepUninlinedCss, block:
     let css = "a:hover { color: red; } .unused { margin: 0; } @media print { .unused { margin: 0; } } @media (max-width: 600px) { .unused, h1 { font-size: 10px; } }";
     let inlined = CssInliner::options()
         .keep_uninlined_css(kept)
+        .link_tags(TagHandling::Inline)
         .resolver(Arc::new(Stylesheets(vec![("a.css", css)])))
         .extra_css(css)
         .build()
@@ -5963,4 +6004,140 @@ fn keep_uninlined_css_used_in_fragment(kept: KeepUninlinedCss, css: &str) {
         )
         .unwrap();
     assert_eq!(inlined, format!("<style>{css}</style><h1>a</h1>"));
+}
+
+struct Unreachable;
+
+impl StylesheetResolver for Unreachable {
+    fn retrieve(&self, location: &str) -> css_inline::Result<String> {
+        panic!("Loaded {location}")
+    }
+}
+
+#[test_case(
+    r#"<style>h1 { color: blue; } @media (max-width: 600px) { h1 { color: red; } }</style><link rel="stylesheet" href="missing.css">"#,
+    r#"<style>@media (max-width: 600px) { h1 { color: red; } }</style><link rel="stylesheet" href="missing.css">"#;
+    "at-rules and links kept"
+)]
+#[test_case("<style>h1 { color: blue; } @media (max-width: 480px) {}</style>", ""; "empty at-rule")]
+fn defaults(head: &str, expected_head: &str) {
+    let html = format!("<html><head>{head}</head><body><h1>a</h1></body></html>");
+    let expected = format!(
+        r#"<html><head>{expected_head}</head><body><h1 style="color: blue;">a</h1></body></html>"#
+    );
+    assert_eq!(inline(&html).unwrap(), expected);
+}
+
+/// Options with each loading option in `names` set.
+fn with_loading_options(names: &[&str]) -> InlineOptions<'static> {
+    names
+        .iter()
+        .fold(CssInliner::options(), |options, name| match *name {
+            "base_url" => options.base_url(Url::parse("https://example.com/").unwrap()),
+            "resolver" => options.resolver(Arc::new(Unreachable)),
+            #[cfg(feature = "stylesheet-cache")]
+            "cache" => options.cache(StylesheetCache::new(NonZeroUsize::new(1).unwrap())),
+            _ => unreachable!("unknown loading option {name}"),
+        })
+}
+
+fn assert_unused_loading_option(name: &str, handling: Option<TagHandling>) {
+    let mut options = with_loading_options(&[name]);
+    if let Some(handling) = handling {
+        options = options.link_tags(handling);
+    }
+    let inliner = options.build();
+    let html =
+        r#"<html><head><link rel="stylesheet" href="a.css"></head><body><h1>a</h1></body></html>"#;
+    for error in [
+        inliner.inline(html).unwrap_err(),
+        inliner.inline_fragment(html, "").unwrap_err(),
+    ] {
+        assert!(matches!(error, InlineError::UnusedLoadingOptions { .. }));
+        assert_eq!(
+            error.to_string(),
+            format!("`{name}` is used only with `link_tags=\"inline\"`: set `link_tags=\"inline\"` or remove it")
+        );
+    }
+}
+
+#[test_matrix(
+    ["base_url", "resolver"],
+    [None, Some(TagHandling::Keep), Some(TagHandling::Remove)]
+)]
+fn unused_loading_option(name: &str, handling: Option<TagHandling>) {
+    assert_unused_loading_option(name, handling);
+}
+
+#[cfg(feature = "stylesheet-cache")]
+#[test_case(None)]
+#[test_case(Some(TagHandling::Keep))]
+#[test_case(Some(TagHandling::Remove))]
+fn unused_cache(handling: Option<TagHandling>) {
+    assert_unused_loading_option("cache", handling);
+}
+
+fn assert_unused_loading_options(names: &[&str], subject: &str) {
+    let error = with_loading_options(names)
+        .build()
+        .inline("<h1>a</h1>")
+        .unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        format!("{subject} used only with `link_tags=\"inline\"`: set `link_tags=\"inline\"` or remove them")
+    );
+}
+
+#[test]
+fn unused_loading_options() {
+    assert_unused_loading_options(&["resolver", "base_url"], "`base_url` and `resolver` are");
+}
+
+#[cfg(feature = "stylesheet-cache")]
+#[test]
+fn unused_loading_options_with_cache() {
+    assert_unused_loading_options(
+        &["cache", "resolver", "base_url"],
+        "`base_url`, `resolver` and `cache` are",
+    );
+}
+
+fn assert_loading_options_with_inlined_link_tags(names: &[&str]) {
+    let inlined = with_loading_options(names)
+        .link_tags(TagHandling::Inline)
+        .build()
+        .inline("<html><head></head><body><h1>a</h1></body></html>")
+        .unwrap();
+    assert_eq!(inlined, "<html><head></head><body><h1>a</h1></body></html>");
+}
+
+#[test_case(&["base_url"]; "base url")]
+#[test_case(&["resolver"]; "resolver")]
+fn loading_options_with_inlined_link_tags(names: &[&str]) {
+    assert_loading_options_with_inlined_link_tags(names);
+}
+
+#[cfg(feature = "stylesheet-cache")]
+#[test_case(&["cache"]; "cache")]
+#[test_case(&["base_url", "resolver", "cache"]; "all")]
+fn loading_options_with_cache_and_inlined_link_tags(names: &[&str]) {
+    assert_loading_options_with_inlined_link_tags(names);
+}
+
+#[test]
+fn base_url_with_inlined_link_tags() {
+    let inlined = CssInliner::options()
+        .base_url(Url::parse("https://example.com/").unwrap())
+        .link_tags(TagHandling::Inline)
+        .resolver(Arc::new(Stylesheets(vec![(
+            "https://example.com/a.css",
+            "h1 { color: blue; }",
+        )])))
+        .build()
+        .inline(r#"<html><head><link rel="stylesheet" href="a.css"></head><body><h1>a</h1></body></html>"#)
+        .unwrap();
+    assert_eq!(
+        inlined,
+        r#"<html><head></head><body><h1 style="color: blue;">a</h1></body></html>"#
+    );
 }
