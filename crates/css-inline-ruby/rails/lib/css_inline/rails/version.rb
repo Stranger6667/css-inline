@@ -3,6 +3,6 @@
 module CSSInline
   module Rails
     # Kept in lockstep with `css_inline`, as every other binding in this repo is.
-    VERSION = "0.29.0"
+    VERSION = "0.29.1"
   end
 end
