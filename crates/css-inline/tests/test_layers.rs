@@ -2,7 +2,7 @@
 #[macro_use]
 mod utils;
 
-use css_inline::{inline, inline_fragment, CssInliner, LeftoverCss};
+use css_inline::{inline, inline_fragment, CssInliner, LeftoverCss, TagHandling};
 use test_case::test_case;
 
 fn body(html: &str) -> &str {
@@ -624,22 +624,63 @@ fn leftover_rules_in_layers() {
 }
 
 #[test_case(LeftoverCss::AtRules, "@layer a { h1 { color: blue } }", ""; "at rules")]
-#[test_case(LeftoverCss::All, "@layer a { h1 { color: blue } }", ""; "all")]
-#[test_case(LeftoverCss::All, "@layer a { .unused {} }", ""; "rule without declarations")]
-fn leftover_layers_ignore_extra_css_rules(leftover: LeftoverCss, css: &str, kept: &str) {
+#[test_case(LeftoverCss::All, "@layer a { h1 { color: blue } }", "<style>@layer a;</style><style>@layer a {\n.unused { margin: 0; }\n}</style>"; "all")]
+#[test_case(LeftoverCss::All, "@layer a { .unused {} }", "<style>@layer a;</style><style>@layer a {\n.unused { margin: 0; }\n}</style>"; "rule without declarations")]
+fn leftover_layers_with_extra_css_rules(leftover: LeftoverCss, css: &str, head: &str) {
     let inlined = CssInliner::options()
         .leftover_css(leftover)
         .extra_css("@layer a { .unused { margin: 0 } }")
         .build()
         .inline(&html!(css, "<h1></h1>"))
         .unwrap();
-    let head = if kept.is_empty() {
-        String::new()
-    } else {
-        format!("<style>{kept}</style>")
-    };
     assert_eq!(
         inlined.split("<body>").next().unwrap(),
         format!("<html><head>{head}</head>")
+    );
+}
+
+#[test_case("@layer a { h1 { color: blue } }", "@layer a { @media print { h1 { color: red } } }", "<style>@layer a;</style><style>@layer a {\n@media print { h1 { color: red } }\n}</style>"; "kept in extra css")]
+#[test_case("@layer a { @media print { h1 { color: red } } }", "@layer a { h1 { color: blue } }", "<style>@layer a {\n@media print { h1 { color: red } }\n}</style>"; "kept in the style tag")]
+#[test_case("@layer a { h1 { color: blue } }", "@layer a, b; @layer b { @media print { h1 { color: red } } }", "<style>@layer a, b;\n@layer b {\n@media print { h1 { color: red } }\n}</style>"; "statement in extra css")]
+#[test_case("@layer a { h1 { color: blue } }", "@layer a, b; @layer b { h1 { color: blue } }", ""; "statement without kept blocks in extra css")]
+fn leftover_layers_shared_with_extra_css(css: &str, extra_css: &str, head: &str) {
+    let inlined = CssInliner::options()
+        .leftover_css(LeftoverCss::AtRules)
+        .extra_css(extra_css.to_string())
+        .build()
+        .inline(&html!(css, "<h1></h1>"))
+        .unwrap();
+    assert_eq!(
+        inlined.split("<body>").next().unwrap(),
+        format!("<html><head>{head}</head>")
+    );
+}
+
+#[test]
+fn leftover_layers_ignore_dropped_fragment_css() {
+    let inlined = CssInliner::options()
+        .leftover_css(LeftoverCss::AtRules)
+        .build()
+        .inline_fragment(
+            "<style>@layer a { h1 { color: blue } }</style><h1></h1>",
+            "@layer a { @media print { h1 { color: red } } }",
+        )
+        .unwrap();
+    assert_eq!(inlined, r#"<h1 style="color: blue;"></h1>"#);
+}
+
+#[test_case(TagHandling::Keep)]
+#[test_case(TagHandling::InlineKeep)]
+fn leftover_layers_of_style_tags_kept_as_written_ignore_extra_css(handling: TagHandling) {
+    let inlined = CssInliner::options()
+        .style_tags(handling)
+        .leftover_css(LeftoverCss::AtRules)
+        .extra_css("@layer a { h1 { color: blue } }")
+        .build()
+        .inline(&html!("p { color: red }", "<h1></h1>"))
+        .unwrap();
+    assert_eq!(
+        inlined.split("<body>").next().unwrap(),
+        "<html><head><style>p { color: red }</style></head>"
     );
 }
