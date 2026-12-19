@@ -27,8 +27,8 @@
 )]
 use css_inline as rust_inline;
 use magnus::{
-    DataTypeFunctions, ExceptionClass, KwArgs, RHash, Ruby, Symbol, TryConvert, TypedData, Value,
-    function, method,
+    DataTypeFunctions, ExceptionClass, RHash, Ruby, Symbol, TryConvert, TypedData, Value, function,
+    method,
     prelude::*,
     r_hash::ForEach,
     scan_args::{Args, get_kwargs, scan_args},
@@ -40,37 +40,19 @@ use std::{
     borrow::Cow,
     cell::Cell,
     ffi::c_void,
-    fmt::Write,
     num::NonZeroUsize,
     panic::{AssertUnwindSafe, catch_unwind, resume_unwind},
     ptr::null_mut,
-    sync::{
-        OnceLock,
-        atomic::{AtomicBool, AtomicU8, Ordering},
-    },
+    sync::OnceLock,
 };
 
 type RubyResult<T> = Result<T, magnus::Error>;
 
-#[allow(clippy::struct_excessive_bools)]
 struct Options {
-    /// Whether to inline CSS from "style" tags.
-    ///
-    /// Sometimes HTML may include a lot of boilerplate styles, that are not applicable in every
-    /// scenario, and it is useful to ignore them and use `extra_css` instead.
-    inline_style_tags: Option<bool>,
-    /// Keep "style" tags after inlining.
-    keep_style_tags: Option<bool>,
-    /// Keep "link" tags after inlining.
-    keep_link_tags: Option<bool>,
-    /// Keep "at-rules" after inlining.
-    keep_at_rules: Option<bool>,
     /// Remove trailing semicolons and spaces between properties and values.
     minify_css: Option<bool>,
     /// Used for loading external stylesheets via relative URLs.
     base_url: Option<String>,
-    /// Whether remote stylesheets should be loaded or not.
-    load_remote_stylesheets: Option<bool>,
     /// An LRU Cache for external stylesheets.
     cache: Option<Obj<StylesheetCache>>,
     /// Additional CSS to inline.
@@ -78,14 +60,8 @@ struct Options {
     /// Pre-allocate capacity for HTML nodes during parsing.
     /// It can improve performance when you have an estimate of the number of nodes in your HTML document.
     preallocate_node_capacity: Option<usize>,
-    /// Remove selectors that were successfully inlined from inline `<style>` blocks.
-    remove_inlined_selectors: Option<bool>,
     /// Add HTML attributes that repeat inlined CSS for email clients that ignore it.
     css_to_attributes: Option<bool>,
-    /// Apply `width` HTML attributes from CSS `width` properties on supported elements.
-    apply_width_attributes: Option<bool>,
-    /// Apply `height` HTML attributes from CSS `height` properties on supported elements.
-    apply_height_attributes: Option<bool>,
     /// Substitute `var()` references with the values of the custom properties they refer to
     /// and drop the `--*` declarations from the inlined styles.
     resolve_css_variables: Option<bool>,
@@ -93,8 +69,6 @@ struct Options {
     media_type: Option<String>,
     /// Keep `class` attributes in the output.
     keep_classes: Option<bool>,
-    /// Remove rules that match no element from the conditional at-rules (`@media`, `@supports`, ...) kept in the output.
-    remove_unused_at_rules: Option<bool>,
     /// Keep `id` attributes in the output.
     keep_ids: Option<bool>,
     /// Keep `!important` in declarations inlined from stylesheets.
@@ -113,24 +87,15 @@ struct Options {
 
 /// Names of the `Options` fields.
 const OPTION_NAMES: &[&str] = &[
-    "inline_style_tags",
-    "keep_style_tags",
-    "keep_link_tags",
-    "keep_at_rules",
     "minify_css",
     "base_url",
-    "load_remote_stylesheets",
     "cache",
     "extra_css",
     "preallocate_node_capacity",
-    "remove_inlined_selectors",
     "css_to_attributes",
-    "apply_width_attributes",
-    "apply_height_attributes",
     "resolve_css_variables",
     "media_type",
     "keep_classes",
-    "remove_unused_at_rules",
     "keep_ids",
     "keep_important",
     "rewrite_urls_against",
@@ -140,6 +105,37 @@ const OPTION_NAMES: &[&str] = &[
     "link_tags",
     "keep_uninlined_css",
 ];
+
+/// Removed option names and the options that replace them.
+const REMOVED_OPTIONS: &[(&str, &str)] = &[
+    ("inline_style_tags", "`style_tags`"),
+    (
+        "keep_style_tags",
+        "`style_tags: \"keep\"`, or `keep_uninlined_css: \"all\"` with inlining",
+    ),
+    ("keep_link_tags", "`link_tags: \"keep\"`"),
+    ("keep_at_rules", "`keep_uninlined_css: \"at_rules\"`"),
+    ("load_remote_stylesheets", "`link_tags`"),
+    ("remove_inlined_selectors", "`keep_uninlined_css: \"all\"`"),
+    (
+        "remove_unused_at_rules",
+        "`keep_uninlined_css: \"used_at_rules\"` or `keep_uninlined_css: \"used\"`",
+    ),
+    ("apply_width_attributes", "`css_to_attributes`"),
+    ("apply_height_attributes", "`css_to_attributes`"),
+];
+
+fn check_removed_options(ruby: &Ruby, hash: RHash) -> RubyResult<()> {
+    for (name, replacement) in REMOVED_OPTIONS {
+        if hash.get(ruby.to_symbol(name)).is_some() {
+            return Err(magnus::Error::new(
+                ruby.exception_arg_error(),
+                format!("`{name}` was removed; use {replacement}"),
+            ));
+        }
+    }
+    Ok(())
+}
 
 fn check_option_names(ruby: &Ruby, hash: RHash, allowed: &[&str]) -> RubyResult<()> {
     hash.foreach(|name: Symbol, _: Value| {
@@ -229,27 +225,19 @@ impl TryConvert for Options {
     fn try_convert(v: Value) -> Result<Self, magnus::Error> {
         let h = RHash::try_convert(v)?;
         let ruby = Ruby::get_with(v);
+        check_removed_options(&ruby, h)?;
         check_option_names(&ruby, h, OPTION_NAMES)?;
         Ok(Self {
-            inline_style_tags: bool_option(&ruby, h, "inline_style_tags")?,
-            keep_style_tags: bool_option(&ruby, h, "keep_style_tags")?,
-            keep_link_tags: bool_option(&ruby, h, "keep_link_tags")?,
-            keep_at_rules: bool_option(&ruby, h, "keep_at_rules")?,
             minify_css: bool_option(&ruby, h, "minify_css")?,
             base_url: h.aref::<_, Option<String>>(ruby.to_symbol("base_url"))?,
-            load_remote_stylesheets: bool_option(&ruby, h, "load_remote_stylesheets")?,
             cache: h.aref::<_, Option<Obj<StylesheetCache>>>(ruby.to_symbol("cache"))?,
             extra_css: h.aref::<_, Option<String>>(ruby.to_symbol("extra_css"))?,
             preallocate_node_capacity: h
                 .aref::<_, Option<usize>>(ruby.to_symbol("preallocate_node_capacity"))?,
-            remove_inlined_selectors: bool_option(&ruby, h, "remove_inlined_selectors")?,
             css_to_attributes: bool_option(&ruby, h, "css_to_attributes")?,
-            apply_width_attributes: bool_option(&ruby, h, "apply_width_attributes")?,
-            apply_height_attributes: bool_option(&ruby, h, "apply_height_attributes")?,
             resolve_css_variables: bool_option(&ruby, h, "resolve_css_variables")?,
             media_type: h.aref::<_, Option<String>>(ruby.to_symbol("media_type"))?,
             keep_classes: bool_option(&ruby, h, "keep_classes")?,
-            remove_unused_at_rules: bool_option(&ruby, h, "remove_unused_at_rules")?,
             keep_ids: bool_option(&ruby, h, "keep_ids")?,
             keep_important: bool_option(&ruby, h, "keep_important")?,
             rewrite_urls_against: h
@@ -262,35 +250,10 @@ impl TryConvert for Options {
     }
 }
 
-/// Emit a warning through `Kernel#warn`, pointing at the caller.
-fn warn_deprecated(ruby: &Ruby, message: &str) -> RubyResult<()> {
-    let options = ruby.hash_new();
-    options.aset(ruby.to_symbol("uplevel"), 0)?;
-    ruby.module_kernel()
-        .funcall::<_, _, Value>("warn", (message, KwArgs(options)))?;
-    Ok(())
-}
-
 fn parse_options<Req>(
     args: &Args<Req, (), (), (), RHash, ()>,
 ) -> RubyResult<rust_inline::InlineOptions<'static>> {
     let kwargs: Options = Options::try_convert(args.keywords.as_value())?;
-    let ruby = Ruby::get_with(args.keywords);
-    for (used, message) in [
-        (
-            kwargs.apply_width_attributes.is_some(),
-            "`apply_width_attributes` is deprecated, use `css_to_attributes`",
-        ),
-        (
-            kwargs.apply_height_attributes.is_some(),
-            "`apply_height_attributes` is deprecated, use `css_to_attributes`",
-        ),
-    ] {
-        if used {
-            warn_deprecated(&ruby, message)?;
-        }
-    }
-    #[allow(deprecated)]
     let mut options = rust_inline::InlineOptions::default()
         .minify_css(kwargs.minify_css.unwrap_or(false))
         .base_url(parse_url(kwargs.base_url)?)
@@ -302,8 +265,6 @@ fn parse_options<Req>(
         .extra_css(kwargs.extra_css.map(Cow::Owned))
         .preallocate_node_capacity(kwargs.preallocate_node_capacity.unwrap_or(32))
         .css_to_attributes(kwargs.css_to_attributes.unwrap_or(false))
-        .apply_width_attributes(kwargs.apply_width_attributes.unwrap_or(false))
-        .apply_height_attributes(kwargs.apply_height_attributes.unwrap_or(false))
         .resolve_css_variables(kwargs.resolve_css_variables.unwrap_or(false))
         .keep_classes(kwargs.keep_classes.unwrap_or(true))
         .keep_ids(kwargs.keep_ids.unwrap_or(true))
@@ -311,30 +272,6 @@ fn parse_options<Req>(
         .rewrite_urls_against(parse_base_url(kwargs.rewrite_urls_against)?)
         .media_type(kwargs.media_type.map(Cow::Owned))
         .template_syntax(kwargs.template_syntax);
-    #[allow(deprecated)]
-    {
-        if let Some(enabled) = kwargs.inline_style_tags {
-            options = options.inline_style_tags(enabled);
-        }
-        if let Some(enabled) = kwargs.keep_style_tags {
-            options = options.keep_style_tags(enabled);
-        }
-        if let Some(enabled) = kwargs.keep_link_tags {
-            options = options.keep_link_tags(enabled);
-        }
-        if let Some(enabled) = kwargs.keep_at_rules {
-            options = options.keep_at_rules(enabled);
-        }
-        if let Some(enabled) = kwargs.load_remote_stylesheets {
-            options = options.load_remote_stylesheets(enabled);
-        }
-        if let Some(enabled) = kwargs.remove_inlined_selectors {
-            options = options.remove_inlined_selectors(enabled);
-        }
-        if let Some(enabled) = kwargs.remove_unused_at_rules {
-            options = options.remove_unused_at_rules(enabled);
-        }
-    }
     if let Some(handling) = kwargs.style_tags {
         options = options.style_tags(handling);
     }
@@ -344,82 +281,7 @@ fn parse_options<Req>(
     if let Some(kept) = kwargs.keep_uninlined_css {
         options = options.keep_uninlined_css(kept);
     }
-    let replacement = options.replacement();
-    let replaced = [
-        kwargs.inline_style_tags,
-        kwargs.keep_style_tags,
-        kwargs.remove_inlined_selectors,
-        kwargs.keep_at_rules,
-        kwargs.load_remote_stylesheets,
-        kwargs.keep_link_tags,
-        kwargs.remove_unused_at_rules,
-    ];
-    for (index, (option, value)) in REPLACED_OPTIONS.iter().zip(replaced).enumerate() {
-        let bit = 1 << index;
-        if value.is_some() && WARNED_REPLACED_OPTIONS.fetch_or(bit, Ordering::Relaxed) & bit == 0 {
-            warn_deprecated(&ruby, &replaced_option_message(option, replacement))?;
-        }
-    }
     Ok(options)
-}
-
-/// Options replaced by `style_tags`, `link_tags` and `keep_uninlined_css`.
-const REPLACED_OPTIONS: [&str; 7] = [
-    "inline_style_tags",
-    "keep_style_tags",
-    "remove_inlined_selectors",
-    "keep_at_rules",
-    "load_remote_stylesheets",
-    "keep_link_tags",
-    "remove_unused_at_rules",
-];
-
-/// Replaced options already warned about, one bit each in `REPLACED_OPTIONS` order.
-static WARNED_REPLACED_OPTIONS: AtomicU8 = AtomicU8::new(0);
-static WARNED_DEFAULT_CHANGES: AtomicBool = AtomicBool::new(false);
-
-/// The deprecation message of a replaced option, with the call that replaces every replaced option.
-fn replaced_option_message(option: &str, replacement: rust_inline::Replacement) -> String {
-    let style_tags = format!("style_tags: \"{}\"", replacement.style_tags);
-    let kept = format!("keep_uninlined_css: \"{}\"", replacement.keep_uninlined_css);
-    let mut message =
-        format!("`{option}` is deprecated; in place of the deprecated options, pass `");
-    if let Some(link_tags) = replacement.link_tags {
-        write!(message, "{style_tags}, link_tags: \"{link_tags}\", {kept}`")
-            .expect("Failed to write to buffer");
-    } else {
-        write!(message, "{style_tags}, {kept}` with `link_tags: \"inline\"` (stylesheet loaded, `<link>` removed) or `link_tags: \"keep\"` (`<link>` kept, not loaded)")
-            .expect("Failed to write to buffer");
-    }
-    if replacement.style_at_rules_without_inlining {
-        message.push_str(
-            "; `<style>` at-rules are no longer kept: `style_tags: \"inline\"` keeps them and inlines the other rules",
-        );
-    }
-    message
-}
-
-/// Warn, once per process, when a default that changes in 1.0 changed the output of a call.
-fn warn_default_changes(inliner: &rust_inline::CssInliner<'_>) -> RubyResult<()> {
-    let changes = inliner.default_changes();
-    let mut call = Vec::new();
-    if let Some(kept) = changes.keep_uninlined_css {
-        call.push(format!("keep_uninlined_css: \"{kept}\""));
-    }
-    if let Some(link_tags) = changes.link_tags {
-        call.push(format!("link_tags: \"{link_tags}\""));
-    }
-    if call.is_empty() || WARNED_DEFAULT_CHANGES.swap(true, Ordering::Relaxed) {
-        return Ok(());
-    }
-    let ruby = Ruby::get().expect("Always called from a Ruby thread");
-    warn_deprecated(
-        &ruby,
-        &format!(
-            "This output depends on defaults that change in css-inline 1.0; to keep it, pass `{}`",
-            call.join(", ")
-        ),
-    )
 }
 
 /// Options of the module functions, which build a fresh inliner per call, so a cache would never be reused.
@@ -510,32 +372,18 @@ static IO_ERROR: Lazy<ExceptionClass> =
     Lazy::new(|ruby| define_error(ruby, "IoError", ruby.get_inner(&INLINE_ERROR)));
 static NETWORK_ERROR: Lazy<ExceptionClass> =
     Lazy::new(|ruby| define_error(ruby, "NetworkError", ruby.get_inner(&INLINE_ERROR)));
-static UNSUPPORTED_FRAGMENT_OPTION_ERROR: Lazy<ExceptionClass> = Lazy::new(|ruby| {
-    define_error(
-        ruby,
-        "UnsupportedFragmentOptionError",
-        ruby.get_inner(&INLINE_ERROR),
-    )
-});
 static INVALID_URL_ERROR: Lazy<ExceptionClass> =
     Lazy::new(|ruby| define_error(ruby, "InvalidUrlError", ruby.get_inner(&INLINE_ERROR)));
 
 struct InlineErrorWrapper(rust_inline::InlineError);
 
 impl From<InlineErrorWrapper> for magnus::Error {
-    #[allow(deprecated)]
     fn from(error: InlineErrorWrapper) -> Self {
         let ruby = Ruby::get().expect("Always called from a Ruby thread");
-        if let rust_inline::InlineError::ConflictingOptions { .. } = error.0 {
-            return magnus::Error::new(ruby.exception_arg_error(), error.0.to_string());
-        }
         let class = match error.0 {
             rust_inline::InlineError::MissingStylesheet { .. } => &MISSING_STYLESHEET_ERROR,
             rust_inline::InlineError::Io(_) => &IO_ERROR,
             rust_inline::InlineError::Network { .. } => &NETWORK_ERROR,
-            rust_inline::InlineError::UnsupportedFragmentOption => {
-                &UNSUPPORTED_FRAGMENT_OPTION_ERROR
-            }
             _ => unreachable!("every `InlineError` variant has an exception class"),
         };
         magnus::Error::new(ruby.get_inner(class), error.0.to_string())
@@ -654,7 +502,6 @@ impl CSSInliner {
     fn inline(&self, html: String) -> RubyResult<String> {
         let inner = self.inner()?;
         let output = without_gvl(|| inner.inline(&html)).map_err(InlineErrorWrapper)?;
-        warn_default_changes(inner)?;
         Ok(output)
     }
 
@@ -663,7 +510,6 @@ impl CSSInliner {
         let inner = self.inner()?;
         let output =
             without_gvl(|| inner.inline_fragment(&html, &css)).map_err(InlineErrorWrapper)?;
-        warn_default_changes(inner)?;
         Ok(output)
     }
 
@@ -671,7 +517,6 @@ impl CSSInliner {
     fn inline_many(&self, html: Vec<String>) -> RubyResult<Vec<String>> {
         let inner = self.inner()?;
         let output = without_gvl(|| inline_many_impl(&html, inner)).map_err(InlineErrorWrapper)?;
-        warn_default_changes(inner)?;
         Ok(output)
     }
 
@@ -680,7 +525,6 @@ impl CSSInliner {
         let inner = self.inner()?;
         let output = without_gvl(|| inline_many_fragments_impl(&html, &css, inner))
             .map_err(InlineErrorWrapper)?;
-        warn_default_changes(inner)?;
         Ok(output)
     }
 }
@@ -691,7 +535,6 @@ fn inline(args: &[Value]) -> RubyResult<String> {
     let html = args.required.0;
     let inliner = rust_inline::CssInliner::new(options);
     let output = without_gvl(|| inliner.inline(&html)).map_err(InlineErrorWrapper)?;
-    warn_default_changes(&inliner)?;
     Ok(output)
 }
 
@@ -703,7 +546,6 @@ fn inline_fragment(args: &[Value]) -> RubyResult<String> {
     let inliner = rust_inline::CssInliner::new(options);
     let output =
         without_gvl(|| inliner.inline_fragment(&html, &css)).map_err(InlineErrorWrapper)?;
-    warn_default_changes(&inliner)?;
     Ok(output)
 }
 
@@ -713,7 +555,6 @@ fn inline_many(args: &[Value]) -> RubyResult<Vec<String>> {
     let htmls = args.required.0;
     let inliner = rust_inline::CssInliner::new(options);
     let output = without_gvl(|| inline_many_impl(&htmls, &inliner)).map_err(InlineErrorWrapper)?;
-    warn_default_changes(&inliner)?;
     Ok(output)
 }
 
@@ -731,7 +572,6 @@ fn inline_many_fragments(args: &[Value]) -> RubyResult<Vec<String>> {
     let inliner = rust_inline::CssInliner::new(options);
     let output = without_gvl(|| inline_many_fragments_impl(&htmls, &css, &inliner))
         .map_err(InlineErrorWrapper)?;
-    warn_default_changes(&inliner)?;
     Ok(output)
 }
 
@@ -788,7 +628,6 @@ fn init(ruby: &Ruby) -> RubyResult<()> {
         &MISSING_STYLESHEET_ERROR,
         &IO_ERROR,
         &NETWORK_ERROR,
-        &UNSUPPORTED_FRAGMENT_OPTION_ERROR,
         &INVALID_URL_ERROR,
     ] {
         ruby.get_inner(error);

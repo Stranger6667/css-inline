@@ -65,9 +65,25 @@ From a CDN, the script defines a global `cssInline`. Pin the version in both URL
 - `version()`
 
 Options match the [Node.js package](https://github.com/Stranger6667/css-inline/tree/master/crates/css-inline-js#configuration):
-`styleTags`, `linkTags`, `keepUninlinedCss`, `keepAtRules`, `minifyCss`, `baseUrl`, `extraCss`, `preallocateNodeCapacity`, `cssToAttributes`, `resolveCssVariables`, `mediaType`, `keepClasses`, `removeUnusedAtRules`, `keepIds`, `keepImportant`, `rewriteUrlsAgainst`, `templateSyntax`, `templateDelimiters`.
+`styleTags`, `linkTags`, `keepUninlinedCss`, `minifyCss`, `baseUrl`, `extraCss`, `preallocateNodeCapacity`, `cssToAttributes`, `resolveCssVariables`, `mediaType`, `keepClasses`, `keepIds`, `keepImportant`, `rewriteUrlsAgainst`, `templateSyntax`, `templateDelimiters`.
 
 Errors are `Error` objects with the same `code` property as in the [Node.js package](https://github.com/Stranger6667/css-inline/tree/master/crates/css-inline-js#errors).
+
+## Migrating from 0.29
+
+| 0.29                                                      | Replacement                               |
+|-----------------------------------------------------------|-------------------------------------------|
+| `inlineStyleTags: false`                                  | `styleTags: "remove"`                     |
+| `inlineStyleTags: false, keepStyleTags: true`             | `styleTags: "keep"`                       |
+| `keepStyleTags: true`                                     | `keepUninlinedCss: "all"`                 |
+| `removeInlinedSelectors: true`                            | `keepUninlinedCss: "all"`                 |
+| `removeInlinedSelectors: true, removeUnusedAtRules: true` | `keepUninlinedCss: "used"`                |
+| `keepAtRules: true`                                       | `keepUninlinedCss: "at_rules"`            |
+| `keepAtRules: true, removeUnusedAtRules: true`            | `keepUninlinedCss: "used_at_rules"`       |
+| `loadRemoteStylesheets: false`                            | `linkTags: "remove"`                      |
+| `loadRemoteStylesheets: false, keepLinkTags: true`        | `linkTags: "keep"`                        |
+| `applyWidthAttributes: true, applyHeightAttributes: true` | `cssToAttributes: true`                   |
+| `UnsupportedFragmentOption` error code                    | Not needed: fragments accept every option |
 
 ## Playground
 

@@ -162,8 +162,6 @@ fn main() -> css_inline::Result<()> {
 - `MissingStylesheet`: a stylesheet does not exist
 - `Network`: fetching a stylesheet failed
 - `Io`: reading a stylesheet failed, or writing to the `std::io::Write` target of `inline_to` / `inline_fragment_to` failed
-- `UnsupportedFragmentOption`: `keep_at_rules` is enabled in fragment inlining
-- `ConflictingOptions`: an option that `style_tags`, `link_tags` or `keep_uninlined_css` replace, such as `keep_at_rules`, contradicts them
 
 A stylesheet that fails to load aborts inlining with an error. Inside a `style` tag or stylesheet, `css-inline` skips rules with invalid or unsupported selectors and inlines the rest.
 
@@ -189,26 +187,19 @@ fn main() -> css_inline::Result<()> {
 - `style_tags`. What happens to `style` tags and their CSS, a `TagHandling`: `Keep` and `Remove` keep or remove the tags without inlining, `Inline` inlines and removes them. Default: `TagHandling::Inline`
 - `link_tags`. What happens to `link` tags and their CSS, with the same values. Inlining loads stylesheets over the network or from local files: a `link` tag can point to any URL the process can reach or any file it can read, so use `Keep` or `Remove` for untrusted HTML, or restrict loading with a custom `StylesheetResolver`. Default: `TagHandling::Inline`
 - `keep_uninlined_css`. Which CSS that was not inlined stays in the output, a `KeepUninlinedCss`: `None`, `AtRules` (such as `@media` or `@font-face`), `UsedAtRules` (at-rules without the rules inside them that match no element), `All` (every rule that was not inlined, such as `a:hover`) or `Used` (`All` without rules that match no element). Inlined `style` tags keep it in place; inlined `link` tags and `extra_css` keep it in a new `style` tag at the end of `head`. Default: `KeepUninlinedCss::None`
-- `inline_style_tags`. **Deprecated**: use `style_tags`. Inline CSS from `style` tags. Default: `true`
-- `keep_style_tags`. **Deprecated**: use `style_tags`. Keep `style` tags after inlining. Default: `false`
-- `keep_link_tags`. **Deprecated**: use `link_tags`. Keep `link` tags after inlining. Default: `false`
-- `keep_at_rules`. **Deprecated**: use `keep_uninlined_css(KeepUninlinedCss::AtRules)`. Keep at-rules (starting with `@`) after inlining. Fragment inlining returns an error when this is `true`. Default: `false`
 - `minify_css`. Remove trailing semicolons and spaces between properties and values. Default: `false`
 - `base_url`. Base URL for relative stylesheet `link` hrefs. Use the `file://` scheme to load stylesheets from the filesystem. Default: `None`
 - `rewrite_urls_against`. Rewrite relative URLs in `href`, `src`, `srcset`, `poster` and `background` attributes and in CSS `url()` values to absolute URLs against this base, e.g. `https://example.com/`. `url()` values from `link` stylesheets resolve against it too, not the stylesheet's own URL. Default: `None`
-- `load_remote_stylesheets`. **Deprecated**: use `link_tags`; `link_tags(TagHandling::Remove)` replaces `load_remote_stylesheets(false)`. Load stylesheets from `link` tags. Default: `true`
 - `cache`. Cache for external stylesheets. Default: `None`
 - `extra_css`. Extra CSS to inline. Default: `None`
 - `preallocate_node_capacity`. **Advanced**. Number of HTML nodes to preallocate during parsing. Set it to your expected node count to avoid reallocations. Default: `32`
-- `remove_inlined_selectors`. **Deprecated**: use `keep_uninlined_css(KeepUninlinedCss::All)`. Remove inlined selectors from `<style>` blocks and keep the blocks for rules that could not be inlined. Default: `false`
 - `css_to_attributes`. Add HTML attributes that repeat inlined CSS, such as `bgcolor` and `align`, for email clients that ignore it. Default: `false`
 - `resolve_css_variables`. Replace `var()` references with the values of the custom properties they refer to and drop the `--*` declarations. Default: `false`
-- `media_type`. Inline rules from `@media` blocks whose query lists this media type or `all`, e.g. `@media print` or `@media screen, print` for `print`. Queries with media features, such as `print and (min-width: 600px)`, never apply. An inlined block is not kept as an at-rule. Ignored when `keep_at_rules` is enabled and `style` tags are not inlined. `style` and `link` tags follow the same rule for their `media` attribute, matched against `screen` when this option is unset. Default: `None`
+- `media_type`. Inline rules from `@media` blocks whose query lists this media type or `all`, e.g. `@media print` or `@media screen, print` for `print`. Queries with media features, such as `print and (min-width: 600px)`, never apply. An inlined block is not kept as an at-rule. `style` and `link` tags follow the same rule for their `media` attribute, matched against `screen` when this option is unset. Default: `None`
 - `keep_classes`. Keep `class` attributes in the output. When disabled, class selectors in kept `<style>` blocks and at-rules match nothing. Default: `true`
 - `keep_ids`. Keep `id` attributes in the output. When disabled, id selectors in kept `<style>` blocks and at-rules match nothing. Default: `true`
 - `keep_important`. Keep `!important` in declarations inlined from stylesheets. Default: `true`
 - `template_syntax`. Keep template code in these syntaxes as written, for HTML that a template engine renders after inlining. Presets: `Handlebars`, `Jinja` (also Django, Nunjucks, Twig, Liquid), `Erb` (also EJS), `Php`, `Blade`, `Freemarker`; `TemplateSyntax::custom(start, end)` for other delimiters. Default: none
-- `remove_unused_at_rules`. **Deprecated**: use `keep_uninlined_css(KeepUninlinedCss::UsedAtRules)` or `keep_uninlined_css(KeepUninlinedCss::Used)`. Remove rules that match no element from kept at-rules (`@media`, `@supports`, ...), along with blocks left empty. Matching ignores `:hover`, `::before` and similar. This also removes rules that target markup injected by an email client (e.g. Gmail's `u ~ div .x`). Default: `false`
 
 The HTML parser moves text out of tables and reads `<` as the start of a tag, so template code breaks unless you list its syntax:
 
@@ -427,6 +418,23 @@ fn main() -> css_inline::Result<()> {
     Ok(())
 }
 ```
+
+## Migrating from 0.29
+
+| 0.29                                                             | Replacement                                         |
+|------------------------------------------------------------------|-----------------------------------------------------|
+| `inline_style_tags(false)`                                       | `style_tags(TagHandling::Remove)`                   |
+| `inline_style_tags(false)`, `keep_style_tags(true)`              | `style_tags(TagHandling::Keep)`                     |
+| `keep_style_tags(true)`                                          | `keep_uninlined_css(KeepUninlinedCss::All)`         |
+| `remove_inlined_selectors(true)`                                 | `keep_uninlined_css(KeepUninlinedCss::All)`         |
+| `remove_inlined_selectors(true)`, `remove_unused_at_rules(true)` | `keep_uninlined_css(KeepUninlinedCss::Used)`        |
+| `keep_at_rules(true)`                                            | `keep_uninlined_css(KeepUninlinedCss::AtRules)`     |
+| `keep_at_rules(true)`, `remove_unused_at_rules(true)`            | `keep_uninlined_css(KeepUninlinedCss::UsedAtRules)` |
+| `load_remote_stylesheets(false)`                                 | `link_tags(TagHandling::Remove)`                    |
+| `load_remote_stylesheets(false)`, `keep_link_tags(true)`         | `link_tags(TagHandling::Keep)`                      |
+| `apply_width_attributes(true)`, `apply_height_attributes(true)`  | `css_to_attributes(true)`                           |
+| `InlineError::UnsupportedFragmentOption`                         | Not needed: fragments accept every option           |
+| `CSSInliner`                                                     | `CssInliner`                                        |
 
 ## Performance
 

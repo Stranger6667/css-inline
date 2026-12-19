@@ -69,20 +69,6 @@ class CssInlineTest extends TestCase
         $this->assertStringContainsString('style="color: green;"', $result);
     }
 
-    public function testCssInlinerWithDisabledInlining(): void
-    {
-        $inliner = new CssInliner(
-            inlineStyleTags: false,
-            keepStyleTags: true,
-        );
-
-        $html = '<style>h1 { color: blue; }</style><h1>Test</h1>';
-        $result = $inliner->inline($html);
-
-        $this->assertStringNotContainsString('style="color: blue;"', $result);
-        $this->assertStringContainsString('<style>', $result);
-    }
-
     public function testCssInlinerWithBaseUrl(): void
     {
         $inliner = new CssInliner(
@@ -103,16 +89,6 @@ class CssInlineTest extends TestCase
         $result = $inliner->inlineFragment($html, $css);
 
         $this->assertStringContainsString('style="color: purple;"', $result);
-    }
-
-    public function testInlineFragmentKeepAtRules(): void
-    {
-        $inliner = new CssInliner(keepAtRules: true);
-
-        $this->expectException(\CssInline\UnsupportedFragmentOptionError::class);
-        $this->expectExceptionMessage('`keep_at_rules` is not supported for fragment inlining');
-
-        $inliner->inlineFragment('<h1>Hello</h1>', 'h1 { color: purple; }');
     }
 
     public function testCssInlinerInlineMany(): void
@@ -205,19 +181,6 @@ class CssInlineTest extends TestCase
         $this->assertStringContainsString('font-size: 24px', $result);
     }
 
-    public function testKeepAtRules(): void
-    {
-        $inliner = new CssInliner(
-            keepAtRules: true,
-        );
-
-        $html = '<style>h1 { color: blue; } @media (max-width: 600px) { h1 { font-size: 18px; } }</style><h1>Test</h1>';
-        $result = $inliner->inline($html);
-
-        $this->assertStringContainsString('style="color: blue;"', $result);
-        $this->assertStringContainsString('@media', $result);
-    }
-
     public function testMinifyCss(): void
     {
         $inliner = new CssInliner(
@@ -244,19 +207,6 @@ class CssInlineTest extends TestCase
         $this->assertIsString($result);
     }
 
-    public function testKeepLinkTags(): void
-    {
-        $inliner = new CssInliner(
-            keepLinkTags: true,
-            loadRemoteStylesheets: false,
-        );
-
-        $html = '<link rel="stylesheet" href="style.css"><p>Test</p>';
-        $result = $inliner->inline($html);
-
-        $this->assertStringContainsString('<link', $result);
-    }
-
     public function testDataCssInlineIgnore(): void
     {
         $html = '<style>h1 { color: blue; }</style><h1 data-css-inline="ignore">Hello</h1>';
@@ -268,9 +218,7 @@ class CssInlineTest extends TestCase
 
     public function testDataCssInlineKeep(): void
     {
-        $inliner = new CssInliner(
-            keepStyleTags: false,
-        );
+        $inliner = new CssInliner();
 
         $html = '<style data-css-inline="keep">h1 { color: blue; }</style><h1>Hello</h1>';
         $result = $inliner->inline($html);
@@ -341,7 +289,6 @@ class CssInlineTest extends TestCase
             ['CssInline\MissingStylesheetError'],
             ['CssInline\IoError'],
             ['CssInline\NetworkError'],
-            ['CssInline\UnsupportedFragmentOptionError'],
             ['CssInline\InvalidUrlError'],
         ];
     }
@@ -389,41 +336,25 @@ class CssInlineTest extends TestCase
         $this->assertStringContainsString('style="color: blue;"', $result);
     }
 
-    public function testLoadRemoteStylesheetsDisabled(): void
+    public static function cssToAttributesDimensionProvider(): array
     {
-        $inliner = new CssInliner(
-            loadRemoteStylesheets: false,
-        );
-
-        // When remote stylesheets are disabled, link tags should be ignored
-        $html = '<link rel="stylesheet" href="https://example.com/style.css"><p>Test</p>';
-        $result = $inliner->inline($html);
-
-        $this->assertIsString($result);
+        return [
+            'width' => ['width: 100px', 'width="100"'],
+            'height' => ['height: 50px', 'height="50"'],
+        ];
     }
 
-    public function testApplyWidthAttributes(): void
+    #[\PHPUnit\Framework\Attributes\DataProvider('cssToAttributesDimensionProvider')]
+    public function testCssToAttributesDimensions(string $declaration, string $attribute): void
     {
         $inliner = new CssInliner(
-            applyWidthAttributes: true,
+            cssToAttributes: true,
         );
 
-        $html = '<html><head><style>td { width: 100px; }</style></head><body><table><tr><td>Test</td></tr></table></body></html>';
+        $html = "<html><head><style>td { $declaration; }</style></head><body><table><tr><td>Test</td></tr></table></body></html>";
         $result = $inliner->inline($html);
 
-        $this->assertStringContainsString('width="100"', $result);
-    }
-
-    public function testApplyHeightAttributes(): void
-    {
-        $inliner = new CssInliner(
-            applyHeightAttributes: true,
-        );
-
-        $html = '<html><head><style>td { height: 50px; }</style></head><body><table><tr><td>Test</td></tr></table></body></html>';
-        $result = $inliner->inline($html);
-
-        $this->assertStringContainsString('height="50"', $result);
+        $this->assertStringContainsString($attribute, $result);
     }
 
     public function testCssToAttributes(): void
@@ -575,47 +506,6 @@ class CssInlineTest extends TestCase
         new CssInliner(keepUninlinedCss: 'some');
     }
 
-    private const KEEP_AT_RULES_HTML = '<html><head><style>h1 { color: blue; } @media (max-width: 600px) { h1 { color: red; } }</style></head><body><h1>T</h1></body></html>';
-
-    public function testKeepAtRulesWithoutNewOptions(): void
-    {
-        $inliner = new CssInliner(keepAtRules: true);
-
-        $this->assertEquals(
-            '<html><head><style>@media (max-width: 600px) { h1 { color: red; } } </style></head><body><h1 style="color: blue;">T</h1></body></html>',
-            $inliner->inline(self::KEEP_AT_RULES_HTML)
-        );
-    }
-
-    public function testKeepAtRulesWithNewOptions(): void
-    {
-        $inliner = new CssInliner(keepAtRules: true, styleTags: 'inline');
-
-        $this->assertEquals(
-            (new CssInliner(keepUninlinedCss: 'at_rules'))->inline(self::KEEP_AT_RULES_HTML),
-            $inliner->inline(self::KEEP_AT_RULES_HTML)
-        );
-    }
-
-    public static function conflictingOptionsProvider(): array
-    {
-        return [
-            [['keepAtRules' => false, 'keepUninlinedCss' => 'at_rules'], '`keep_at_rules=false` conflicts with `keep_uninlined_css="at_rules"`; remove `keep_at_rules`'],
-            [['keepLinkTags' => true, 'styleTags' => 'inline'], '`keep_link_tags=true` without `load_remote_stylesheets=false` needs `link_tags`: "inline" loads the stylesheet and removes the `<link>`, "keep" keeps the `<link>` without loading it'],
-        ];
-    }
-
-    #[\PHPUnit\Framework\Attributes\DataProvider('conflictingOptionsProvider')]
-    public function testConflictingOptions(array $options, string $message): void
-    {
-        $inliner = new CssInliner(...$options);
-
-        $this->expectException(\ValueError::class);
-        $this->expectExceptionMessage($message);
-
-        $inliner->inline(self::KEEP_AT_RULES_HTML);
-    }
-
     public function testResolveCssVariablesDefault(): void
     {
         $inliner = new CssInliner();
@@ -687,37 +577,6 @@ class CssInlineTest extends TestCase
 
         $this->assertEquals(
             '<html><head></head><body><h1 style="color: blue;">T</h1></body></html>',
-            $result
-        );
-    }
-
-    public function testRemoveUnusedAtRules(): void
-    {
-        $inliner = new CssInliner(
-            keepAtRules: true,
-            removeUnusedAtRules: true,
-        );
-
-        $html = '<html><head><style>@media print { h1 { color: blue; } h2 { color: red; } }</style></head><body><h1>Test</h1></body></html>';
-        $result = $inliner->inline($html);
-
-        $this->assertEquals(
-            '<html><head><style>@media print { h1 { color: blue; } } </style></head><body><h1>Test</h1></body></html>',
-            $result
-        );
-    }
-
-    public function testRemoveInlinedSelectors(): void
-    {
-        $inliner = new CssInliner(
-            removeInlinedSelectors: true,
-        );
-
-        $html = '<html><head><style>h1 { color: blue; } h2 { color: red; }</style></head><body><h1>Test</h1></body></html>';
-        $result = $inliner->inline($html);
-
-        $this->assertEquals(
-            '<html><head><style>h2 { color: red; }</style></head><body><h1 style="color: blue;">Test</h1></body></html>',
             $result
         );
     }

@@ -22,13 +22,13 @@ test("default inlining", (t) => {
   );
 });
 
-test("keep style tag", (t) => {
+test("keep uninlined css deletes an emptied style tag", (t) => {
   t.is(
     inline(
       "<html><head><style>h1 { color:red; }</style></head><body><h1>Test</h1></body></html>",
-      { keepStyleTags: true },
+      { keepUninlinedCss: "all" },
     ),
-    '<html><head><style>h1 { color:red; }</style></head><body><h1 style="color: red;">Test</h1></body></html>',
+    '<html><head></head><body><h1 style="color: red;">Test</h1></body></html>',
   );
 });
 
@@ -62,6 +62,46 @@ test("unknown option", (t) => {
   t.is(error.code, "InvalidArg");
   t.is(error.message, "unknown option `keepStyleTag`");
 });
+
+const removedOptions = [
+  ["inlineStyleTags", "`styleTags`"],
+  [
+    "keepStyleTags",
+    '`styleTags: "keep"`, or `keepUninlinedCss: "all"` with inlining',
+  ],
+  ["keepLinkTags", '`linkTags: "keep"`'],
+  ["keepAtRules", '`keepUninlinedCss: "at_rules"`'],
+  ["loadRemoteStylesheets", "`linkTags`"],
+  ["removeInlinedSelectors", '`keepUninlinedCss: "all"`'],
+  [
+    "removeUnusedAtRules",
+    '`keepUninlinedCss: "used_at_rules"` or `keepUninlinedCss: "used"`',
+  ],
+  ["applyWidthAttributes", "`cssToAttributes`"],
+  ["applyHeightAttributes", "`cssToAttributes`"],
+] as const;
+
+const entryPoints = {
+  inline: (options: any) => inline("<h1>A</h1>", options),
+  inlineFragment: (options: any) =>
+    inlineFragment("<h1>A</h1>", "h1 { color: red; }", options),
+  inlineAsync: (options: any) => inlineAsync("<h1>A</h1>", options),
+  inlineFragmentAsync: (options: any) =>
+    inlineFragmentAsync("<h1>A</h1>", "h1 { color: red; }", options),
+  inlineMany: (options: any) => inlineMany(["<h1>A</h1>"], options),
+  inlineManyFragments: (options: any) =>
+    inlineManyFragments(["<h1>A</h1>"], "h1 { color: red; }", options),
+  CssInliner: (options: any) => new CssInliner(options),
+};
+
+for (const [name, replacement] of removedOptions) {
+  for (const [entryPoint, call] of Object.entries(entryPoints)) {
+    test(`removed option ${name} in ${entryPoint}`, async (t) => {
+      const error = await t.throwsAsync(async () => call({ [name]: true }));
+      t.is(error.message, `\`${name}\` was removed; use ${replacement}`);
+    });
+  }
+}
 
 test("unknown option in batch inlining", (t) => {
   const error = t.throws(() => {
@@ -246,21 +286,11 @@ h1 {
   );
 });
 
-test("inline fragment with keepAtRules", (t) => {
-  const error = t.throws(() => {
-    inlineFragment("<h1>Hello</h1>", "h1 { color: blue; }", {
-      keepAtRules: true,
-    });
-  });
-  t.is(error.code, "UnsupportedFragmentOption");
-  t.is(error.message, "`keepAtRules` is not supported for fragment inlining");
-});
-
-test("remove inlined selectors", (t) => {
+test("keep uninlined css removes inlined selectors", (t) => {
   t.is(
     inline(
       "<html><head><style>h1 { color: blue; } h2 { color: red; }</style></head><body><h1>Test</h1></body></html>",
-      { removeInlinedSelectors: true },
+      { keepUninlinedCss: "all" },
     ),
     '<html><head><style>h2 { color: red; }</style></head><body><h1 style="color: blue;">Test</h1></body></html>',
   );
@@ -323,9 +353,9 @@ test("remove unused at-rules", (t) => {
   t.is(
     inline(
       "<html><head><style>@media print { h1 { color: blue; } h2 { color: red; } }</style></head><body><h1>Test</h1></body></html>",
-      { keepAtRules: true, removeUnusedAtRules: true },
+      { keepUninlinedCss: "used_at_rules" },
     ),
-    "<html><head><style>@media print { h1 { color: blue; } } </style></head><body><h1>Test</h1></body></html>",
+    "<html><head><style>@media print { h1 { color: blue; } }</style></head><body><h1>Test</h1></body></html>",
   );
 });
 
@@ -437,41 +467,15 @@ for (const [value, head] of [
   });
 }
 
-const keepAtRulesHtml =
-  "<html><head><style>h1 { color: blue; } @media (max-width: 600px) { h1 { color: red; } }</style></head><body><h1>T</h1></body></html>";
-
-test("keepAtRules without new options", (t) => {
+test("keep at-rules", (t) => {
   t.is(
-    inline(keepAtRulesHtml, { keepAtRules: true }),
-    `<html><head><style>@media (max-width: 600px) { h1 { color: red; } } </style></head><body>${inlinedH1}</body></html>`,
+    inline(
+      "<html><head><style>h1 { color: blue; } @media (max-width: 600px) { h1 { color: red; } }</style></head><body><h1>T</h1></body></html>",
+      { keepUninlinedCss: "at_rules" },
+    ),
+    `<html><head><style>@media (max-width: 600px) { h1 { color: red; } }</style></head><body>${inlinedH1}</body></html>`,
   );
 });
-
-test("keepAtRules with new options", (t) => {
-  t.is(
-    inline(keepAtRulesHtml, { keepAtRules: true, styleTags: "inline" }),
-    inline(keepAtRulesHtml, { keepUninlinedCss: "at_rules" }),
-  );
-});
-
-for (const [options, message] of [
-  [
-    { keepAtRules: false, keepUninlinedCss: "at_rules" },
-    '`keep_at_rules=false` conflicts with `keep_uninlined_css="at_rules"`; remove `keep_at_rules`',
-  ],
-  [
-    { keepLinkTags: true, styleTags: "inline" },
-    '`keep_link_tags=true` without `load_remote_stylesheets=false` needs `link_tags`: "inline" loads the stylesheet and removes the `<link>`, "keep" keeps the `<link>` without loading it',
-  ],
-] as const) {
-  test(`conflicting options ${Object.keys(options).join(" ")}`, (t) => {
-    const error = t.throws(() => {
-      inline(keepAtRulesHtml, options);
-    });
-    t.is(error.code, "ConflictingOptions");
-    t.is(error.message, message);
-  });
-}
 
 for (const option of ["keepUninlinedCss"]) {
   test(`unknown ${option} value`, (t) => {
@@ -576,15 +580,6 @@ test("async invalid base URL", async (t) => {
   t.is(error.message, "relative URL without a base: foo");
 });
 
-test("async inline fragment with keepAtRules", async (t) => {
-  const error = await t.throwsAsync(
-    inlineFragmentAsync("<h1>Hello</h1>", "h1 { color: blue; }", {
-      keepAtRules: true,
-    }),
-  );
-  t.is(error.code, "UnsupportedFragmentOption");
-});
-
 test("async does not block the event loop", async (t) => {
   // The stylesheet is served from this event loop, so a blocking fetch would never get a response
   const server = createServer((_, response) =>
@@ -607,12 +602,12 @@ test("async does not block the event loop", async (t) => {
 test("inliner reuses options across calls", (t) => {
   const inliner = new CssInliner({
     extraCss: "h1 { color: blue; }",
-    keepStyleTags: true,
+    keepUninlinedCss: "all",
   });
   const html =
-    "<html><head><style>p { margin: 0; }</style></head><body><h1>Test</h1><p>Text</p></body></html>";
+    "<html><head><style>p { margin: 0; } p:hover { color: red; }</style></head><body><h1>Test</h1><p>Text</p></body></html>";
   const expected =
-    '<html><head><style>p { margin: 0; }</style></head><body><h1 style="color: blue;">Test</h1><p style="margin: 0;">Text</p></body></html>';
+    '<html><head><style>p:hover { color: red; }</style></head><body><h1 style="color: blue;">Test</h1><p style="margin: 0;">Text</p></body></html>';
   t.is(inliner.inline(html), expected);
   t.is(inliner.inline(html), expected);
   t.is(
@@ -674,7 +669,7 @@ test("inline many documents", (t) => {
         "<html><head><style>h1 { color: red; }</style></head><body><h1>A</h1></body></html>",
         "<html><head><style>p { margin: 0; }</style></head><body><p>B</p></body></html>",
       ],
-      { keepStyleTags: false },
+      { styleTags: "inline" },
     ),
     [
       '<html><head></head><body><h1 style="color: red;">A</h1></body></html>',
@@ -713,9 +708,11 @@ test("inliner inlines many documents and fragments", (t) => {
 
 test("inline many fragments reports an error", (t) => {
   const error = t.throws(() =>
-    inlineManyFragments(["<h1>A</h1>"], "h1 { color: red; }", {
-      keepAtRules: true,
-    }),
+    inlineManyFragments(
+      ["<link href='__test__/missing.css' rel='stylesheet'><h1>A</h1>"],
+      "h1 { color: red; }",
+    ),
   );
-  t.is(error.message, "`keepAtRules` is not supported for fragment inlining");
+  t.is(error.code, "MissingStylesheet");
+  t.is(error.message, "Missing stylesheet file: __test__/missing.css");
 });

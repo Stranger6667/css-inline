@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Removed
+
+- **BREAKING**: `css_inliner_options_set_apply_width_attributes()` and `css_inliner_options_set_apply_height_attributes()`. Use `css_inliner_options_set_css_to_attributes()`.
+- **BREAKING**: `css_inliner_options_set_inline_style_tags()` and `css_inliner_options_set_keep_style_tags()`. Use `css_inliner_options_set_style_tags()`, or `css_inliner_options_set_keep_uninlined_css()` with `"all"` to keep the rules that were not inlined.
+- **BREAKING**: `css_inliner_options_set_remove_inlined_selectors()`. Use `css_inliner_options_set_keep_uninlined_css()` with `"all"`.
+- **BREAKING**: `css_inliner_options_set_load_remote_stylesheets()` and `css_inliner_options_set_keep_link_tags()`. Use `css_inliner_options_set_link_tags()`.
+- **BREAKING**: `css_inliner_options_set_keep_at_rules()` and `css_inliner_options_set_remove_unused_at_rules()`. Use `css_inliner_options_set_keep_uninlined_css()`.
+- **BREAKING**: `CSS_RESULT_UNSUPPORTED_FRAGMENT_OPTION` and `CSS_RESULT_CONFLICTING_OPTIONS` result codes. The result codes after them change their numeric values: rebuild against the new `css_inline.h`.
+
 ## [0.29.1] - 2026-12-19
 
 ### Fixed

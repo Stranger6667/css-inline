@@ -77,17 +77,6 @@ class CssInlineTest {
 	}
 
 	@Test
-	void keepStyleTagsPreserved() {
-		String html = "<html><head><style>h1{font-weight:bold}</style></head>" + "<body><h1>Bold</h1></body></html>";
-
-		CssInlineConfig cfg = new CssInlineConfig.Builder().setKeepStyleTags(true).build();
-
-		String out = CssInline.inline(html, cfg);
-		assertTrue(out.contains("<style>h1{font-weight:bold}</style>"), "Expected to keep original style tags");
-		assertTrue(out.contains("style=\"font-weight: bold;\""));
-	}
-
-	@Test
 	void negativeCacheSizeThrows() {
 		IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
 				() -> new CssInlineConfig.Builder().setCacheSize(-1));
@@ -106,11 +95,11 @@ class CssInlineTest {
 
 	@Test
 	void configIsClosedAndPrintsItsOptions() {
-		CssInlineConfig cfg = new CssInlineConfig.Builder().setKeepStyleTags(true).setBaseUrl("https://example.com/")
-				.build();
+		CssInlineConfig cfg = new CssInlineConfig.Builder().setStyleTags(TagHandling.KEEP)
+				.setBaseUrl("https://example.com/").build();
 
 		String text = cfg.toString();
-		assertTrue(text.contains("keepStyleTags=true"), text);
+		assertTrue(text.contains("styleTags=keep"), text);
 		assertTrue(text.contains("baseUrl=https://example.com/"), text);
 		assertTrue(Modifier.isFinal(CssInlineConfig.class.getModifiers()));
 		assertTrue(Modifier.isFinal(CssInlineConfig.Builder.class.getModifiers()));
@@ -173,30 +162,10 @@ class CssInlineTest {
   }
 
   @Test
-  void inlineFragmentKeepAtRulesThrows() {
-      CssInlineConfig config = new CssInlineConfig.Builder().setKeepAtRules(true).build();
-
-      UnsupportedFragmentOptionException ex = assertThrows(UnsupportedFragmentOptionException.class,
-          () -> CssInline.inlineFragment("<h1>Test</h1>", "h1 { color: blue; }", config));
-      assertEquals("`setKeepAtRules(true)` is not supported for fragment inlining", ex.getMessage());
-  }
-
-  @Test
   void inlineFragmentEmpty() {
       String result = CssInline.inlineFragment("", "");
 
       assertEquals("", result, "Empty fragment and CSS should return empty string");
-  }
-
-  @Test
-  void removeInlinedSelectors() {
-      String html = "<html><head><style>h1 { color: blue; } h2 { color: red; }</style></head><body><h1>Test</h1></body></html>";
-
-      CssInlineConfig cfg = new CssInlineConfig.Builder().setRemoveInlinedSelectors(true).build();
-
-      String out = CssInline.inline(html, cfg);
-
-      assertEquals("<html><head><style>h2 { color: red; }</style></head><body><h1 style=\"color: blue;\">Test</h1></body></html>", out);
   }
 
   @Test
@@ -260,17 +229,6 @@ class CssInlineTest {
 
       InvalidUrlException ex = assertThrows(InvalidUrlException.class, () -> CssInline.inline("<p>Hi</p>", cfg));
       assertEquals("rewriteUrlsAgainst: relative URL without a base: mail/", ex.getMessage());
-  }
-
-  @Test
-  void removeUnusedAtRules() {
-      String html = "<html><head><style>@media print { h1 { color: blue; } h2 { color: red; } }</style></head><body><h1>Test</h1></body></html>";
-
-      CssInlineConfig cfg = new CssInlineConfig.Builder().setKeepAtRules(true).setRemoveUnusedAtRules(true).build();
-
-      String out = CssInline.inline(html, cfg);
-
-      assertEquals("<html><head><style>@media print { h1 { color: blue; } } </style></head><body><h1>Test</h1></body></html>", out);
   }
 
   @Test
@@ -351,40 +309,6 @@ class CssInlineTest {
       assertEquals("<html><head>" + head + "</head><body>" + INLINED_H1 + "</body></html>", CssInline.inline(html, cfg));
   }
 
-  static final String KEEP_AT_RULES_HTML = "<html><head><style>h1 { color: blue; } @media (max-width: 600px) { h1 { color: red; } }</style></head><body><h1>T</h1></body></html>";
-
-  @Test
-  void keepAtRulesWithoutNewOptions() {
-      CssInlineConfig cfg = new CssInlineConfig.Builder().setKeepAtRules(true).build();
-
-      assertEquals("<html><head><style>@media (max-width: 600px) { h1 { color: red; } } </style></head><body>" + INLINED_H1
-              + "</body></html>", CssInline.inline(KEEP_AT_RULES_HTML, cfg));
-  }
-
-  @Test
-  void keepAtRulesWithNewOptions() {
-      CssInlineConfig cfg = new CssInlineConfig.Builder().setKeepAtRules(true).setStyleTags(TagHandling.INLINE).build();
-      CssInlineConfig atRules = new CssInlineConfig.Builder().setKeepUninlinedCss(KeepUninlinedCss.AT_RULES).build();
-
-      assertEquals(CssInline.inline(KEEP_AT_RULES_HTML, atRules), CssInline.inline(KEEP_AT_RULES_HTML, cfg));
-  }
-
-  static Stream<Arguments> conflictingOptionsCases() {
-      return Stream.of(
-              Arguments.of(new CssInlineConfig.Builder().setKeepAtRules(false).setKeepUninlinedCss(KeepUninlinedCss.AT_RULES),
-                      "`keep_at_rules=false` conflicts with `keep_uninlined_css=\"at_rules\"`; remove `keep_at_rules`"),
-              Arguments.of(new CssInlineConfig.Builder().setKeepLinkTags(true).setStyleTags(TagHandling.INLINE),
-                      "`keep_link_tags=true` without `load_remote_stylesheets=false` needs `link_tags`: \"inline\" loads the stylesheet and removes the `<link>`, \"keep\" keeps the `<link>` without loading it"));
-  }
-
-  @ParameterizedTest
-  @MethodSource("conflictingOptionsCases")
-  void conflictingOptionsThrow(CssInlineConfig.Builder builder, String message) {
-      IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
-              () -> CssInline.inline(KEEP_AT_RULES_HTML, builder.build()));
-      assertEquals(message, error.getMessage());
-  }
-
   @Test
   void templateSyntax() {
       String html = "<html><head><style>td { color: red; }</style></head><body><table>{% for x in xs %}<tr><td>[[ x ]]</td></tr>{% endfor %}</table></body></html>";
@@ -452,14 +376,6 @@ class CssInlineTest {
 			assertEquals(List.of("<h1 style=\"color: blue;\">A</h1>", "<p style=\"margin: 0;\">B</p>"),
 					inliner.inlineManyFragments(List.of("<h1>A</h1>", "<p>B</p>"), "p { margin: 0; }"));
 		}
-	}
-
-	@Test
-	void inlineManyFragmentsReportsAnError() {
-		CssInlineConfig cfg = new CssInlineConfig.Builder().setKeepAtRules(true).build();
-		UnsupportedFragmentOptionException ex = assertThrows(UnsupportedFragmentOptionException.class,
-				() -> CssInline.inlineManyFragments(List.of("<h1>A</h1>"), "h1 { color: red; }", cfg));
-		assertEquals("`setKeepAtRules(true)` is not supported for fragment inlining", ex.getMessage());
 	}
 
 	@Test

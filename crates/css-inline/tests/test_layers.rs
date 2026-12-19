@@ -1,4 +1,3 @@
-#![allow(deprecated)]
 #[macro_use]
 mod utils;
 
@@ -251,8 +250,10 @@ fn invalid_layer_rules_are_ignored() {
 }
 
 #[test]
-fn keep_at_rules_wraps_nested_at_rules_in_their_layer() {
-    let inliner = CssInliner::options().keep_at_rules(true).build();
+fn keep_uninlined_css_at_rules_wraps_nested_at_rules_in_their_layer() {
+    let inliner = CssInliner::options()
+        .keep_uninlined_css(KeepUninlinedCss::AtRules)
+        .build();
     let html = html!(
         "@layer base, utilities; @layer base { h1 { color: blue } } @layer utilities { .flex { display: flex } @media (hover: hover) { .x:hover { color: red } } }",
         r#"<h1 class="flex"></h1>"#
@@ -260,14 +261,16 @@ fn keep_at_rules_wraps_nested_at_rules_in_their_layer() {
     let inlined = inliner.inline(&html).unwrap();
     assert_eq!(
         inlined,
-        r#"<html><head><style>@layer base, utilities; @layer utilities { @media (hover: hover) { .x:hover { color: red } } } </style></head><body><h1 class="flex" style="color: blue;display: flex;"></h1></body></html>"#
+        "<html><head><style>@layer base, utilities;\n@layer utilities {\n@media (hover: hover) { .x:hover { color: red } }\n}</style></head><body><h1 class=\"flex\" style=\"color: blue;display: flex;\"></h1></body></html>"
     );
 }
 
 #[test]
-fn keep_at_rules_declares_layers_whose_blocks_become_empty() {
+fn keep_uninlined_css_at_rules_declares_layers_whose_blocks_become_empty() {
     // `a` first appears as a block with no `@`-rules; its position still matters for `b`.
-    let inliner = CssInliner::options().keep_at_rules(true).build();
+    let inliner = CssInliner::options()
+        .keep_uninlined_css(KeepUninlinedCss::AtRules)
+        .build();
     let html = html!(
         "@layer a { h1 { color: blue } } @layer b { @media print { h1 { color: red } } } @layer a { @media print { h1 { color: green } } }",
         "<h1></h1>"
@@ -275,13 +278,15 @@ fn keep_at_rules_declares_layers_whose_blocks_become_empty() {
     let inlined = inliner.inline(&html).unwrap();
     assert_eq!(
         inlined,
-        r#"<html><head><style>@layer a; @layer b { @media print { h1 { color: red } } } @layer a { @media print { h1 { color: green } } } </style></head><body><h1 style="color: blue;"></h1></body></html>"#
+        "<html><head><style>@layer a;\n@layer b {\n@media print { h1 { color: red } }\n}\n@layer a {\n@media print { h1 { color: green } }\n}</style></head><body><h1 style=\"color: blue;\"></h1></body></html>"
     );
 }
 
 #[test]
-fn keep_at_rules_drops_layers_without_at_rules() {
-    let inliner = CssInliner::options().keep_at_rules(true).build();
+fn keep_uninlined_css_at_rules_drops_layers_without_at_rules() {
+    let inliner = CssInliner::options()
+        .keep_uninlined_css(KeepUninlinedCss::AtRules)
+        .build();
     let html = html!(
         "@layer a, b; @layer a { h1 { color: blue } } @layer { h1 { margin: 0 } } @media print { h1 { color: red } }",
         "<h1></h1>"
@@ -289,13 +294,15 @@ fn keep_at_rules_drops_layers_without_at_rules() {
     let inlined = inliner.inline(&html).unwrap();
     assert_eq!(
         inlined,
-        r#"<html><head><style>@media print { h1 { color: red } } </style></head><body><h1 style="color: blue;margin: 0;"></h1></body></html>"#
+        r#"<html><head><style>@media print { h1 { color: red } }</style></head><body><h1 style="color: blue;margin: 0;"></h1></body></html>"#
     );
 }
 
 #[test]
-fn keep_at_rules_nested_layers() {
-    let inliner = CssInliner::options().keep_at_rules(true).build();
+fn keep_uninlined_css_at_rules_nested_layers() {
+    let inliner = CssInliner::options()
+        .keep_uninlined_css(KeepUninlinedCss::AtRules)
+        .build();
     let html = html!(
         "@layer a { @layer b { @media print { h1 { color: red } } } h1 { color: blue } } @layer { @media print { h1 { color: green } } }",
         "<h1></h1>"
@@ -303,13 +310,15 @@ fn keep_at_rules_nested_layers() {
     let inlined = inliner.inline(&html).unwrap();
     assert_eq!(
         inlined,
-        r#"<html><head><style>@layer a { @layer b { @media print { h1 { color: red } } } } @layer { @media print { h1 { color: green } } } </style></head><body><h1 style="color: blue;"></h1></body></html>"#
+        "<html><head><style>@layer a {\n@layer b {\n@media print { h1 { color: red } }\n}\n}\n@layer {\n@media print { h1 { color: green } }\n}</style></head><body><h1 style=\"color: blue;\"></h1></body></html>"
     );
 }
 
 #[test]
-fn remove_inlined_selectors_inside_layers() {
-    let inliner = CssInliner::options().remove_inlined_selectors(true).build();
+fn keep_uninlined_css_all_inside_layers() {
+    let inliner = CssInliner::options()
+        .keep_uninlined_css(KeepUninlinedCss::All)
+        .build();
     let html = r#"<html><head><style>@layer a { h1 { color: blue; } h1:hover { color: red; } } @layer b { p { margin: 0; } }</style></head><body><h1></h1><p></p></body></html>"#;
     let inlined = inliner.inline(html).unwrap();
     assert_eq!(
@@ -319,9 +328,11 @@ fn remove_inlined_selectors_inside_layers() {
 }
 
 #[test]
-fn remove_inlined_selectors_keeps_layer_order() {
+fn keep_uninlined_css_all_keeps_layer_order() {
     // `a` is emptied but declared first, so `b`'s hover rule must still lose to `a`'s.
-    let inliner = CssInliner::options().remove_inlined_selectors(true).build();
+    let inliner = CssInliner::options()
+        .keep_uninlined_css(KeepUninlinedCss::All)
+        .build();
     let html = r#"<html><head><style>@layer a { h1 { color: blue; } } @layer b { h1:hover { color: red; } } @layer a { h1:hover { color: green; } }</style></head><body><h1></h1></body></html>"#;
     let inlined = inliner.inline(html).unwrap();
     assert_eq!(
@@ -331,8 +342,10 @@ fn remove_inlined_selectors_keeps_layer_order() {
 }
 
 #[test]
-fn remove_inlined_selectors_drops_empty_layers_and_statements() {
-    let inliner = CssInliner::options().remove_inlined_selectors(true).build();
+fn keep_uninlined_css_all_drops_empty_layers_and_statements() {
+    let inliner = CssInliner::options()
+        .keep_uninlined_css(KeepUninlinedCss::All)
+        .build();
     let html = r#"<html><head><style>@layer a, b; @layer a { h1 { color: blue; } } @layer b { @layer c { h1 { margin: 0; } } }</style></head><body><h1></h1></body></html>"#;
     let inlined = inliner.inline(html).unwrap();
     assert_eq!(
@@ -342,10 +355,9 @@ fn remove_inlined_selectors_drops_empty_layers_and_statements() {
 }
 
 #[test]
-fn remove_inlined_selectors_with_at_rules_inside_layers() {
+fn keep_uninlined_css_all_with_at_rules_inside_layers() {
     let inliner = CssInliner::options()
-        .remove_inlined_selectors(true)
-        .keep_at_rules(true)
+        .keep_uninlined_css(KeepUninlinedCss::All)
         .build();
     let html = r#"<html><head><style>@layer a, b; @layer a { h1 { color: blue; } } @layer b { @media print { h1 { color: red; } } .x { color: green; } }</style></head><body><h1></h1></body></html>"#;
     let inlined = inliner.inline(html).unwrap();
@@ -356,11 +368,10 @@ fn remove_inlined_selectors_with_at_rules_inside_layers() {
 }
 
 #[test]
-fn remove_inlined_selectors_with_keep_at_rules_keeps_layer_order_for_extra_css() {
-    // The new `<style>` comes first, so it repeats the layer order before using `b`.
+fn keep_uninlined_css_all_keeps_layer_order_for_extra_css() {
+    // The `<style>` that declares the layer order comes before the `extra_css` block.
     let inliner = CssInliner::options()
-        .remove_inlined_selectors(true)
-        .keep_at_rules(true)
+        .keep_uninlined_css(KeepUninlinedCss::All)
         .extra_css(Some(
             "@layer b { @media print { h1 { color: red; } } }".into(),
         ))
@@ -369,34 +380,23 @@ fn remove_inlined_selectors_with_keep_at_rules_keeps_layer_order_for_extra_css()
     let inlined = inliner.inline(html).unwrap();
     assert_eq!(
         inlined,
-        "<html><head><style>@layer a, b; @layer b { @media print { h1 { color: red; } } } </style><style>@layer a, b;\nh1:hover { color: green; }</style></head><body><h1 style=\"color: blue;\"></h1></body></html>"
+        "<html><head><style>@layer a, b;\nh1:hover { color: green; }</style><style>@layer b {\n@media print { h1 { color: red; } }\n}</style></head><body><h1 style=\"color: blue;\"></h1></body></html>"
     );
 }
 
 #[test_case(
     "@layer a { p { color: blue } }",
-    true,
-    false,
-    "<style>@layer a; @layer a, x; </style><style>@layer a { p { color: blue } }</style>";
-    "keep_style_tags"
+    "";
+    "no rule kept"
 )]
 #[test_case(
     "@layer a { p { color: blue } p:hover { color: red } }",
-    false,
-    true,
-    "<style>@layer a; @layer a, x; </style><style>@layer a {\np:hover { color: red; }\n}</style>";
-    "remove_inlined_selectors"
+    "<style>@layer a {\np:hover { color: red; }\n}</style><style>@layer a, x;</style>";
+    "rule kept"
 )]
-fn keep_at_rules_keeps_extra_css_layer_statements(
-    style: &str,
-    keep_style_tags: bool,
-    remove_inlined_selectors: bool,
-    expected_head: &str,
-) {
+fn keep_uninlined_css_all_keeps_extra_css_layer_statements(style: &str, expected_head: &str) {
     let inliner = CssInliner::options()
-        .keep_at_rules(true)
-        .keep_style_tags(keep_style_tags)
-        .remove_inlined_selectors(remove_inlined_selectors)
+        .keep_uninlined_css(KeepUninlinedCss::All)
         .extra_css(Some("@layer a, x;".into()))
         .build();
     let html = html!(style, "<p>t</p>");
@@ -405,20 +405,6 @@ fn keep_at_rules_keeps_extra_css_layer_statements(
         format!(
             r#"<html><head>{expected_head}</head><body><p style="color: blue;">t</p></body></html>"#
         )
-    );
-}
-
-#[test]
-fn keep_style_tags_with_keep_at_rules_adds_no_block_for_layer_statements() {
-    // The kept `<style>` already declares the layer order.
-    let inliner = CssInliner::options()
-        .keep_at_rules(true)
-        .keep_style_tags(true)
-        .build();
-    let html = html!("@layer a, b; @layer a { p { color: blue } }", "<p>t</p>");
-    assert_eq!(
-        inliner.inline(&html).unwrap(),
-        html.replace("<p>t</p>", r#"<p style="color: blue;">t</p>"#)
     );
 }
 
@@ -470,14 +456,19 @@ fn tailwind_v4_excerpt() {
         r#"<html style="--spacing: 0.25rem;--color-blue-500: oklch(62.3% 0.214 259.815);"><head></head><body><h1 class="font-bold" style="font-size: inherit;font-weight: 700;">T</h1><div class="flex p-4" style="display: flex;padding: calc(var(--spacing) * 4);"><strong hidden="" style="font-weight: bolder;display: none !important;">S</strong></div></body></html>"#
     );
 
-    let inliner = CssInliner::options().keep_at_rules(true).build();
+    let inliner = CssInliner::options()
+        .keep_uninlined_css(KeepUninlinedCss::AtRules)
+        .build();
     let inlined = inliner.inline(&html).unwrap();
     assert!(
-        inlined.starts_with(r#"<html style="--spacing: 0.25rem;--color-blue-500: oklch(62.3% 0.214 259.815);"><head><style>@layer theme, base, components, utilities; @layer utilities { @media (hover: hover) {
+        inlined.starts_with(r#"<html style="--spacing: 0.25rem;--color-blue-500: oklch(62.3% 0.214 259.815);"><head><style>@layer theme, base, components, utilities;
+@layer utilities {
+@media (hover: hover) {
     .hover\:text-blue-500:hover {
       color: var(--color-blue-500);
     }
-  } } </style></head>"#),
+  }
+}</style></head>"#),
         "{inlined}"
     );
 }
@@ -519,17 +510,21 @@ fn rules_inside_conditional_rules_are_not_inlined() {
 
 #[test]
 fn conditional_rules_declaring_layers_are_kept_verbatim() {
-    let inliner = CssInliner::options().keep_at_rules(true).build();
+    let inliner = CssInliner::options()
+        .keep_uninlined_css(KeepUninlinedCss::AtRules)
+        .build();
     let html = html!(
         "@media all { @layer b { p { color: blue } } } @layer a { p { color: red } } @layer b { p { color: green } }",
         "<p></p>"
     );
     assert_eq!(
         inliner.inline(&html).unwrap(),
-        r#"<html><head><style>@media all { @layer b { p { color: blue } } } </style></head><body><p style="color: red;"></p></body></html>"#
+        r#"<html><head><style>@media all { @layer b { p { color: blue } } }</style></head><body><p style="color: red;"></p></body></html>"#
     );
 
-    let inliner = CssInliner::options().remove_inlined_selectors(true).build();
+    let inliner = CssInliner::options()
+        .keep_uninlined_css(KeepUninlinedCss::All)
+        .build();
     let html = r#"<html><head><style>@media all { @layer b { } } @layer a { h1 { color: red; } h1:hover { color: blue; } }</style></head><body><h1></h1></body></html>"#;
     assert_eq!(
         inliner.inline(html).unwrap(),
@@ -540,32 +535,32 @@ fn conditional_rules_declaring_layers_are_kept_verbatim() {
 #[test_case(
     "@layer a { p { color: red } }",
     "@layer b { @media (min-width: 1px) { p { color: blue } } }",
-    "@layer b { @media (min-width: 1px) { p { color: blue } } }",
+    "@layer b {\n@media (min-width: 1px) { p { color: blue } }\n}",
     "red";
     "extra_css_layer_after_style_tag_layer"
 )]
 #[test_case(
     "@layer a { @media (min-width: 1px) { p { color: red } } }",
     "@layer a { p { color: blue } }",
-    "@layer a { @media (min-width: 1px) { p { color: red } } }",
+    "@layer a {\n@media (min-width: 1px) { p { color: red } }\n}",
     "blue";
     "extra_css_block_of_style_tag_layer"
 )]
-fn keep_at_rules_with_extra_css_layers(
+fn keep_uninlined_css_at_rules_with_extra_css_layers(
     style: &str,
     extra_css: &str,
     expected_at_rules: &str,
     expected_color: &str,
 ) {
     let inliner = CssInliner::options()
-        .keep_at_rules(true)
+        .keep_uninlined_css(KeepUninlinedCss::AtRules)
         .extra_css(Some(extra_css.into()))
         .build();
     let html = html!(style, "<p>t</p>");
     assert_eq!(
         inliner.inline(&html).unwrap(),
         format!(
-            r#"<html><head><style>{expected_at_rules} </style></head><body><p style="color: {expected_color};">t</p></body></html>"#
+            r#"<html><head><style>{expected_at_rules}</style></head><body><p style="color: {expected_color};">t</p></body></html>"#
         )
     );
 }

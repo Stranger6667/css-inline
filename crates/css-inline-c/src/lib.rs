@@ -26,8 +26,6 @@ pub enum CssResult {
     InvalidCacheSize,
     /// Invalid media_type parameter.
     InvalidMediaType,
-    /// Option that is not supported for fragment inlining.
-    UnsupportedFragmentOption,
     /// Stylesheet cache passed to a one-shot function; it is only supported by css_inliner_new.
     CacheRequiresInliner,
     /// Unknown template syntax name, or template delimiters that are NULL or not UTF-8.
@@ -37,21 +35,14 @@ pub enum CssResult {
     /// Unknown name for which CSS that was not inlined stays in the output, or a name that is not
     /// UTF-8.
     InvalidKeepUninlinedCss,
-    /// A deprecated option conflicts with css_inliner_options_set_style_tags(),
-    /// css_inliner_options_set_link_tags() or css_inliner_options_set_keep_uninlined_css(), or
-    /// css_inliner_options_set_keep_link_tags() needs css_inliner_options_set_link_tags().
-    ConflictingOptions,
 }
 
 impl From<InlineError> for CssResult {
-    #[allow(deprecated)]
     fn from(value: InlineError) -> Self {
         match value {
             InlineError::Io(_) => CssResult::IoError,
             InlineError::Network { .. } => CssResult::RemoteStylesheetNotAvailable,
             InlineError::MissingStylesheet { .. } => CssResult::MissingStylesheet,
-            InlineError::UnsupportedFragmentOption => CssResult::UnsupportedFragmentOption,
-            InlineError::ConflictingOptions { .. } => CssResult::ConflictingOptions,
             _ => unreachable!("every `InlineError` variant has a result code"),
         }
     }
@@ -61,24 +52,15 @@ impl From<InlineError> for CssResult {
 /// Create with css_inliner_options_new, change with the css_inliner_options_set_* functions
 /// and release with css_inliner_options_free.
 pub struct CssInlinerOptions {
-    inline_style_tags: Option<bool>,
-    keep_style_tags: Option<bool>,
-    keep_link_tags: Option<bool>,
-    keep_at_rules: Option<bool>,
-    load_remote_stylesheets: Option<bool>,
     cache_size: Option<NonZeroUsize>,
     base_url: Option<Url>,
     extra_css: Option<String>,
     preallocate_node_capacity: usize,
     minify_css: bool,
-    remove_inlined_selectors: Option<bool>,
     css_to_attributes: bool,
-    apply_width_attributes: bool,
-    apply_height_attributes: bool,
     resolve_css_variables: bool,
     media_type: Option<String>,
     keep_classes: bool,
-    remove_unused_at_rules: Option<bool>,
     keep_ids: bool,
     keep_important: bool,
     rewrite_urls_against: Option<Url>,
@@ -89,7 +71,6 @@ pub struct CssInlinerOptions {
 }
 
 impl CssInlinerOptions {
-    #[allow(deprecated)]
     fn inline_options(&self) -> InlineOptions<'static> {
         let mut options = InlineOptions::default()
             .minify_css(self.minify_css)
@@ -98,8 +79,6 @@ impl CssInlinerOptions {
             .extra_css(self.extra_css.clone().map(Cow::Owned))
             .preallocate_node_capacity(self.preallocate_node_capacity)
             .css_to_attributes(self.css_to_attributes)
-            .apply_width_attributes(self.apply_width_attributes)
-            .apply_height_attributes(self.apply_height_attributes)
             .resolve_css_variables(self.resolve_css_variables)
             .keep_classes(self.keep_classes)
             .keep_ids(self.keep_ids)
@@ -107,27 +86,6 @@ impl CssInlinerOptions {
             .rewrite_urls_against(self.rewrite_urls_against.clone())
             .media_type(self.media_type.clone().map(Cow::Owned))
             .template_syntax(self.template_syntax.iter().cloned());
-        if let Some(enabled) = self.inline_style_tags {
-            options = options.inline_style_tags(enabled);
-        }
-        if let Some(enabled) = self.keep_style_tags {
-            options = options.keep_style_tags(enabled);
-        }
-        if let Some(enabled) = self.keep_link_tags {
-            options = options.keep_link_tags(enabled);
-        }
-        if let Some(enabled) = self.keep_at_rules {
-            options = options.keep_at_rules(enabled);
-        }
-        if let Some(enabled) = self.load_remote_stylesheets {
-            options = options.load_remote_stylesheets(enabled);
-        }
-        if let Some(enabled) = self.remove_inlined_selectors {
-            options = options.remove_inlined_selectors(enabled);
-        }
-        if let Some(enabled) = self.remove_unused_at_rules {
-            options = options.remove_unused_at_rules(enabled);
-        }
         if let Some(handling) = self.style_tags {
             options = options.style_tags(handling);
         }
@@ -147,24 +105,15 @@ impl CssInlinerOptions {
 #[unsafe(no_mangle)]
 pub extern "C" fn css_inliner_options_new() -> *mut CssInlinerOptions {
     Box::into_raw(Box::new(CssInlinerOptions {
-        inline_style_tags: None,
-        keep_style_tags: None,
-        keep_link_tags: None,
-        keep_at_rules: None,
-        load_remote_stylesheets: None,
         cache_size: None,
         base_url: None,
         extra_css: None,
         preallocate_node_capacity: 32,
         minify_css: false,
-        remove_inlined_selectors: None,
         css_to_attributes: false,
-        apply_width_attributes: false,
-        apply_height_attributes: false,
         resolve_css_variables: false,
         media_type: None,
         keep_classes: true,
-        remove_unused_at_rules: None,
         keep_ids: true,
         keep_important: true,
         rewrite_urls_against: None,
@@ -211,66 +160,6 @@ unsafe fn optional_url(value: *const c_char) -> Result<Option<Url>, CssResult> {
         Ok(None) => Ok(None),
         Err(_) => Err(CssResult::InvalidUrl),
     }
-}
-
-/// @brief Whether to inline CSS from "style" tags.
-/// @deprecated Use css_inliner_options_set_style_tags(): `"inline"` for true, `"remove"` or `"keep"` for false; set both css_inliner_options_set_link_tags() and css_inliner_options_set_keep_uninlined_css(), their defaults change in 1.0.
-/// @return CSS_RESULT_NULL_OPTIONS if @p options is NULL.
-#[allow(clippy::missing_safety_doc)]
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn css_inliner_options_set_inline_style_tags(
-    options: *mut CssInlinerOptions,
-    value: bool,
-) -> CssResult {
-    set_option!(options, inline_style_tags, Some(value))
-}
-
-/// @brief Keep "style" tags after inlining.
-/// @deprecated Use css_inliner_options_set_style_tags() with `"keep"` without inlining, or css_inliner_options_set_keep_uninlined_css() with `"all"` with it (`"used"` with css_inliner_options_set_remove_unused_at_rules()); set both css_inliner_options_set_link_tags() and css_inliner_options_set_keep_uninlined_css(), their defaults change in 1.0.
-/// @return CSS_RESULT_NULL_OPTIONS if @p options is NULL.
-#[allow(clippy::missing_safety_doc)]
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn css_inliner_options_set_keep_style_tags(
-    options: *mut CssInlinerOptions,
-    value: bool,
-) -> CssResult {
-    set_option!(options, keep_style_tags, Some(value))
-}
-
-/// @brief Keep "link" tags after inlining.
-/// @deprecated Use css_inliner_options_set_link_tags(): `"keep"` keeps the tag without loading the stylesheet, `"inline"` loads it and removes the tag; set both css_inliner_options_set_link_tags() and css_inliner_options_set_keep_uninlined_css(), their defaults change in 1.0.
-/// @return CSS_RESULT_NULL_OPTIONS if @p options is NULL.
-#[allow(clippy::missing_safety_doc)]
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn css_inliner_options_set_keep_link_tags(
-    options: *mut CssInlinerOptions,
-    value: bool,
-) -> CssResult {
-    set_option!(options, keep_link_tags, Some(value))
-}
-
-/// @brief Keep "at-rules" after inlining.
-/// @deprecated Use css_inliner_options_set_keep_uninlined_css() with `"at_rules"` (`"used_at_rules"` with css_inliner_options_set_remove_unused_at_rules()); set both css_inliner_options_set_link_tags() and css_inliner_options_set_keep_uninlined_css(), their defaults change in 1.0.
-/// @return CSS_RESULT_NULL_OPTIONS if @p options is NULL.
-#[allow(clippy::missing_safety_doc)]
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn css_inliner_options_set_keep_at_rules(
-    options: *mut CssInlinerOptions,
-    value: bool,
-) -> CssResult {
-    set_option!(options, keep_at_rules, Some(value))
-}
-
-/// @brief Whether remote stylesheets should be loaded or not.
-/// @deprecated Use css_inliner_options_set_link_tags(): `"inline"` for true, `"remove"` or `"keep"` for false; set both css_inliner_options_set_link_tags() and css_inliner_options_set_keep_uninlined_css(), their defaults change in 1.0.
-/// @return CSS_RESULT_NULL_OPTIONS if @p options is NULL.
-#[allow(clippy::missing_safety_doc)]
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn css_inliner_options_set_load_remote_stylesheets(
-    options: *mut CssInlinerOptions,
-    value: bool,
-) -> CssResult {
-    set_option!(options, load_remote_stylesheets, Some(value))
 }
 
 /// @brief Cache up to @p size external stylesheets. Only supported by css_inliner_new.
@@ -342,18 +231,6 @@ pub unsafe extern "C" fn css_inliner_options_set_minify_css(
     set_option!(options, minify_css, value)
 }
 
-/// @brief Remove selectors that were successfully inlined from inline `<style>` blocks.
-/// @deprecated Use css_inliner_options_set_keep_uninlined_css() with `"all"` (`"used"` with css_inliner_options_set_remove_unused_at_rules()); set both css_inliner_options_set_link_tags() and css_inliner_options_set_keep_uninlined_css(), their defaults change in 1.0.
-/// @return CSS_RESULT_NULL_OPTIONS if @p options is NULL.
-#[allow(clippy::missing_safety_doc)]
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn css_inliner_options_set_remove_inlined_selectors(
-    options: *mut CssInlinerOptions,
-    value: bool,
-) -> CssResult {
-    set_option!(options, remove_inlined_selectors, Some(value))
-}
-
 /// @brief Add HTML attributes that repeat inlined CSS, such as `bgcolor` and `align`, for email
 /// clients that ignore it.
 /// @return CSS_RESULT_NULL_OPTIONS if @p options is NULL.
@@ -364,30 +241,6 @@ pub unsafe extern "C" fn css_inliner_options_set_css_to_attributes(
     value: bool,
 ) -> CssResult {
     set_option!(options, css_to_attributes, value)
-}
-
-/// @brief Apply `width` HTML attributes from CSS `width` properties on supported elements.
-/// @deprecated Use css_inliner_options_set_css_to_attributes().
-/// @return CSS_RESULT_NULL_OPTIONS if @p options is NULL.
-#[allow(clippy::missing_safety_doc)]
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn css_inliner_options_set_apply_width_attributes(
-    options: *mut CssInlinerOptions,
-    value: bool,
-) -> CssResult {
-    set_option!(options, apply_width_attributes, value)
-}
-
-/// @brief Apply `height` HTML attributes from CSS `height` properties on supported elements.
-/// @deprecated Use css_inliner_options_set_css_to_attributes().
-/// @return CSS_RESULT_NULL_OPTIONS if @p options is NULL.
-#[allow(clippy::missing_safety_doc)]
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn css_inliner_options_set_apply_height_attributes(
-    options: *mut CssInlinerOptions,
-    value: bool,
-) -> CssResult {
-    set_option!(options, apply_height_attributes, value)
 }
 
 /// @brief Substitute `var()` references with the values of the custom properties they refer to
@@ -427,18 +280,6 @@ pub unsafe extern "C" fn css_inliner_options_set_keep_classes(
     value: bool,
 ) -> CssResult {
     set_option!(options, keep_classes, value)
-}
-
-/// @brief Remove rules that match no element from the conditional at-rules (`@media`, `@supports`, ...) kept in the output.
-/// @deprecated Use css_inliner_options_set_keep_uninlined_css() with `"used_at_rules"` or `"used"`; set both css_inliner_options_set_link_tags() and css_inliner_options_set_keep_uninlined_css(), their defaults change in 1.0.
-/// @return CSS_RESULT_NULL_OPTIONS if @p options is NULL.
-#[allow(clippy::missing_safety_doc)]
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn css_inliner_options_set_remove_unused_at_rules(
-    options: *mut CssInlinerOptions,
-    value: bool,
-) -> CssResult {
-    set_option!(options, remove_unused_at_rules, Some(value))
 }
 
 /// @brief Keep `id` attributes in the output.

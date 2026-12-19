@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+### Removed
+
+- **BREAKING**: `InlineOptions::apply_width_attributes` and `InlineOptions::apply_height_attributes`. Use `InlineOptions::css_to_attributes`.
+- **BREAKING**: `InlineOptions::inline_style_tags` and `InlineOptions::keep_style_tags`. Use `InlineOptions::style_tags`, or `InlineOptions::keep_uninlined_css` with `KeepUninlinedCss::All` to keep the rules that were not inlined.
+- **BREAKING**: `InlineOptions::remove_inlined_selectors`. Use `InlineOptions::keep_uninlined_css`.
+- **BREAKING**: `InlineOptions::load_remote_stylesheets` and `InlineOptions::keep_link_tags`. Use `InlineOptions::link_tags`.
+- **BREAKING**: `InlineOptions::keep_at_rules` and `InlineOptions::remove_unused_at_rules`. Use `InlineOptions::keep_uninlined_css`.
+- **BREAKING**: `InlineError::UnsupportedFragmentOption` and `InlineError::ConflictingOptions`.
+- **BREAKING**: `CSSInliner` alias. Use `CssInliner`.
+- **BREAKING**: `--apply-width-attributes` and `--apply-height-attributes` CLI options. Use `--css-to-attributes`.
+- **BREAKING**: `--inline-style-tags` and `--keep-style-tags` CLI options. Use `--style-tags`, or `--keep-uninlined-css=all` to keep the rules that were not inlined.
+- **BREAKING**: `--remove-inlined-selectors` CLI option. Use `--keep-uninlined-css`.
+- **BREAKING**: `--load-remote-stylesheets` and `--keep-link-tags` CLI options. Use `--link-tags`.
+- **BREAKING**: `--keep-at-rules` and `--remove-unused-at-rules` CLI options. Use `--keep-uninlined-css`.
+- Warnings on stderr for deprecated CLI options and for output that depends on the `--keep-uninlined-css` and `--link-tags` defaults.
+
 ## [0.29.1] - 2026-12-19
 
 ### Fixed

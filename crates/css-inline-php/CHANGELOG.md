@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Removed
+
+- **BREAKING**: `applyWidthAttributes` and `applyHeightAttributes` parameters. Use `cssToAttributes`.
+- **BREAKING**: `inlineStyleTags` and `keepStyleTags` parameters. Use `styleTags`, or `keepUninlinedCss: 'all'` to keep the rules that were not inlined.
+- **BREAKING**: `removeInlinedSelectors` parameter. Use `keepUninlinedCss: 'all'`.
+- **BREAKING**: `loadRemoteStylesheets` and `keepLinkTags` parameters. Use `linkTags`.
+- **BREAKING**: `keepAtRules` and `removeUnusedAtRules` parameters. Use `keepUninlinedCss`.
+- **BREAKING**: `CssInline\UnsupportedFragmentOptionError` exception.
+
 ## [0.29.1] - 2026-12-19
 
 ### Fixed
