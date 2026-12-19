@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Template code in `<style>` tags, and CSS after a comment in an `<svg>` `<style>`, lost with `keepUninlinedCss` other than `"none"`.
+
 ## [0.29.0] - 2026-12-19
 
 ### Added

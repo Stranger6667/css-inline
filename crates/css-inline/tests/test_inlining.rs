@@ -5396,6 +5396,97 @@ fn template_code_kept_style_tags(remove_inlined_selectors: bool, body: &str, exp
     assert_eq!(inlined, html!(expected));
 }
 
+#[test_case(KeepUninlinedCss::All, "<style>{{ css }}</style>", "<p>x</p>"; "template code only")]
+#[test_case(KeepUninlinedCss::All, "<style>a:hover{color:blue}{{ css }}</style>", "<p>x</p>"; "template code after a kept rule")]
+#[test_case(KeepUninlinedCss::AtRules, "<style>@media print{p{color:red}}{{ css }}</style>", "<p>x</p>"; "template code after a kept at-rule")]
+#[test_case(KeepUninlinedCss::UsedAtRules, "<style>{% if dark %}p{color:red}{% endif %}</style>", r#"<p style="color: red;">x</p>"#; "template code around inlined rules")]
+#[test_case(KeepUninlinedCss::Used, "<style><% if dark %>p{color:red}<% end %></style>", "<p>x</p>"; "template code in a selector")]
+#[test_case(KeepUninlinedCss::AtRules, "<svg><style>.a{color:red}{{ x }}</style></svg>", "<p>x</p>"; "svg style")]
+fn keep_uninlined_css_keeps_style_tags_with_template_code_as_written(
+    kept: KeepUninlinedCss,
+    style: &str,
+    body: &str,
+) {
+    let inlined = templates()
+        .keep_uninlined_css(kept)
+        .build()
+        .inline(&format!(
+            "<html><head></head><body>{style}<p>x</p></body></html>"
+        ))
+        .unwrap();
+    assert_eq!(
+        inlined,
+        format!("<html><head></head><body>{style}{body}</body></html>")
+    );
+}
+
+#[test_case(templates(), KeepUninlinedCss::All, "p{color:{{ brand }}}", r#"<p style="color: {{ brand }};">x</p>"#; "template code in an inlined value")]
+#[test_case(CssInliner::options(), KeepUninlinedCss::All, "{{ css }}", "<p>x</p>"; "without template syntax")]
+#[test_case(templates(), KeepUninlinedCss::None, "{{ css }}", "<p>x</p>"; "none")]
+#[test_case(CssInliner::options().template_syntax([TemplateSyntax::custom("{", "}")]), KeepUninlinedCss::All, "p{color:red}", r#"<p style="color: red;">x</p>"#; "delimiters around declarations")]
+fn keep_uninlined_css_removes_style_tags_with_template_code_inlined_or_unlisted(
+    options: InlineOptions<'static>,
+    kept: KeepUninlinedCss,
+    css: &str,
+    body: &str,
+) {
+    let inlined = options
+        .keep_uninlined_css(kept)
+        .build()
+        .inline(&format!(
+            "<html><head><style>{css}</style></head><body><p>x</p></body></html>"
+        ))
+        .unwrap();
+    assert_eq!(
+        inlined,
+        format!("<html><head></head><body>{body}</body></html>")
+    );
+}
+
+#[test_case(
+    KeepUninlinedCss::All,
+    "circle{fill:red}<!-- c -->rect{fill:blue}",
+    r#"<style><!-- c -->rect{fill:blue}</style><circle style="fill: red;"></circle>"#;
+    "rule after the comment"
+)]
+#[test_case(
+    KeepUninlinedCss::AtRules,
+    "circle{fill:red}<!-- c -->@media print{rect{fill:blue}}",
+    r#"<style><!-- c -->@media print{rect{fill:blue}}</style><circle style="fill: red;"></circle>"#;
+    "at-rule after the comment"
+)]
+#[test_case(
+    KeepUninlinedCss::All,
+    "circle:hover{fill:red}<!-- c -->rect{fill:blue}",
+    "<style>circle:hover { fill: red; }<!-- c -->rect{fill:blue}</style><circle></circle>";
+    "kept rule before the comment"
+)]
+#[test_case(
+    KeepUninlinedCss::AtRules,
+    "<!-- c -->@media print{rect{fill:blue}}",
+    "<style><!-- c -->@media print{rect{fill:blue}}</style><circle></circle>";
+    "comment first"
+)]
+#[test_case(
+    KeepUninlinedCss::All,
+    "circle{fill:red}<!-- c --> ",
+    r#"<circle style="fill: red;"></circle>"#;
+    "nothing after the comment"
+)]
+#[test_case(KeepUninlinedCss::All, "<!-- c -->", "<circle></circle>"; "comment only")]
+fn keep_uninlined_css_keeps_svg_style_content_after_a_comment(
+    kept: KeepUninlinedCss,
+    css: &str,
+    expected: &str,
+) {
+    let inlined = CssInliner::options()
+        .keep_uninlined_css(kept)
+        .build()
+        .inline_fragment(&format!("<svg><style>{css}</style><circle/></svg>"), "")
+        .unwrap();
+    assert_eq!(inlined, format!("<svg>{expected}</svg>"));
+}
+
 #[test]
 fn template_code_is_parsed_as_html_by_default() {
     let html = html!(

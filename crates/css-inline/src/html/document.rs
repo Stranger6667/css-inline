@@ -197,6 +197,54 @@ impl<'i> Document<'i> {
         })
     }
 
+    /// `style` nodes whose CSS is not collected, as they start with another node, such as a
+    /// comment inside `<svg>`.
+    pub(crate) fn uncollected_styles(&self) -> Vec<NodeId> {
+        self.styles
+            .iter()
+            .copied()
+            .filter(|node_id| {
+                self[*node_id].first_child.is_some_and(|first| {
+                    !matches!(
+                        self[first].data,
+                        NodeData::Text { .. } | NodeData::Template { .. }
+                    )
+                }) && self.has_uncollected_css(*node_id)
+            })
+            .collect()
+    }
+
+    /// Whether a `style` node has CSS that is not collected: text after another node, such as a
+    /// comment inside `<svg>`, or anything when it starts with such a node.
+    pub(crate) fn has_uncollected_css(&self, node: NodeId) -> bool {
+        let Some(first) = self[node].first_child else {
+            return false;
+        };
+        let starts_with_text = matches!(
+            self[first].data,
+            NodeData::Text { .. } | NodeData::Template { .. }
+        );
+        let mut has_template = false;
+        let mut has_text = false;
+        let mut next = Some(first);
+        while let Some(id) = next {
+            match &self[id].data {
+                NodeData::Template { .. } => has_template = true,
+                NodeData::Text { text } if id != first || !starts_with_text => {
+                    has_text |= !text.as_str(self.text_input()).trim().is_empty();
+                }
+                _ => {}
+            }
+            next = self[id].next_sibling;
+        }
+        // Text joined with template code is collected whole.
+        if starts_with_text {
+            has_text && !has_template
+        } else {
+            has_text || has_template
+        }
+    }
+
     /// Whether this `style` node has `data-css-inline="keep"`.
     pub(crate) fn is_marked_keep(&self, node: NodeId) -> bool {
         self[node]

@@ -628,12 +628,59 @@ fn head_leftovers<'i>(
     (!imports.is_empty()).then(|| imports.join("\n"))
 }
 
+/// Keep `<style>` tags with template code between their rules as written: the code may wrap
+/// rules that are inlined, and rewriting the tag would separate them.
+fn keep_style_tags_with_template_code(
+    state: &SelectorCleanupState<'_>,
+    document: &mut Document<'_>,
+    delimiters: &TemplateDelimiters,
+    source: &str,
+    declarations: &[parser::Declaration<'_>],
+    spans: &[Span<'_>],
+) {
+    let source_start = source.as_ptr() as usize;
+    for chunk in &state.chunks {
+        let Some(node_id) = chunk.style_node.filter(|_| chunk.keeps_rules) else {
+            continue;
+        };
+        let blocks = delimiters.blocks_in(&source[chunk.range.clone()]);
+        if blocks.is_empty() {
+            continue;
+        }
+        // Code inside a declaration value or a kept `@`-rule stays with it. A block holding
+        // one is CSS read as template code, as with `{` `}` delimiters.
+        let covered: Vec<Range<usize>> = declarations
+            .iter()
+            .map(|(_, value)| {
+                let start = (value.as_ptr() as usize).wrapping_sub(source_start);
+                start..start.saturating_add(value.len())
+            })
+            .chain(spans.iter().filter_map(|span| match span {
+                Span::AtRule { range, .. } => Some(range.clone()),
+                _ => None,
+            }))
+            .filter(|range| chunk.range.contains(&range.start))
+            .collect();
+        let between_rules = blocks.iter().any(|block| {
+            let start = chunk.range.start.saturating_add(block.start);
+            let end = chunk.range.start.saturating_add(block.end);
+            !covered
+                .iter()
+                .any(|range| range.start < end && start < range.end)
+        });
+        if between_rules {
+            document.keep_stylesheet(node_id);
+        }
+    }
+}
+
 /// Rewrite the `<style>` blocks to what remains after inlining.
 fn apply_selector_cleanup<'i>(
     state: &SelectorCleanupState<'i>,
     leftovers: Vec<Vec<(usize, String)>>,
     document: &mut Document<'_>,
     requested_keep_style_tags: bool,
+    keeps_uninlined_css: bool,
     kept: &KeptCss<'_, 'i>,
     spans: &[Span<'i>],
 ) {
@@ -641,11 +688,11 @@ fn apply_selector_cleanup<'i>(
         let Some(node_id) = chunk.style_node.filter(|_| chunk.keeps_rules) else {
             continue;
         };
-        if document.is_marked_keep(node_id) {
+        if document.is_marked_keep(node_id) || document.is_kept_stylesheet(node_id) {
             continue;
         }
         let rules = kept.render(spans, &chunk.range, 0, items, "\n");
-        if rules.is_empty() {
+        if rules.is_empty() && !(keeps_uninlined_css && document.has_uncollected_css(node_id)) {
             handle_empty_remainder(document, chunk, requested_keep_style_tags);
             continue;
         }
@@ -2043,11 +2090,27 @@ impl<'a> CssInliner<'a> {
                 }
             }
             if let Some(state) = selector_cleanup_state.as_ref() {
+                if self.settings.keep_uninlined_css.is_some() && rewrite_styles {
+                    for node_id in document.uncollected_styles() {
+                        document.keep_stylesheet(node_id);
+                    }
+                    if let Some(delimiters) = &self.template_delimiters {
+                        keep_style_tags_with_template_code(
+                            state,
+                            &mut document,
+                            delimiters,
+                            &raw_styles,
+                            &declarations,
+                            &spans,
+                        );
+                    }
+                }
                 apply_selector_cleanup(
                     state,
                     leftovers,
                     &mut document,
                     self.settings.keep_style_tags,
+                    self.settings.keep_uninlined_css.is_some(),
                     &kept,
                     &spans,
                 );
