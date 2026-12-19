@@ -235,7 +235,7 @@ pub(crate) fn serialize_to<'a, W: Write>(
     keep_style_tags: bool,
     keep_link_tags: bool,
     minify_css: bool,
-    at_rules: Option<&String>,
+    head_style: Option<&HeadStyle>,
     mode: InliningMode,
     attributes: AttributeConversions,
     keep_classes: bool,
@@ -250,7 +250,7 @@ pub(crate) fn serialize_to<'a, W: Write>(
         keep_style_tags,
         keep_link_tags,
         minify_css,
-        at_rules,
+        head_style,
         mode,
         attributes,
         keep_classes,
@@ -295,6 +295,15 @@ pub(crate) fn serialize_to<'a, W: Write>(
     }
 }
 
+/// A new `<style>` tag in `<head>`.
+#[derive(Debug)]
+pub(crate) enum HeadStyle {
+    /// Written as the first child of `<head>`.
+    First(String),
+    /// Written as the last child of `<head>`.
+    Last(String),
+}
+
 /// Intermediary structure for serializing an HTML document.
 #[allow(clippy::struct_excessive_bools)]
 struct Sink<'a> {
@@ -303,7 +312,7 @@ struct Sink<'a> {
     keep_style_tags: bool,
     keep_link_tags: bool,
     minify_css: bool,
-    at_rules: Option<&'a String>,
+    head_style: Option<&'a HeadStyle>,
     inlining_mode: InliningMode,
     attributes: AttributeConversions,
     keep_classes: bool,
@@ -318,7 +327,7 @@ impl<'a> Sink<'a> {
         keep_style_tags: bool,
         keep_link_tags: bool,
         minify_css: bool,
-        at_rules: Option<&'a String>,
+        head_style: Option<&'a HeadStyle>,
         inlining_mode: InliningMode,
         attributes: AttributeConversions,
         keep_classes: bool,
@@ -330,7 +339,7 @@ impl<'a> Sink<'a> {
             keep_style_tags,
             keep_link_tags,
             minify_css,
-            at_rules,
+            head_style,
             inlining_mode,
             attributes,
             keep_classes,
@@ -374,6 +383,11 @@ impl<'a> Sink<'a> {
                     return Ok(());
                 };
                 if let NodeData::Element { element, .. } = &self.document[node].data {
+                    if element.name.local == local_name!("head") {
+                        if let Some(HeadStyle::Last(css)) = self.head_style {
+                            serializer.write_at_rules_style(css)?;
+                        }
+                    }
                     serializer.end_elem(&element.name)?;
                 }
                 node
@@ -416,9 +430,9 @@ impl<'a> Sink<'a> {
                 )?;
 
                 if element.name.local == local_name!("head") {
-                    if let Some(at_rules) = &self.at_rules {
-                        if !at_rules.is_empty() {
-                            serializer.write_at_rules_style(at_rules)?;
+                    if let Some(HeadStyle::First(css)) = self.head_style {
+                        if !css.is_empty() {
+                            serializer.write_at_rules_style(css)?;
                         }
                     }
                 }
@@ -1814,7 +1828,7 @@ mod tests {
     use crate::html::{CssVariables, DocumentStyleMap, InliningMode};
     use test_case::test_case;
 
-    use super::{AttributeConversions, Document};
+    use super::{AttributeConversions, Document, HeadStyle};
 
     fn serialize_body(body: &str) -> String {
         let html = format!("<html><head></head><body>{body}</body></html>");
@@ -2076,9 +2090,9 @@ mod tests {
             false,
             false,
             false,
-            Some(&String::from(
+            Some(&HeadStyle::First(String::from(
                 "@media (max-width: 600px) { h1 { font-size: 18px; } }",
-            )),
+            ))),
             InliningMode::Document,
             AttributeConversions::default(),
             true,

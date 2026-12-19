@@ -5852,3 +5852,199 @@ fn leftover_css_drops_rules_matching_ignored_elements(leftover: LeftoverCss) {
         r#"<html><head></head><body><h1 data-css-inline="ignore">a</h1></body></html>"#
     );
 }
+
+struct Stylesheets(Vec<(&'static str, &'static str)>);
+
+impl StylesheetResolver for Stylesheets {
+    fn retrieve(&self, location: &str) -> css_inline::Result<String> {
+        Ok(self
+            .0
+            .iter()
+            .find(|(href, _)| *href == location)
+            .map_or("", |(_, css)| css)
+            .to_string())
+    }
+}
+
+fn with_leftover_stylesheets(
+    leftover: LeftoverCss,
+    links: &[(&'static str, &'static str)],
+    extra_css: &str,
+    body: &str,
+) -> String {
+    let head: String = links
+        .iter()
+        .map(|(href, _)| format!(r#"<link rel="stylesheet" href="{href}">"#))
+        .collect();
+    CssInliner::options()
+        .leftover_css(leftover)
+        .resolver(Arc::new(Stylesheets(links.to_vec())))
+        .extra_css(extra_css.to_string())
+        .build()
+        .inline(&format!(
+            "<html><head><style>@media print {{ p {{ color: red; }} }}</style>{head}</head><body>{body}</body></html>"
+        ))
+        .unwrap()
+}
+
+#[test_case(LeftoverCss::None, ""; "none")]
+#[test_case(LeftoverCss::AtRules, "<style>@media (max-width: 600px) { h1 { font-size: 10px; } }</style>"; "at rules")]
+#[test_case(LeftoverCss::NonInlinable, "<style>a:hover { color: red; }\n@media (max-width: 600px) { h1 { font-size: 10px; } }</style>"; "non inlinable")]
+#[test_case(LeftoverCss::All, "<style>a:hover { color: red; }\n.unused { margin: 0; }\n@media (max-width: 600px) { h1 { font-size: 10px; } }</style>"; "all")]
+fn leftover_css_of_links_and_extra_css_goes_to_the_end_of_head(leftover: LeftoverCss, block: &str) {
+    let style = if leftover == LeftoverCss::None {
+        ""
+    } else {
+        "<style>@media print { p { color: red; } }</style>"
+    };
+    let expected =
+        format!("<html><head>{style}{block}</head><body>{LEFTOVER_INLINED_BODY}</body></html>");
+    assert_eq!(
+        with_leftover_stylesheets(leftover, &[("a.css", LEFTOVER_CSS)], "", LEFTOVER_BODY),
+        expected
+    );
+    assert_eq!(
+        with_leftover_stylesheets(leftover, &[], LEFTOVER_CSS, LEFTOVER_BODY),
+        expected
+    );
+}
+
+#[test]
+fn leftover_css_of_links_and_extra_css_in_application_order() {
+    assert_eq!(
+        with_leftover_stylesheets(
+            LeftoverCss::AtRules,
+            &[
+                ("b.css", "@font-face { font-family: b; }"),
+                ("a.css", "@font-face { font-family: a; }"),
+                ("b.css", "@font-face { font-family: b; }"),
+            ],
+            "@font-face { font-family: c; }",
+            "<p>a</p>"
+        ),
+        "<html><head><style>@media print { p { color: red; } }</style><style>@font-face { font-family: a; }\n@font-face { font-family: b; }\n@font-face { font-family: c; }</style></head><body><p>a</p></body></html>"
+    );
+}
+
+#[test_case(
+    "@font-face { font-family: a; } @import url(\"x.css\");",
+    "@import url(\"y.css\"); @media print { p { color: blue; } }",
+    "@import url(\"x.css\");\n@import url(\"y.css\");\n@font-face { font-family: a; }\n@media print { p { color: blue; } }";
+    "import after other rules"
+)]
+#[test_case(
+    "@font-face { font-family: a; }",
+    "@layer x; @import url(\"x.css\"); @layer y; @layer x { @font-face { font-family: x; } } @layer y { @font-face { font-family: y; } }",
+    "@layer x;\n@import url(\"x.css\");\n@font-face { font-family: a; }\n@layer y;\n@layer x {\n@font-face { font-family: x; }\n}\n@layer y {\n@font-face { font-family: y; }\n}";
+    "layer statements before and after an import"
+)]
+#[test_case(
+    "@font-face { font-family: a; }",
+    "@layer x { p { color: blue; } } @import url(\"x.css\"); @layer x { @font-face { font-family: x; } }",
+    "@layer x;\n@import url(\"x.css\");\n@font-face { font-family: a; }\n@layer x {\n@font-face { font-family: x; }\n}";
+    "emptied layer block before an import"
+)]
+#[test_case(
+    "@font-face { font-family: a; }",
+    "@layer x { @font-face { font-family: x; } } @import url(\"x.css\");",
+    "@import url(\"x.css\");\n@font-face { font-family: a; }\n@layer x {\n@font-face { font-family: x; }\n}";
+    "layer block before an import"
+)]
+fn leftover_css_imports_go_first(link: &'static str, extra_css: &str, block: &str) {
+    let inlined = with_leftover_stylesheets(
+        LeftoverCss::AtRules,
+        &[("a.css", link)],
+        extra_css,
+        "<p>a</p>",
+    );
+    assert_eq!(
+        inlined.split("<body>").next().unwrap(),
+        format!("<html><head><style>@media print {{ p {{ color: red; }} }}</style><style>{block}</style></head>")
+    );
+}
+
+#[test_case("@charset \"utf-8\"; @font-face { font-family: a; }", Some("@font-face { font-family: a; }"); "charset")]
+#[test_case("@media (max-width: 600px) { /* a */ @supports (display: grid) { } }", None; "nested empty conditional rules")]
+#[test_case("@media print { p { color: blue; } } /* a */ @font-face { font-family: a; } /* b */", Some("@media print { p { color: blue; } }\n@font-face { font-family: a; }"); "comments between rules")]
+#[test_case("h1 { color: blue; } a:hover { color: red; }", None; "only plain rules")]
+fn leftover_css_extra_css_text(css: &str, kept: Option<&str>) {
+    let block = kept.map_or(String::new(), |kept| format!("<style>{kept}</style>"));
+    let inlined = with_leftover_stylesheets(LeftoverCss::AtRules, &[], css, "<p>a</p>");
+    assert_eq!(
+        inlined.split("<body>").next().unwrap(),
+        format!("<html><head><style>@media print {{ p {{ color: red; }} }}</style>{block}</head>")
+    );
+}
+
+#[test]
+fn leftover_css_of_links_rewrites_urls() {
+    let inlined = CssInliner::options()
+        .leftover_css(LeftoverCss::AtRules)
+        .resolver(Arc::new(Stylesheets(vec![(
+            "a.css",
+            "@import url(\"x.css\"); @font-face { src: url(\"f.woff\"); }",
+        )])))
+        .rewrite_urls_against(Url::parse("https://example.com/css/").unwrap())
+        .build()
+        .inline(r#"<html><head><link rel="stylesheet" href="a.css"></head><body></body></html>"#)
+        .unwrap();
+    assert_eq!(
+        inlined,
+        "<html><head><style>@import url(\"https://example.com/css/x.css\");\n@font-face { src: url(\"https://example.com/css/f.woff\"); }</style></head><body></body></html>"
+    );
+}
+
+#[test_case(LeftoverCss::None, ""; "none")]
+#[test_case(LeftoverCss::AtRules, r#"<link rel="stylesheet" media="print" href="print.css">"#; "at rules")]
+fn leftover_css_with_link_tags_for_other_media(leftover: LeftoverCss, head: &str) {
+    assert_eq!(
+        with_leftover_css(
+            leftover,
+            r#"<link rel="stylesheet" media="print" href="print.css">"#,
+            "<h1>a</h1>"
+        ),
+        format!("<html><head>{head}</head><body><h1>a</h1></body></html>")
+    );
+}
+
+#[test]
+fn leftover_css_does_not_change_link_tags_kept_as_written() {
+    let inlined = CssInliner::options()
+        .leftover_css(LeftoverCss::All)
+        .link_tags(TagHandling::InlineKeep)
+        .resolver(Arc::new(Stylesheets(vec![("a.css", LEFTOVER_CSS)])))
+        .build()
+        .inline(&format!(
+            r#"<html><head><link rel="stylesheet" href="a.css"></head><body>{LEFTOVER_BODY}</body></html>"#
+        ))
+        .unwrap();
+    assert_eq!(
+        inlined,
+        format!(
+            r#"<html><head><link rel="stylesheet" href="a.css"></head><body>{LEFTOVER_INLINED_BODY}</body></html>"#
+        )
+    );
+}
+
+#[test_case(LeftoverCss::AtRules)]
+#[test_case(LeftoverCss::All)]
+fn leftover_css_in_fragment_drops_links_extra_css_and_css_argument(leftover: LeftoverCss) {
+    let inlined = CssInliner::options()
+        .leftover_css(leftover)
+        .keep_at_rules(true)
+        .resolver(Arc::new(Stylesheets(vec![(
+            "a.css",
+            "a:hover { color: red; } @media print { a { color: red; } }",
+        )])))
+        .extra_css("p:hover { color: red; } @media print { p { color: red; } }")
+        .build()
+        .inline_fragment(
+            r#"<link rel="stylesheet" href="a.css"><style>@media print { h1 { color: red; } }</style><h1>a</h1>"#,
+            "h1 { color: blue; } h1:hover { color: red; } @font-face { font-family: a; }",
+        )
+        .unwrap();
+    assert_eq!(
+        inlined,
+        r#"<style>@media print { h1 { color: red; } }</style><h1 style="color: blue;">a</h1>"#
+    );
+}

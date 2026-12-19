@@ -1111,6 +1111,23 @@ pub(crate) fn is_dropped_at_rule(rule: &str) -> bool {
     conditional && has_empty_block(&mut input)
 }
 
+/// Whether `rule` is an `@import` rule.
+pub(crate) fn is_import(rule: &str) -> bool {
+    starts_with_at_keyword(rule, "import")
+}
+
+/// Whether `rule` is an `@layer` statement, such as `@layer a, b;`.
+pub(crate) fn is_layer_statement(rule: &str) -> bool {
+    starts_with_at_keyword(rule, "layer") && rule.ends_with(';')
+}
+
+fn starts_with_at_keyword(rule: &str, keyword: &str) -> bool {
+    matches!(
+        cssparser::Parser::new(rule).next(),
+        Ok(Token::AtKeyword(name)) if name.eq_ignore_ascii_case(keyword)
+    )
+}
+
 /// Whether the block after the prelude `input` is at holds only empty conditional group rules.
 fn has_empty_block(input: &mut cssparser::Parser<'_>) -> bool {
     loop {

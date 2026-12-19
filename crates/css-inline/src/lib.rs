@@ -53,8 +53,8 @@ use std::{
 pub use tags::{LeftoverCss, ParseLeftoverCssError, ParseTagHandlingError, TagHandling};
 
 use html::{
-    contains_var, AttributeConversions, CssVariables, Document, InliningMode, NodeData, NodeId,
-    Precedence, TemplateDelimiters,
+    contains_var, AttributeConversions, CssVariables, Document, HeadStyle, InliningMode, NodeData,
+    NodeId, Precedence, TemplateDelimiters,
 };
 use parser::{LayerId, Layers, ParsedStylesheet, Rule, Span};
 #[cfg(feature = "async")]
@@ -302,7 +302,7 @@ impl<'a, 'i> KeptCss<'a, 'i> {
         spans: &[Span<'i>],
         rules: &[Rule<'i>],
         cleanup: Option<&SelectorCleanupState<'i>>,
-        verbatim_styles: bool,
+        verbatim_end: usize,
         rewritten: FxHashMap<usize, String>,
     ) -> Self {
         let mut kept = vec![false; layers.len()];
@@ -327,8 +327,10 @@ impl<'a, 'i> KeptCss<'a, 'i> {
                 mark(rules[usage.rule_id].layer);
             }
         }
-        if verbatim_styles {
-            for rule in rules {
+        // Rules starting before `verbatim_end` stay in `<style>` tags kept as they are.
+        let source_start = source.as_ptr() as usize;
+        for rule in rules {
+            if (rule.selectors.as_ptr() as usize).wrapping_sub(source_start) < verbatim_end {
                 mark(rule.layer);
             }
         }
@@ -577,6 +579,37 @@ fn rule_leftovers<'i>(
                 .collect()
         })
         .collect()
+}
+
+/// Leftovers of the stylesheets without a `<style>` tag of their own, in application order, with
+/// `@import` rules and the `@layer` statements before them first.
+fn head_leftovers<'i>(
+    state: &SelectorCleanupState<'i>,
+    leftovers: &mut [Vec<(usize, String)>],
+    kept: &KeptCss<'_, 'i>,
+    spans: &[Span<'i>],
+) -> Option<String> {
+    let mut imports = Vec::new();
+    let mut rest = Vec::new();
+    for (chunk, items) in state.chunks.iter().zip(leftovers) {
+        if chunk.style_node.is_some() || !chunk.keeps_rules {
+            continue;
+        }
+        let rules = kept.render(spans, &chunk.range, 0, std::mem::take(items), "\n");
+        let last_import = rules.iter().rposition(|rule| parser::is_import(rule));
+        for (index, rule) in rules.into_iter().enumerate() {
+            if parser::is_import(&rule)
+                || (last_import.is_some_and(|last| index < last)
+                    && parser::is_layer_statement(&rule))
+            {
+                imports.push(rule);
+            } else {
+                rest.push(rule);
+            }
+        }
+    }
+    imports.append(&mut rest);
+    (!imports.is_empty()).then(|| imports.join("\n"))
 }
 
 /// Rewrite the `<style>` blocks to what remains after inlining.
@@ -996,8 +1029,9 @@ impl<'a> InlineOptions<'a> {
         self
     }
 
-    /// Which CSS that was not inlined from `<style>` tags with [`TagHandling::Inline`] stays in
-    /// them. A tag with nothing left is removed.
+    /// Which CSS that was not inlined stays in the output. Inlined `<style>` tags keep theirs in
+    /// place and are removed when nothing is left. Inlined `<link>` tags and `extra_css` keep
+    /// theirs in a new `<style>` at the end of `<head>`, which fragments do not get.
     #[must_use]
     pub fn leftover_css(mut self, leftover: LeftoverCss) -> Self {
         self.leftover_css = Some(leftover);
@@ -1060,8 +1094,6 @@ pub struct CssInliner<'a> {
     keep_other_media_styles: bool,
     /// Keep `link` tags whose `media` attribute does not apply.
     keep_other_media_links: bool,
-    /// What `leftover_css` keeps in `<style>` tags that are inlined and rewritten in place.
-    style_leftovers: Option<LeftoverCss>,
     /// `extra_css`, parsed on first use.
     extra_css: OnceLock<ParsedStylesheet>,
     template_delimiters: Option<TemplateDelimiters>,
@@ -1130,14 +1162,20 @@ impl<'a> CssInliner<'a> {
             keep_other_media_links = options.keep_at_rules || kept_rules.links;
         }
         let mut keep_other_media_styles = options.keep_at_rules || kept_rules.styles;
-        let style_leftovers = options.leftover_css.filter(|_| {
-            options.inline_style_tags
-                && (!options.keep_style_tags || options.remove_inlined_selectors)
-        });
-        if let Some(leftover) = style_leftovers {
-            options.keep_style_tags = false;
-            kept_rules.styles = leftover != LeftoverCss::None;
+        if let Some(leftover) = options.leftover_css {
+            let keeps = leftover != LeftoverCss::None;
+            // `leftover_css` replaces `keep_at_rules`.
+            options.keep_at_rules = false;
+            let inlines_styles = options.inline_style_tags
+                && (!options.keep_style_tags || options.remove_inlined_selectors);
+            if inlines_styles {
+                options.keep_style_tags = false;
+            }
+            kept_rules.styles = keeps && inlines_styles;
+            kept_rules.links = keeps && options.load_remote_stylesheets && !options.keep_link_tags;
+            kept_rules.extra_css = keeps;
             keep_other_media_styles = kept_rules.styles;
+            keep_other_media_links = kept_rules.links;
         }
         CssInliner {
             template_delimiters: TemplateDelimiters::new(&options.template_syntax),
@@ -1145,7 +1183,6 @@ impl<'a> CssInliner<'a> {
             kept_rules,
             keep_other_media_styles,
             keep_other_media_links,
-            style_leftovers,
             extra_css: OnceLock::new(),
         }
     }
@@ -1442,6 +1479,11 @@ impl<'a> CssInliner<'a> {
             }
         }
         let styles_end = css_buffer.raw.len();
+        // Leftovers without a tag of their own go to `<head>`, which fragments do not have.
+        let keeps_detached =
+            self.options.leftover_css.is_none() || matches!(mode, InliningMode::Document);
+        let keeps_links = self.kept_rules.links && keeps_detached;
+        let keeps_extra_css = self.kept_rules.extra_css && keeps_detached;
         if self.options.load_remote_stylesheets {
             let mut links = document.stylesheets().collect::<Vec<&str>>();
             links.sort_unstable();
@@ -1452,13 +1494,13 @@ impl<'a> CssInliner<'a> {
                 if let Some(cache) = self.options.cache.as_ref() {
                     let mut cache = cache.lock();
                     if let Some(cached) = cache.get(url.as_ref()) {
-                        css_buffer.push(None, self.kept_rules.links, cached, true);
+                        css_buffer.push(None, keeps_links, cached, true);
                         continue;
                     }
                 }
 
                 let css = retrieve(url.as_ref())?;
-                css_buffer.push(None, self.kept_rules.links, &css, true);
+                css_buffer.push(None, keeps_links, &css, true);
 
                 #[cfg(feature = "stylesheet-cache")]
                 if let Some(cache) = self.options.cache.as_ref() {
@@ -1469,10 +1511,10 @@ impl<'a> CssInliner<'a> {
         }
         let extra_css_start = css_buffer.raw.len();
         if let Some(extra_css) = self.options.extra_css.as_ref().filter(|_| copy_extra_css) {
-            css_buffer.push(None, self.kept_rules.extra_css, extra_css, false);
+            css_buffer.push(None, keeps_extra_css, extra_css, false);
         }
         if let Some(css) = css {
-            css_buffer.push(None, self.kept_rules.extra_css, css, false);
+            css_buffer.push(None, keeps_extra_css, css, false);
         }
         let (raw_styles, css_chunks, stylesheet_ends) = css_buffer.into_parts();
         let mut selector_cleanup_state = if track_selector_cleanup {
@@ -1673,14 +1715,13 @@ impl<'a> CssInliner<'a> {
             }
         }
         if let (Some(state), Some(leftover)) =
-            (selector_cleanup_state.as_mut(), self.style_leftovers)
+            (selector_cleanup_state.as_mut(), self.options.leftover_css)
         {
             let SelectorCleanupState { chunks, usages } = state;
             // Only usages that are kept as leftovers mark their layers as kept.
             usages.retain(|usage| {
-                let chunk = &chunks[usage.chunk_index];
-                if usage.matched || chunk.style_node.is_none() {
-                    return usage.matched || chunk.keeps_rules;
+                if usage.matched || !chunks[usage.chunk_index].keeps_rules {
+                    return usage.matched;
                 }
                 let (start, end) = usage.declarations;
                 start < end
@@ -1698,18 +1739,20 @@ impl<'a> CssInliner<'a> {
                     }
             });
         }
-        let mut at_rules = None;
+        let mut head_style = None;
         if self.options.keep_at_rules || selector_cleanup_state.is_some() {
             let mut rewritten = FxHashMap::default();
-            // `<style>` `@`-rules rewritten in place, written as their source text.
-            let in_place_end = if self.style_leftovers.is_some() {
-                styles_end
-            } else {
-                0
+            // `leftover_css` writes the `@`-rules it keeps as their source text.
+            let leftover_chunks = selector_cleanup_state
+                .as_ref()
+                .filter(|_| self.options.leftover_css.is_some())
+                .map_or(&[][..], |state| state.chunks.as_slice());
+            let chunk_of = |start: usize| {
+                find_chunk_index(leftover_chunks, start).map(|index| &leftover_chunks[index])
             };
             for span in &spans {
                 if let Span::AtRule { range, .. } = span {
-                    if range.start < in_place_end {
+                    if chunk_of(range.start).is_some_and(|chunk| chunk.keeps_rules) {
                         let text = parser::at_rule_text(&raw_styles[range.clone()]);
                         rewritten.insert(range.start, text.trim().to_string());
                     }
@@ -1743,12 +1786,22 @@ impl<'a> CssInliner<'a> {
                     }
                 }
             }
-            for (_, text) in rewritten
-                .iter_mut()
-                .filter(|(start, _)| **start < in_place_end)
-            {
-                if parser::is_dropped_at_rule(text) {
-                    text.clear();
+            for span in &spans {
+                if let Span::AtRule { range, .. } = span {
+                    match chunk_of(range.start) {
+                        Some(chunk) if chunk.keeps_rules => {
+                            if let Some(text) = rewritten.get_mut(&range.start) {
+                                if parser::is_dropped_at_rule(text) {
+                                    text.clear();
+                                }
+                            }
+                        }
+                        // Dropped with the other leftovers of its stylesheet.
+                        Some(chunk) if chunk.style_node.is_none() => {
+                            rewritten.insert(range.start, String::new());
+                        }
+                        _ => {}
+                    }
                 }
             }
             let kept = KeptCss::new(
@@ -1757,13 +1810,26 @@ impl<'a> CssInliner<'a> {
                 &spans,
                 &rule_list,
                 selector_cleanup_state.as_ref(),
-                self.options.keep_style_tags && !rewrite_styles,
+                if !self.options.keep_style_tags || rewrite_styles {
+                    0
+                } else if self.options.leftover_css.is_some() {
+                    styles_end
+                } else {
+                    usize::MAX
+                },
                 rewritten,
             );
             let mut leftovers = selector_cleanup_state
                 .as_ref()
                 .map(|state| rule_leftovers(state, &raw_styles, &declarations))
                 .unwrap_or_default();
+            if let Some(state) = selector_cleanup_state
+                .as_ref()
+                .filter(|_| self.options.leftover_css.is_some())
+            {
+                head_style =
+                    head_leftovers(state, &mut leftovers, &kept, &spans).map(HeadStyle::Last);
+            }
             // Stylesheets without a `<style>` tag of their own keep their leftovers in the new one.
             let detached: Vec<(usize, String)> = selector_cleanup_state
                 .as_ref()
@@ -1777,16 +1843,15 @@ impl<'a> CssInliner<'a> {
                         .collect()
                 })
                 .unwrap_or_default();
-            if self.options.keep_at_rules || track_selector_cleanup {
+            if self.options.leftover_css.is_none()
+                && (self.options.keep_at_rules || track_selector_cleanup)
+            {
                 // `<style>` `@`-rules stay in their blocks when the blocks are kept or rewritten;
                 // only the rest (remote stylesheets, `extra_css`) goes to the new `<style>`, with
                 // the layer order declared before it.
                 // Stylesheets come in order: `<style>` tags, `<link>` tags, then `extra_css`.
                 let (at_rules_from, at_rules_end) = if self.options.keep_at_rules {
-                    let from = if self.options.keep_style_tags
-                        || rewrite_styles
-                        || self.style_leftovers.is_some()
-                    {
+                    let from = if self.options.keep_style_tags || rewrite_styles {
                         styles_end
                     } else {
                         0
@@ -1816,7 +1881,8 @@ impl<'a> CssInliner<'a> {
                 if has_at_rules {
                     let rules =
                         kept.render(&spans, &(0..at_rules_end), at_rules_from, detached, " ");
-                    at_rules = (!rules.is_empty()).then(|| format!("{} ", rules.join(" ")));
+                    head_style = (!rules.is_empty())
+                        .then(|| HeadStyle::First(format!("{} ", rules.join(" "))));
                 }
             }
             if let Some(state) = selector_cleanup_state.as_ref() {
@@ -1836,7 +1902,7 @@ impl<'a> CssInliner<'a> {
             self.options.keep_style_tags,
             self.options.keep_link_tags,
             self.options.minify_css,
-            at_rules.as_ref(),
+            head_style.as_ref(),
             mode,
             AttributeConversions {
                 width: self.options.css_to_attributes || self.options.apply_width_attributes,
