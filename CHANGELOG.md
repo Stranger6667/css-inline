@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-19
+
 ### Added
 
 - `Clone` for `InlineOptions`.
@@ -802,7 +804,8 @@
 
 - Initial public release
 
-[Unreleased]: https://github.com/Stranger6667/css-inline/compare/rust-v0.28.0...HEAD
+[Unreleased]: https://github.com/Stranger6667/css-inline/compare/rust-v0.29.0...HEAD
+[0.29.0]: https://github.com/Stranger6667/css-inline/compare/rust-v0.28.0...rust-v0.29.0
 [0.28.0]: https://github.com/Stranger6667/css-inline/compare/rust-v0.27.0...rust-v0.28.0
 [0.27.0]: https://github.com/Stranger6667/css-inline/compare/rust-v0.26.0...rust-v0.27.0
 [0.26.0]: https://github.com/Stranger6667/css-inline/compare/rust-v0.25.0...rust-v0.26.0
