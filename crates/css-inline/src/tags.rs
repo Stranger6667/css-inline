@@ -68,47 +68,55 @@ impl FromStr for TagHandling {
 
 /// Which CSS that was not inlined stays in the output.
 ///
-/// Set it with [`InlineOptions::leftover_css`](crate::InlineOptions::leftover_css).
+/// A rule matches no element when its selector, without dynamic pseudo-classes and
+/// pseudo-elements such as `:hover`, selects nothing in the document. Selectors that cannot be
+/// checked this way are kept.
+///
+/// Set it with [`InlineOptions::keep_uninlined_css`](crate::InlineOptions::keep_uninlined_css).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum LeftoverCss {
+pub enum KeepUninlinedCss {
     /// Nothing.
     None,
-    /// At-rules, such as `@media` or `@font-face`.
+    /// At-rules, such as `@media` or `@font-face`, as written.
     AtRules,
-    /// At-rules and the rules that cannot be inlined, such as `a:hover`.
-    NonInlinable,
-    /// At-rules and every rule that was not inlined, including rules that match no element.
+    /// At-rules without the rules inside them that match no element.
+    UsedAtRules,
+    /// At-rules and every rule that was not inlined, such as `a:hover` or rules that match no
+    /// element.
     All,
+    /// At-rules and every rule that was not inlined, without rules that match no element.
+    Used,
 }
 
-/// Error for a [`LeftoverCss`] name that does not exist.
+/// Error for a [`KeepUninlinedCss`] name that does not exist.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ParseLeftoverCssError(String);
+pub struct ParseKeepUninlinedCssError(String);
 
-impl fmt::Display for ParseLeftoverCssError {
+impl fmt::Display for ParseKeepUninlinedCssError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "unknown leftover CSS `{}`, expected one of: none, at_rules, non_inlinable, all",
+            "unknown keep_uninlined_css value `{}`, expected one of: none, at_rules, used_at_rules, all, used",
             self.0
         )
     }
 }
 
-impl std::error::Error for ParseLeftoverCssError {}
+impl std::error::Error for ParseKeepUninlinedCssError {}
 
-impl FromStr for LeftoverCss {
-    type Err = ParseLeftoverCssError;
+impl FromStr for KeepUninlinedCss {
+    type Err = ParseKeepUninlinedCssError;
 
-    /// Parse a name, such as `at_rules`.
+    /// Parse a name, such as `used_at_rules`.
     fn from_str(name: &str) -> Result<Self, Self::Err> {
         match name {
-            "none" => Ok(LeftoverCss::None),
-            "at_rules" => Ok(LeftoverCss::AtRules),
-            "non_inlinable" => Ok(LeftoverCss::NonInlinable),
-            "all" => Ok(LeftoverCss::All),
-            _ => Err(ParseLeftoverCssError(name.to_string())),
+            "none" => Ok(KeepUninlinedCss::None),
+            "at_rules" => Ok(KeepUninlinedCss::AtRules),
+            "used_at_rules" => Ok(KeepUninlinedCss::UsedAtRules),
+            "all" => Ok(KeepUninlinedCss::All),
+            "used" => Ok(KeepUninlinedCss::Used),
+            _ => Err(ParseKeepUninlinedCssError(name.to_string())),
         }
     }
 }

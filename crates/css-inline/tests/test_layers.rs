@@ -2,8 +2,8 @@
 #[macro_use]
 mod utils;
 
-use css_inline::{inline, inline_fragment, CssInliner, LeftoverCss, TagHandling};
-use test_case::test_case;
+use css_inline::{inline, inline_fragment, CssInliner, KeepUninlinedCss, TagHandling};
+use test_case::{test_case, test_matrix};
 
 fn body(html: &str) -> &str {
     let start = html.find("<body>").expect("no body") + "<body>".len();
@@ -592,7 +592,7 @@ fn invalid_at_rule_without_block_is_skipped(style: &str) {
 #[test_case("@layer a { .unused { margin: 0 } h1:hover { color: red } }", ""; "rules left in a layer")]
 fn leftover_at_rules_in_layers(css: &str, kept: &str) {
     let inlined = CssInliner::options()
-        .leftover_css(LeftoverCss::AtRules)
+        .keep_uninlined_css(KeepUninlinedCss::AtRules)
         .build()
         .inline(&html!(css, "<h1></h1>"))
         .unwrap();
@@ -610,7 +610,7 @@ fn leftover_at_rules_in_layers(css: &str, kept: &str) {
 #[test]
 fn leftover_rules_in_layers() {
     let inlined = CssInliner::options()
-        .leftover_css(LeftoverCss::All)
+        .keep_uninlined_css(KeepUninlinedCss::All)
         .build()
         .inline(&html!(
             "@layer a { h1 { color: blue } /* a */ h1:hover { color: red } .unused { margin: 0 } }",
@@ -623,12 +623,12 @@ fn leftover_rules_in_layers() {
     );
 }
 
-#[test_case(LeftoverCss::AtRules, "@layer a { h1 { color: blue } }", ""; "at rules")]
-#[test_case(LeftoverCss::All, "@layer a { h1 { color: blue } }", "<style>@layer a;</style><style>@layer a {\n.unused { margin: 0; }\n}</style>"; "all")]
-#[test_case(LeftoverCss::All, "@layer a { .unused {} }", "<style>@layer a;</style><style>@layer a {\n.unused { margin: 0; }\n}</style>"; "rule without declarations")]
-fn leftover_layers_with_extra_css_rules(leftover: LeftoverCss, css: &str, head: &str) {
+#[test_case(KeepUninlinedCss::AtRules, "@layer a { h1 { color: blue } }", ""; "at rules")]
+#[test_case(KeepUninlinedCss::All, "@layer a { h1 { color: blue } }", "<style>@layer a;</style><style>@layer a {\n.unused { margin: 0; }\n}</style>"; "all")]
+#[test_case(KeepUninlinedCss::All, "@layer a { .unused {} }", "<style>@layer a;</style><style>@layer a {\n.unused { margin: 0; }\n}</style>"; "rule without declarations")]
+fn leftover_layers_with_extra_css_rules(leftover: KeepUninlinedCss, css: &str, head: &str) {
     let inlined = CssInliner::options()
-        .leftover_css(leftover)
+        .keep_uninlined_css(leftover)
         .extra_css("@layer a { .unused { margin: 0 } }")
         .build()
         .inline(&html!(css, "<h1></h1>"))
@@ -645,7 +645,7 @@ fn leftover_layers_with_extra_css_rules(leftover: LeftoverCss, css: &str, head: 
 #[test_case("@layer a { h1 { color: blue } }", "@layer a, b; @layer b { h1 { color: blue } }", ""; "statement without kept blocks in extra css")]
 fn leftover_layers_shared_with_extra_css(css: &str, extra_css: &str, head: &str) {
     let inlined = CssInliner::options()
-        .leftover_css(LeftoverCss::AtRules)
+        .keep_uninlined_css(KeepUninlinedCss::AtRules)
         .extra_css(extra_css.to_string())
         .build()
         .inline(&html!(css, "<h1></h1>"))
@@ -659,7 +659,7 @@ fn leftover_layers_shared_with_extra_css(css: &str, extra_css: &str, head: &str)
 #[test]
 fn leftover_layers_ignore_dropped_fragment_css() {
     let inlined = CssInliner::options()
-        .leftover_css(LeftoverCss::AtRules)
+        .keep_uninlined_css(KeepUninlinedCss::AtRules)
         .build()
         .inline_fragment(
             "<style>@layer a { h1 { color: blue } }</style><h1></h1>",
@@ -674,7 +674,7 @@ fn leftover_layers_ignore_dropped_fragment_css() {
 fn leftover_layers_of_style_tags_kept_as_written_ignore_extra_css(handling: TagHandling) {
     let inlined = CssInliner::options()
         .style_tags(handling)
-        .leftover_css(LeftoverCss::AtRules)
+        .keep_uninlined_css(KeepUninlinedCss::AtRules)
         .extra_css("@layer a { h1 { color: blue } }")
         .build()
         .inline(&html!("p { color: red }", "<h1></h1>"))
@@ -683,4 +683,48 @@ fn leftover_layers_of_style_tags_kept_as_written_ignore_extra_css(handling: TagH
         inlined.split("<body>").next().unwrap(),
         "<html><head><style>p { color: red }</style></head>"
     );
+}
+
+#[test_case("@layer a { .unused { margin: 0 } /* a */ h1:hover { color: red } }", "@layer a {\nh1:hover { color: red; }\n}"; "rule that matches no element")]
+#[test_case("@layer a { .unused { margin: 0 } } @layer b { h1:hover { color: red } }", "@layer b {\nh1:hover { color: red; }\n}"; "layer left empty")]
+#[test_case("@layer a { .unused { margin: 0 } } @layer b { h1:hover { color: red } } @layer a { h1:focus { color: red } }", "@layer a;\n@layer b {\nh1:hover { color: red; }\n}\n@layer a {\nh1:focus { color: red; }\n}"; "first mention of a layer left empty")]
+#[test_case("@layer a { @layer b { .unused { margin: 0 } } h1:hover { color: red } }", "@layer a {\n@layer b;\nh1:hover { color: red; }\n}"; "nested layer left empty")]
+#[test_case("@layer a, b; @layer a { h1 { color: blue } } @layer b { .unused { margin: 0 } }", ""; "layer statement")]
+fn keep_uninlined_css_used_rules_in_layers(css: &str, kept: &str) {
+    assert_eq!(
+        kept_in_head(KeepUninlinedCss::Used, css),
+        head_with_style(kept)
+    );
+}
+
+#[test_matrix(
+    [KeepUninlinedCss::UsedAtRules, KeepUninlinedCss::Used],
+    [
+        ("@layer a { @media print { .unused { margin: 0 } } }", ""),
+        ("@layer a { @media print { .unused { margin: 0 } h1 { color: red } } }", "@layer a {\n@media print { h1 { color: red } }\n}"),
+    ]
+)]
+fn keep_uninlined_css_used_at_rules_in_layers(kept: KeepUninlinedCss, case: (&str, &str)) {
+    let (css, expected) = case;
+    assert_eq!(kept_in_head(kept, css), head_with_style(expected));
+}
+
+fn kept_in_head(kept: KeepUninlinedCss, css: &str) -> String {
+    CssInliner::options()
+        .keep_uninlined_css(kept)
+        .build()
+        .inline(&html!(css, "<h1></h1>"))
+        .unwrap()
+        .split("<body>")
+        .next()
+        .unwrap()
+        .to_string()
+}
+
+fn head_with_style(css: &str) -> String {
+    if css.is_empty() {
+        "<html><head></head>".to_string()
+    } else {
+        format!("<html><head><style>{css}</style></head>")
+    }
 }

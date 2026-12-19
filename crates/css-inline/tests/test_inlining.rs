@@ -7,8 +7,8 @@ mod utils;
 #[cfg(feature = "stylesheet-cache")]
 use css_inline::StylesheetCache;
 use css_inline::{
-    inline, CssInliner, InlineError, InlineOptions, LeftoverCss, StylesheetResolver, TagHandling,
-    TemplateSyntax, Url,
+    inline, CssInliner, InlineError, InlineOptions, KeepUninlinedCss, StylesheetResolver,
+    TagHandling, TemplateSyntax, Url,
 };
 #[cfg(feature = "stylesheet-cache")]
 use std::num::NonZeroUsize;
@@ -1627,7 +1627,7 @@ fn test_disable_cache() {
         .cache(None)
         .build();
     let debug = format!("{inliner:?}");
-    assert_eq!(debug, "CssInliner { options: InlineOptions { inline_style_tags: true, keep_style_tags: false, keep_link_tags: false, base_url: None, load_remote_stylesheets: true, cache: None, extra_css: None, preallocate_node_capacity: 32, remove_inlined_selectors: false, remove_unused_at_rules: false, css_to_attributes: false, apply_width_attributes: false, apply_height_attributes: false, resolve_css_variables: false, media_type: None, keep_classes: true, keep_ids: true, keep_important: true, rewrite_urls_against: None, template_syntax: [], style_tags: None, link_tags: None, .. } }");
+    assert_eq!(debug, "CssInliner { options: InlineOptions { inline_style_tags: true, keep_style_tags: false, keep_link_tags: false, base_url: None, load_remote_stylesheets: true, cache: None, extra_css: None, preallocate_node_capacity: 32, remove_inlined_selectors: false, remove_unused_at_rules: false, css_to_attributes: false, apply_width_attributes: false, apply_height_attributes: false, resolve_css_variables: false, media_type: None, keep_classes: true, keep_ids: true, keep_important: true, rewrite_urls_against: None, template_syntax: [], style_tags: None, link_tags: None, keep_uninlined_css: None, .. } }");
 }
 
 #[derive(Debug)]
@@ -5635,9 +5635,9 @@ const LEFTOVER_CSS: &str = "h1 { color: blue; } a:hover { color: red; } .unused 
 const LEFTOVER_BODY: &str = r#"<h1>a</h1><a href="x">b</a>"#;
 const LEFTOVER_INLINED_BODY: &str = r#"<h1 style="color: blue;">a</h1><a href="x">b</a>"#;
 
-fn with_leftover_css(leftover: LeftoverCss, head: &str, body: &str) -> String {
+fn with_keep_uninlined_css(leftover: KeepUninlinedCss, head: &str, body: &str) -> String {
     CssInliner::options()
-        .leftover_css(leftover)
+        .keep_uninlined_css(leftover)
         .build()
         .inline(&format!(
             "<html><head>{head}</head><body>{body}</body></html>"
@@ -5645,13 +5645,14 @@ fn with_leftover_css(leftover: LeftoverCss, head: &str, body: &str) -> String {
         .unwrap()
 }
 
-#[test_case(LeftoverCss::None, ""; "none")]
-#[test_case(LeftoverCss::AtRules, r#"<style id="main">@media (max-width: 600px) { h1 { font-size: 10px; } }</style>"#; "at rules")]
-#[test_case(LeftoverCss::NonInlinable, "<style id=\"main\">a:hover { color: red; }\n@media (max-width: 600px) { h1 { font-size: 10px; } }</style>"; "non inlinable")]
-#[test_case(LeftoverCss::All, "<style id=\"main\">a:hover { color: red; }\n.unused { margin: 0; }\n@media (max-width: 600px) { h1 { font-size: 10px; } }</style>"; "all")]
-fn leftover_css_stays_in_its_style_tag(leftover: LeftoverCss, head: &str) {
+#[test_case(KeepUninlinedCss::None, ""; "none")]
+#[test_case(KeepUninlinedCss::AtRules, r#"<style id="main">@media (max-width: 600px) { h1 { font-size: 10px; } }</style>"#; "at rules")]
+#[test_case(KeepUninlinedCss::UsedAtRules, r#"<style id="main">@media (max-width: 600px) { h1 { font-size: 10px; } }</style>"#; "used at rules")]
+#[test_case(KeepUninlinedCss::Used, "<style id=\"main\">a:hover { color: red; }\n@media (max-width: 600px) { h1 { font-size: 10px; } }</style>"; "used")]
+#[test_case(KeepUninlinedCss::All, "<style id=\"main\">a:hover { color: red; }\n.unused { margin: 0; }\n@media (max-width: 600px) { h1 { font-size: 10px; } }</style>"; "all")]
+fn keep_uninlined_css_stays_in_its_style_tag(leftover: KeepUninlinedCss, head: &str) {
     assert_eq!(
-        with_leftover_css(
+        with_keep_uninlined_css(
             leftover,
             &format!(r#"<style id="main">{LEFTOVER_CSS}</style>"#),
             LEFTOVER_BODY
@@ -5661,10 +5662,10 @@ fn leftover_css_stays_in_its_style_tag(leftover: LeftoverCss, head: &str) {
 }
 
 #[test]
-fn leftover_css_removes_style_tags_with_nothing_left() {
+fn keep_uninlined_css_removes_style_tags_with_nothing_left() {
     assert_eq!(
-        with_leftover_css(
-            LeftoverCss::AtRules,
+        with_keep_uninlined_css(
+            KeepUninlinedCss::AtRules,
             "<style>h1 { color: blue; } a:hover { color: red; }</style><style>@media print { h1 { color: red; } }</style>",
             LEFTOVER_BODY
         ),
@@ -5673,10 +5674,10 @@ fn leftover_css_removes_style_tags_with_nothing_left() {
 }
 
 #[test]
-fn leftover_css_stays_in_body() {
+fn keep_uninlined_css_stays_in_body() {
     assert_eq!(
-        with_leftover_css(
-            LeftoverCss::AtRules,
+        with_keep_uninlined_css(
+            KeepUninlinedCss::AtRules,
             "",
             &format!("<style>{LEFTOVER_CSS}</style>{LEFTOVER_BODY}")
         ),
@@ -5684,13 +5685,13 @@ fn leftover_css_stays_in_body() {
     );
 }
 
-#[test_case(LeftoverCss::None)]
-#[test_case(LeftoverCss::AtRules)]
-#[test_case(LeftoverCss::All)]
-fn leftover_css_keeps_style_tags_marked_keep(leftover: LeftoverCss) {
+#[test_case(KeepUninlinedCss::None)]
+#[test_case(KeepUninlinedCss::AtRules)]
+#[test_case(KeepUninlinedCss::All)]
+fn keep_uninlined_css_keeps_style_tags_marked_keep(leftover: KeepUninlinedCss) {
     let head = format!(r#"<style data-css-inline="keep">{LEFTOVER_CSS}</style>"#);
     assert_eq!(
-        with_leftover_css(
+        with_keep_uninlined_css(
             leftover,
             &format!(
                 r#"{head}<style data-css-inline="ignore">h1 {{ color: red; }} @media print {{ h1 {{ color: red; }} }}</style>"#
@@ -5701,12 +5702,12 @@ fn leftover_css_keeps_style_tags_marked_keep(leftover: LeftoverCss) {
     );
 }
 
-#[test_case(LeftoverCss::None, ""; "none")]
-#[test_case(LeftoverCss::AtRules, r#"<style media="print">h1 { color: red; }</style>"#; "at rules")]
-#[test_case(LeftoverCss::All, r#"<style media="print">h1 { color: red; }</style>"#; "all")]
-fn leftover_css_with_style_tags_for_other_media(leftover: LeftoverCss, head: &str) {
+#[test_case(KeepUninlinedCss::None, ""; "none")]
+#[test_case(KeepUninlinedCss::AtRules, r#"<style media="print">h1 { color: red; }</style>"#; "at rules")]
+#[test_case(KeepUninlinedCss::All, r#"<style media="print">h1 { color: red; }</style>"#; "all")]
+fn keep_uninlined_css_with_style_tags_for_other_media(leftover: KeepUninlinedCss, head: &str) {
     assert_eq!(
-        with_leftover_css(
+        with_keep_uninlined_css(
             leftover,
             r#"<style media="print">h1 { color: red; }</style><style>h1 { color: blue; }</style>"#,
             "<h1>a</h1>"
@@ -5717,11 +5718,14 @@ fn leftover_css_with_style_tags_for_other_media(leftover: LeftoverCss, head: &st
 
 #[test_case(TagHandling::Keep, "<h1>a</h1>"; "keep")]
 #[test_case(TagHandling::InlineKeep, r#"<h1 style="color: blue;">a</h1>"#; "inline keep")]
-fn leftover_css_does_not_change_style_tags_kept_as_written(handling: TagHandling, body: &str) {
+fn keep_uninlined_css_does_not_change_style_tags_kept_as_written(
+    handling: TagHandling,
+    body: &str,
+) {
     let head = format!("<style>{LEFTOVER_CSS}</style>");
     let inlined = CssInliner::options()
         .style_tags(handling)
-        .leftover_css(LeftoverCss::AtRules)
+        .keep_uninlined_css(KeepUninlinedCss::AtRules)
         .build()
         .inline(&format!(
             "<html><head>{head}</head><body><h1>a</h1></body></html>"
@@ -5747,10 +5751,10 @@ fn leftover_css_does_not_change_style_tags_kept_as_written(handling: TagHandling
 #[test_case("@media print { /* a */ h1 { color: red; } }", Some("@media print { /* a */ h1 { color: red; } }"); "comment inside a rule")]
 #[test_case("@media print { h1 { color: red; } } @import \"a.css\"", Some("@media print { h1 { color: red; } }\n@import \"a.css\""); "rule cut off by the end of the stylesheet")]
 #[test_case("@media print;", Some("@media print;"); "conditional rule without a block")]
-fn leftover_css_at_rules_text(css: &str, kept: Option<&str>) {
+fn keep_uninlined_css_at_rules_text(css: &str, kept: Option<&str>) {
     let head = kept.map_or(String::new(), |kept| format!("<style>{kept}</style>"));
-    let inlined = with_leftover_css(
-        LeftoverCss::AtRules,
+    let inlined = with_keep_uninlined_css(
+        KeepUninlinedCss::AtRules,
         &format!("<style>{css}</style>"),
         "<p>a</p>",
     );
@@ -5762,9 +5766,9 @@ fn leftover_css_at_rules_text(css: &str, kept: Option<&str>) {
 
 #[test_case("@media print { .unused { color: red; } } @font-face { font-family: x; }", "<style>@font-face { font-family: x; }</style>"; "rule left empty")]
 #[test_case("@media print { .unused { color: red; } }", ""; "only rule left empty")]
-fn leftover_css_with_pruned_at_rules(css: &str, head: &str) {
+fn keep_uninlined_css_with_pruned_at_rules(css: &str, head: &str) {
     let inlined = CssInliner::options()
-        .leftover_css(LeftoverCss::AtRules)
+        .keep_uninlined_css(KeepUninlinedCss::AtRules)
         .remove_unused_at_rules(true)
         .build()
         .inline(&format!(
@@ -5777,17 +5781,17 @@ fn leftover_css_with_pruned_at_rules(css: &str, head: &str) {
     );
 }
 
-#[test_case(LeftoverCss::All, "/* a */ h1:hover { color: red; } /* b */ .unused { margin: 0; } /* c */", "h1:hover { color: red; }\n.unused { margin: 0; }"; "comments between plain rules")]
-#[test_case(LeftoverCss::All, "h1, .unused, p:focus { color: red; }", ".unused, p:focus { color: red; }"; "selector list")]
-#[test_case(LeftoverCss::NonInlinable, "h1, .unused, p:focus { color: red; }", "p:focus { color: red; }"; "selector list without unused selectors")]
-#[test_case(LeftoverCss::All, ".unused { *zoom: 1; } .empty {}", ""; "rules without declarations")]
-fn leftover_css_rules_text(leftover: LeftoverCss, css: &str, kept: &str) {
+#[test_case(KeepUninlinedCss::All, "/* a */ h1:hover { color: red; } /* b */ .unused { margin: 0; } /* c */", "h1:hover { color: red; }\n.unused { margin: 0; }"; "comments between plain rules")]
+#[test_case(KeepUninlinedCss::All, "h1, .unused, p:focus { color: red; }", ".unused, p:focus { color: red; }"; "selector list")]
+#[test_case(KeepUninlinedCss::Used, "h1, .unused, p:focus { color: red; }", "p:focus { color: red; }"; "selector list without unused selectors")]
+#[test_case(KeepUninlinedCss::All, ".unused { *zoom: 1; } .empty {}", ""; "rules without declarations")]
+fn keep_uninlined_css_rules_text(leftover: KeepUninlinedCss, css: &str, kept: &str) {
     let head = if kept.is_empty() {
         String::new()
     } else {
         format!("<style>{kept}</style>")
     };
-    let inlined = with_leftover_css(
+    let inlined = with_keep_uninlined_css(
         leftover,
         &format!("<style>{css}</style>"),
         "<h1>a</h1><p>b</p>",
@@ -5801,7 +5805,7 @@ fn leftover_css_rules_text(leftover: LeftoverCss, css: &str, kept: &str) {
 #[test_case("p:focus", true; "state")]
 #[test_case("p::before", true; "pseudo-element")]
 #[test_case("::selection", true; "pseudo-element alone")]
-#[test_case("div:hover", true; "state on an absent element")]
+#[test_case("div:hover", false; "state on an absent element")]
 #[test_case(".a > :hover", true; "state alone after a combinator")]
 #[test_case(".a:not(:hover)", true; "state inside a functional pseudo-class")]
 #[test_case(r".sm\:x", true; "escaped colon")]
@@ -5815,10 +5819,10 @@ fn leftover_css_rules_text(leftover: LeftoverCss, css: &str, kept: &str) {
 #[test_case("p:first-child", false; "static pseudo-class")]
 #[test_case("p:not(.a)", false; "functional pseudo-class")]
 #[test_case("div:first-child", false; "static pseudo-class on an absent element")]
-fn leftover_css_non_inlinable_selectors(selector: &str, kept: bool) {
+fn keep_uninlined_css_used_selectors(selector: &str, kept: bool) {
     let rule = format!("{selector} {{ color: red; }}");
-    let inlined = with_leftover_css(
-        LeftoverCss::NonInlinable,
+    let inlined = with_keep_uninlined_css(
+        KeepUninlinedCss::Used,
         &format!("<style>{rule}</style>"),
         "<p>a</p>",
     );
@@ -5834,9 +5838,9 @@ fn leftover_css_non_inlinable_selectors(selector: &str, kept: bool) {
 }
 
 #[test]
-fn leftover_css_in_fragment() {
+fn keep_uninlined_css_in_fragment() {
     let inlined = CssInliner::options()
-        .leftover_css(LeftoverCss::AtRules)
+        .keep_uninlined_css(KeepUninlinedCss::AtRules)
         .build()
         .inline_fragment(&format!("<style>{LEFTOVER_CSS}</style>{LEFTOVER_BODY}"), "")
         .unwrap();
@@ -5846,24 +5850,25 @@ fn leftover_css_in_fragment() {
     );
 }
 
-#[test_case("none", Ok(LeftoverCss::None))]
-#[test_case("at_rules", Ok(LeftoverCss::AtRules))]
-#[test_case("non_inlinable", Ok(LeftoverCss::NonInlinable))]
-#[test_case("all", Ok(LeftoverCss::All))]
-#[test_case("at-rules", Err("unknown leftover CSS `at-rules`, expected one of: none, at_rules, non_inlinable, all".to_string()))]
-fn leftover_css_from_name(name: &str, expected: Result<LeftoverCss, String>) {
+#[test_case("none", Ok(KeepUninlinedCss::None))]
+#[test_case("at_rules", Ok(KeepUninlinedCss::AtRules))]
+#[test_case("used_at_rules", Ok(KeepUninlinedCss::UsedAtRules))]
+#[test_case("all", Ok(KeepUninlinedCss::All))]
+#[test_case("used", Ok(KeepUninlinedCss::Used))]
+#[test_case("at-rules", Err("unknown keep_uninlined_css value `at-rules`, expected one of: none, at_rules, used_at_rules, all, used".to_string()))]
+fn keep_uninlined_css_from_name(name: &str, expected: Result<KeepUninlinedCss, String>) {
     assert_eq!(
-        name.parse::<LeftoverCss>()
+        name.parse::<KeepUninlinedCss>()
             .map_err(|error| error.to_string()),
         expected
     );
 }
 
-#[test_case(LeftoverCss::NonInlinable)]
-#[test_case(LeftoverCss::All)]
-fn leftover_css_drops_rules_matching_ignored_elements(leftover: LeftoverCss) {
+#[test_case(KeepUninlinedCss::Used)]
+#[test_case(KeepUninlinedCss::All)]
+fn keep_uninlined_css_drops_rules_matching_ignored_elements(leftover: KeepUninlinedCss) {
     assert_eq!(
-        with_leftover_css(
+        with_keep_uninlined_css(
             leftover,
             "<style>h1 { color: red; }</style>",
             r#"<h1 data-css-inline="ignore">a</h1>"#
@@ -5886,7 +5891,7 @@ impl StylesheetResolver for Stylesheets {
 }
 
 fn with_leftover_stylesheets(
-    leftover: LeftoverCss,
+    leftover: KeepUninlinedCss,
     links: &[(&'static str, &'static str)],
     extra_css: &str,
     body: &str,
@@ -5896,7 +5901,7 @@ fn with_leftover_stylesheets(
         .map(|(href, _)| format!(r#"<link rel="stylesheet" href="{href}">"#))
         .collect();
     CssInliner::options()
-        .leftover_css(leftover)
+        .keep_uninlined_css(leftover)
         .resolver(Arc::new(Stylesheets(links.to_vec())))
         .extra_css(extra_css.to_string())
         .build()
@@ -5906,15 +5911,21 @@ fn with_leftover_stylesheets(
         .unwrap()
 }
 
-#[test_case(LeftoverCss::None, ""; "none")]
-#[test_case(LeftoverCss::AtRules, "<style>@media (max-width: 600px) { h1 { font-size: 10px; } }</style>"; "at rules")]
-#[test_case(LeftoverCss::NonInlinable, "<style>a:hover { color: red; }\n@media (max-width: 600px) { h1 { font-size: 10px; } }</style>"; "non inlinable")]
-#[test_case(LeftoverCss::All, "<style>a:hover { color: red; }\n.unused { margin: 0; }\n@media (max-width: 600px) { h1 { font-size: 10px; } }</style>"; "all")]
-fn leftover_css_of_links_and_extra_css_goes_to_the_end_of_head(leftover: LeftoverCss, block: &str) {
-    let style = if leftover == LeftoverCss::None {
-        ""
-    } else {
-        "<style>@media print { p { color: red; } }</style>"
+#[test_case(KeepUninlinedCss::None, ""; "none")]
+#[test_case(KeepUninlinedCss::AtRules, "<style>@media (max-width: 600px) { h1 { font-size: 10px; } }</style>"; "at rules")]
+#[test_case(KeepUninlinedCss::UsedAtRules, "<style>@media (max-width: 600px) { h1 { font-size: 10px; } }</style>"; "used at rules")]
+#[test_case(KeepUninlinedCss::Used, "<style>a:hover { color: red; }\n@media (max-width: 600px) { h1 { font-size: 10px; } }</style>"; "used")]
+#[test_case(KeepUninlinedCss::All, "<style>a:hover { color: red; }\n.unused { margin: 0; }\n@media (max-width: 600px) { h1 { font-size: 10px; } }</style>"; "all")]
+fn keep_uninlined_css_of_links_and_extra_css_goes_to_the_end_of_head(
+    leftover: KeepUninlinedCss,
+    block: &str,
+) {
+    // The document has no `<p>`.
+    let style = match leftover {
+        KeepUninlinedCss::AtRules | KeepUninlinedCss::All => {
+            "<style>@media print { p { color: red; } }</style>"
+        }
+        _ => "",
     };
     let expected =
         format!("<html><head>{style}{block}</head><body>{LEFTOVER_INLINED_BODY}</body></html>");
@@ -5929,10 +5940,10 @@ fn leftover_css_of_links_and_extra_css_goes_to_the_end_of_head(leftover: Leftove
 }
 
 #[test]
-fn leftover_css_of_links_and_extra_css_in_application_order() {
+fn keep_uninlined_css_of_links_and_extra_css_in_application_order() {
     assert_eq!(
         with_leftover_stylesheets(
-            LeftoverCss::AtRules,
+            KeepUninlinedCss::AtRules,
             &[
                 ("b.css", "@font-face { font-family: b; }"),
                 ("a.css", "@font-face { font-family: a; }"),
@@ -5969,9 +5980,9 @@ fn leftover_css_of_links_and_extra_css_in_application_order() {
     "@import url(\"x.css\");\n@font-face { font-family: a; }\n@layer x {\n@font-face { font-family: x; }\n}";
     "layer block before an import"
 )]
-fn leftover_css_imports_go_first(link: &'static str, extra_css: &str, block: &str) {
+fn keep_uninlined_css_imports_go_first(link: &'static str, extra_css: &str, block: &str) {
     let inlined = with_leftover_stylesheets(
-        LeftoverCss::AtRules,
+        KeepUninlinedCss::AtRules,
         &[("a.css", link)],
         extra_css,
         "<p>a</p>",
@@ -5986,9 +5997,9 @@ fn leftover_css_imports_go_first(link: &'static str, extra_css: &str, block: &st
 #[test_case("@media (max-width: 600px) { /* a */ @supports (display: grid) { } }", None; "nested empty conditional rules")]
 #[test_case("@media print { p { color: blue; } } /* a */ @font-face { font-family: a; } /* b */", Some("@media print { p { color: blue; } }\n@font-face { font-family: a; }"); "comments between rules")]
 #[test_case("h1 { color: blue; } a:hover { color: red; }", None; "only plain rules")]
-fn leftover_css_extra_css_text(css: &str, kept: Option<&str>) {
+fn keep_uninlined_css_extra_css_text(css: &str, kept: Option<&str>) {
     let block = kept.map_or(String::new(), |kept| format!("<style>{kept}</style>"));
-    let inlined = with_leftover_stylesheets(LeftoverCss::AtRules, &[], css, "<p>a</p>");
+    let inlined = with_leftover_stylesheets(KeepUninlinedCss::AtRules, &[], css, "<p>a</p>");
     assert_eq!(
         inlined.split("<body>").next().unwrap(),
         format!("<html><head><style>@media print {{ p {{ color: red; }} }}</style>{block}</head>")
@@ -5996,9 +6007,9 @@ fn leftover_css_extra_css_text(css: &str, kept: Option<&str>) {
 }
 
 #[test]
-fn leftover_css_of_links_rewrites_urls() {
+fn keep_uninlined_css_of_links_rewrites_urls() {
     let inlined = CssInliner::options()
-        .leftover_css(LeftoverCss::AtRules)
+        .keep_uninlined_css(KeepUninlinedCss::AtRules)
         .resolver(Arc::new(Stylesheets(vec![(
             "a.css",
             "@import url(\"x.css\"); @font-face { src: url(\"f.woff\"); }",
@@ -6013,11 +6024,11 @@ fn leftover_css_of_links_rewrites_urls() {
     );
 }
 
-#[test_case(LeftoverCss::None, ""; "none")]
-#[test_case(LeftoverCss::AtRules, r#"<link rel="stylesheet" media="print" href="print.css">"#; "at rules")]
-fn leftover_css_with_link_tags_for_other_media(leftover: LeftoverCss, head: &str) {
+#[test_case(KeepUninlinedCss::None, ""; "none")]
+#[test_case(KeepUninlinedCss::AtRules, r#"<link rel="stylesheet" media="print" href="print.css">"#; "at rules")]
+fn keep_uninlined_css_with_link_tags_for_other_media(leftover: KeepUninlinedCss, head: &str) {
     assert_eq!(
-        with_leftover_css(
+        with_keep_uninlined_css(
             leftover,
             r#"<link rel="stylesheet" media="print" href="print.css">"#,
             "<h1>a</h1>"
@@ -6027,9 +6038,9 @@ fn leftover_css_with_link_tags_for_other_media(leftover: LeftoverCss, head: &str
 }
 
 #[test]
-fn leftover_css_does_not_change_link_tags_kept_as_written() {
+fn keep_uninlined_css_does_not_change_link_tags_kept_as_written() {
     let inlined = CssInliner::options()
-        .leftover_css(LeftoverCss::All)
+        .keep_uninlined_css(KeepUninlinedCss::All)
         .link_tags(TagHandling::InlineKeep)
         .resolver(Arc::new(Stylesheets(vec![("a.css", LEFTOVER_CSS)])))
         .build()
@@ -6045,11 +6056,13 @@ fn leftover_css_does_not_change_link_tags_kept_as_written() {
     );
 }
 
-#[test_case(LeftoverCss::AtRules)]
-#[test_case(LeftoverCss::All)]
-fn leftover_css_in_fragment_drops_links_extra_css_and_css_argument(leftover: LeftoverCss) {
+#[test_case(KeepUninlinedCss::AtRules)]
+#[test_case(KeepUninlinedCss::All)]
+fn keep_uninlined_css_in_fragment_drops_links_extra_css_and_css_argument(
+    leftover: KeepUninlinedCss,
+) {
     let inlined = CssInliner::options()
-        .leftover_css(leftover)
+        .keep_uninlined_css(leftover)
         .keep_at_rules(true)
         .resolver(Arc::new(Stylesheets(vec![(
             "a.css",
@@ -6066,4 +6079,197 @@ fn leftover_css_in_fragment_drops_links_extra_css_and_css_argument(leftover: Lef
         inlined,
         r#"<style>@media print { h1 { color: red; } }</style><h1 style="color: blue;">a</h1>"#
     );
+}
+
+#[test_case(KeepUninlinedCss::None, ""; "none")]
+#[test_case(KeepUninlinedCss::AtRules, "@media (max-width: 600px) { h1 { font-size: 10px; } .sidebar { display: none; } }\n@font-face { font-family: X; src: url(x.woff); }"; "at rules")]
+#[test_case(KeepUninlinedCss::UsedAtRules, "@media (max-width: 600px) { h1 { font-size: 10px; } }\n@font-face { font-family: X; src: url(x.woff); }"; "used at rules")]
+#[test_case(KeepUninlinedCss::All, "a:hover { color: red; }\n.promo { margin: 0; }\n@media (max-width: 600px) { h1 { font-size: 10px; } .sidebar { display: none; } }\n@font-face { font-family: X; src: url(x.woff); }"; "all")]
+#[test_case(KeepUninlinedCss::Used, "a:hover { color: red; }\n@media (max-width: 600px) { h1 { font-size: 10px; } }\n@font-face { font-family: X; src: url(x.woff); }"; "used")]
+fn keep_uninlined_css_values(kept: KeepUninlinedCss, css: &str) {
+    let inlined = with_keep_uninlined_css(
+        kept,
+        "<style>h1 { color: blue; } a:hover { color: red; } .promo { margin: 0; } @media (max-width: 600px) { h1 { font-size: 10px; } .sidebar { display: none; } } @font-face { font-family: X; src: url(x.woff); }</style>",
+        LEFTOVER_BODY,
+    );
+    let head = if css.is_empty() {
+        String::new()
+    } else {
+        format!("<style>{css}</style>")
+    };
+    assert_eq!(
+        inlined,
+        format!("<html><head>{head}</head><body>{LEFTOVER_INLINED_BODY}</body></html>")
+    );
+}
+
+const UNUSED_BODY: &str = r#"<h1>a</h1><a href="x">b</a><span data-css-inline="ignore">c</span>"#;
+
+fn kept_in_head(kept: KeepUninlinedCss, css: &str) -> String {
+    with_keep_uninlined_css(kept, &format!("<style>{css}</style>"), UNUSED_BODY)
+        .split("<body>")
+        .next()
+        .unwrap()
+        .to_string()
+}
+
+fn head_with_style(css: &str) -> String {
+    if css.is_empty() {
+        "<html><head></head>".to_string()
+    } else {
+        format!("<html><head><style>{css}</style></head>")
+    }
+}
+
+#[test_case(".unused { margin: 0; } div:hover { color: red; } a:hover { color: red; }", "a:hover { color: red; }"; "rules that match no element")]
+#[test_case("h1:hover, .unused, p:focus, a:focus { color: red; }", "h1:hover, a:focus { color: red; }"; "selector list")]
+#[test_case(r".sm\:x { color: red; } .a:not(:hover) { color: red; } .1col { color: red; } ::selection { color: red; }", ".sm\\:x { color: red; }\n.a:not(:hover) { color: red; }\n.1col { color: red; }\n::selection { color: red; }"; "undecidable selectors")]
+#[test_case("span:hover { color: red; }", "span:hover { color: red; }"; "ignored element")]
+fn keep_uninlined_css_used_rules(css: &str, kept: &str) {
+    assert_eq!(
+        kept_in_head(KeepUninlinedCss::Used, css),
+        head_with_style(kept)
+    );
+}
+
+#[test_matrix(
+    [KeepUninlinedCss::UsedAtRules, KeepUninlinedCss::Used],
+    [
+        ("@media (max-width: 600px) { .unused { margin: 0; } h1 { font-size: 10px; } }", "@media (max-width: 600px) { h1 { font-size: 10px; } }"),
+        ("@media print { .unused, h1:hover, p { color: red; } }", "@media print { h1:hover { color: red; } }"),
+        ("@media print { h1 { color: red; } /* a */ .unused { margin: 0; } }", "@media print { h1 { color: red; } }"),
+        ("@media print { .unused { margin: 0; } } @supports (display: grid) { @media print { .unused { margin: 0; } } }", ""),
+        ("@media (max-width: 600px) { h1 { color: red; } @media print {} }", "@media (max-width: 600px) { h1 { color: red; } }"),
+        ("@media print { span { color: red; } }", "@media print { span { color: red; } }"),
+        (r"@media print { .sm\:x { color: red; } .a:not(:hover) { color: red; } }", r"@media print { .sm\:x { color: red; } .a:not(:hover) { color: red; } }"),
+        ("@media print { @font-face {} } @font-face {}", "@media print { @font-face {} }\n@font-face {}"),
+        ("@media print { @layer a { .unused { margin: 0; } } }", "@media print { @layer a; }"),
+        ("@media print { @layer { .unused { margin: 0; } } }", ""),
+    ]
+)]
+fn keep_uninlined_css_used_at_rules(kept: KeepUninlinedCss, case: (&str, &str)) {
+    let (css, expected) = case;
+    assert_eq!(kept_in_head(kept, css), head_with_style(expected));
+}
+
+#[test]
+fn keep_uninlined_css_used_at_rules_drops_plain_rules() {
+    assert_eq!(
+        kept_in_head(
+            KeepUninlinedCss::UsedAtRules,
+            "a:hover { color: red; } .unused { margin: 0; } @media print { .unused { margin: 0; } a { color: red; } }"
+        ),
+        head_with_style("@media print { a { color: red; } }")
+    );
+}
+
+#[test_case(false, ".unused { margin: 0; }\n@media print { h1 { color: red; } }"; "all")]
+#[test_case(true, "@media print { h1 { color: red; } }"; "used")]
+fn keep_uninlined_css_with_remove_unused_at_rules(used: bool, kept: &str) {
+    let inlined = CssInliner::options()
+        .keep_uninlined_css(if used {
+            KeepUninlinedCss::Used
+        } else {
+            KeepUninlinedCss::All
+        })
+        .remove_unused_at_rules(true)
+        .build()
+        .inline(
+            "<html><head><style>.unused { margin: 0; } @media print { h1 { color: red; } .unused { margin: 0; } }</style></head><body><h1>a</h1></body></html>",
+        )
+        .unwrap();
+    assert_eq!(
+        inlined,
+        format!("<html><head><style>{kept}</style></head><body><h1>a</h1></body></html>")
+    );
+}
+
+#[test_matrix(
+    [KeepUninlinedCss::UsedAtRules, KeepUninlinedCss::Used],
+    [(TagHandling::Keep, "<h1>a</h1>"), (TagHandling::InlineKeep, r#"<h1 style="color: blue;">a</h1>"#)]
+)]
+fn keep_uninlined_css_used_does_not_change_style_tags_kept_as_written(
+    kept: KeepUninlinedCss,
+    case: (TagHandling, &str),
+) {
+    let (handling, body) = case;
+    let head = "<style>.unused { margin: 0; } @media print { .unused { margin: 0; } }</style><style>h1 { color: blue; }</style>";
+    let inlined = CssInliner::options()
+        .style_tags(handling)
+        .keep_uninlined_css(kept)
+        .build()
+        .inline(&format!(
+            "<html><head>{head}</head><body><h1>a</h1></body></html>"
+        ))
+        .unwrap();
+    assert_eq!(
+        inlined,
+        format!("<html><head>{head}</head><body>{body}</body></html>")
+    );
+}
+
+#[test_case(KeepUninlinedCss::UsedAtRules)]
+#[test_case(KeepUninlinedCss::Used)]
+fn keep_uninlined_css_used_does_not_change_style_tags_marked_keep_or_for_other_media(
+    kept: KeepUninlinedCss,
+) {
+    let head = r#"<style data-css-inline="keep">h1 { color: blue; } .unused { margin: 0; } @media print { .unused { margin: 0; } }</style><style media="print">.unused { margin: 0; } @media print { .unused { margin: 0; } }</style>"#;
+    assert_eq!(
+        with_keep_uninlined_css(kept, head, "<h1>a</h1>"),
+        format!(r#"<html><head>{head}</head><body><h1 style="color: blue;">a</h1></body></html>"#)
+    );
+}
+
+#[test_case(KeepUninlinedCss::UsedAtRules)]
+#[test_case(KeepUninlinedCss::Used)]
+fn keep_uninlined_css_used_does_not_change_link_tags_kept_as_written(kept: KeepUninlinedCss) {
+    let inlined = CssInliner::options()
+        .keep_uninlined_css(kept)
+        .link_tags(TagHandling::InlineKeep)
+        .resolver(Arc::new(Stylesheets(vec![(
+            "a.css",
+            "h1 { color: blue; } .unused { margin: 0; } @media print { .unused { margin: 0; } }",
+        )])))
+        .build()
+        .inline(r#"<html><head><link rel="stylesheet" href="a.css"></head><body><h1>a</h1></body></html>"#)
+        .unwrap();
+    assert_eq!(
+        inlined,
+        r#"<html><head><link rel="stylesheet" href="a.css"></head><body><h1 style="color: blue;">a</h1></body></html>"#
+    );
+}
+
+#[test_case(KeepUninlinedCss::UsedAtRules, "@media (max-width: 600px) { h1 { font-size: 10px; } }"; "used at rules")]
+#[test_case(KeepUninlinedCss::Used, "a:hover { color: red; }\n@media (max-width: 600px) { h1 { font-size: 10px; } }"; "used")]
+fn keep_uninlined_css_used_of_links_and_extra_css(kept: KeepUninlinedCss, block: &str) {
+    let css = "a:hover { color: red; } .unused { margin: 0; } @media print { .unused { margin: 0; } } @media (max-width: 600px) { .unused, h1 { font-size: 10px; } }";
+    let inlined = CssInliner::options()
+        .keep_uninlined_css(kept)
+        .resolver(Arc::new(Stylesheets(vec![("a.css", css)])))
+        .extra_css(css)
+        .build()
+        .inline(&format!(
+            r#"<html><head><link rel="stylesheet" href="a.css"></head><body>{LEFTOVER_BODY}</body></html>"#
+        ))
+        .unwrap();
+    assert_eq!(
+        inlined,
+        format!(
+            "<html><head><style>{block}\n{block}</style></head><body>{LEFTOVER_BODY}</body></html>"
+        )
+    );
+}
+
+#[test_case(KeepUninlinedCss::UsedAtRules, "@media print { h1 { color: red; } }"; "used at rules")]
+#[test_case(KeepUninlinedCss::Used, "h1:hover { color: red; }\n@media print { h1 { color: red; } }"; "used")]
+fn keep_uninlined_css_used_in_fragment(kept: KeepUninlinedCss, css: &str) {
+    let inlined = CssInliner::options()
+        .keep_uninlined_css(kept)
+        .build()
+        .inline_fragment(
+            "<style>h1:hover { color: red; } .unused { margin: 0; } @media print { h1 { color: red; } .unused { margin: 0; } }</style><h1>a</h1>",
+            "",
+        )
+        .unwrap();
+    assert_eq!(inlined, format!("<style>{css}</style><h1>a</h1>"));
 }
