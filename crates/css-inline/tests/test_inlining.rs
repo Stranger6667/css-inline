@@ -7,7 +7,7 @@ mod utils;
 #[cfg(feature = "stylesheet-cache")]
 use css_inline::StylesheetCache;
 use css_inline::{
-    inline, CssInliner, InlineError, InlineOptions, StylesheetResolver, TagHandling,
+    inline, CssInliner, InlineError, InlineOptions, LeftoverCss, StylesheetResolver, TagHandling,
     TemplateSyntax, Url,
 };
 #[cfg(feature = "stylesheet-cache")]
@@ -5629,4 +5629,226 @@ fn keep_at_rules_with_rules_left_in_link_stylesheets() {
         .inline(STYLE_DOCUMENT)
         .unwrap();
     assert_eq!(inlined, expected);
+}
+
+const LEFTOVER_CSS: &str = "h1 { color: blue; } a:hover { color: red; } .unused { margin: 0; } @media (max-width: 600px) { h1 { font-size: 10px; } }";
+const LEFTOVER_BODY: &str = r#"<h1>a</h1><a href="x">b</a>"#;
+const LEFTOVER_INLINED_BODY: &str = r#"<h1 style="color: blue;">a</h1><a href="x">b</a>"#;
+
+fn with_leftover_css(leftover: LeftoverCss, head: &str, body: &str) -> String {
+    CssInliner::options()
+        .leftover_css(leftover)
+        .build()
+        .inline(&format!(
+            "<html><head>{head}</head><body>{body}</body></html>"
+        ))
+        .unwrap()
+}
+
+#[test_case(LeftoverCss::None, ""; "none")]
+#[test_case(LeftoverCss::AtRules, r#"<style id="main">@media (max-width: 600px) { h1 { font-size: 10px; } }</style>"#; "at rules")]
+#[test_case(LeftoverCss::NonInlinable, "<style id=\"main\">a:hover { color: red; }\n@media (max-width: 600px) { h1 { font-size: 10px; } }</style>"; "non inlinable")]
+#[test_case(LeftoverCss::All, "<style id=\"main\">a:hover { color: red; }\n.unused { margin: 0; }\n@media (max-width: 600px) { h1 { font-size: 10px; } }</style>"; "all")]
+fn leftover_css_stays_in_its_style_tag(leftover: LeftoverCss, head: &str) {
+    assert_eq!(
+        with_leftover_css(
+            leftover,
+            &format!(r#"<style id="main">{LEFTOVER_CSS}</style>"#),
+            LEFTOVER_BODY
+        ),
+        format!("<html><head>{head}</head><body>{LEFTOVER_INLINED_BODY}</body></html>")
+    );
+}
+
+#[test]
+fn leftover_css_removes_style_tags_with_nothing_left() {
+    assert_eq!(
+        with_leftover_css(
+            LeftoverCss::AtRules,
+            "<style>h1 { color: blue; } a:hover { color: red; }</style><style>@media print { h1 { color: red; } }</style>",
+            LEFTOVER_BODY
+        ),
+        format!("<html><head><style>@media print {{ h1 {{ color: red; }} }}</style></head><body>{LEFTOVER_INLINED_BODY}</body></html>")
+    );
+}
+
+#[test]
+fn leftover_css_stays_in_body() {
+    assert_eq!(
+        with_leftover_css(
+            LeftoverCss::AtRules,
+            "",
+            &format!("<style>{LEFTOVER_CSS}</style>{LEFTOVER_BODY}")
+        ),
+        format!("<html><head></head><body><style>@media (max-width: 600px) {{ h1 {{ font-size: 10px; }} }}</style>{LEFTOVER_INLINED_BODY}</body></html>")
+    );
+}
+
+#[test_case(LeftoverCss::None)]
+#[test_case(LeftoverCss::AtRules)]
+#[test_case(LeftoverCss::All)]
+fn leftover_css_keeps_style_tags_marked_keep(leftover: LeftoverCss) {
+    let head = format!(r#"<style data-css-inline="keep">{LEFTOVER_CSS}</style>"#);
+    assert_eq!(
+        with_leftover_css(
+            leftover,
+            &format!(
+                r#"{head}<style data-css-inline="ignore">h1 {{ color: red; }} @media print {{ h1 {{ color: red; }} }}</style>"#
+            ),
+            LEFTOVER_BODY
+        ),
+        format!("<html><head>{head}</head><body>{LEFTOVER_INLINED_BODY}</body></html>")
+    );
+}
+
+#[test_case(LeftoverCss::None, ""; "none")]
+#[test_case(LeftoverCss::AtRules, r#"<style media="print">h1 { color: red; }</style>"#; "at rules")]
+#[test_case(LeftoverCss::All, r#"<style media="print">h1 { color: red; }</style>"#; "all")]
+fn leftover_css_with_style_tags_for_other_media(leftover: LeftoverCss, head: &str) {
+    assert_eq!(
+        with_leftover_css(
+            leftover,
+            r#"<style media="print">h1 { color: red; }</style><style>h1 { color: blue; }</style>"#,
+            "<h1>a</h1>"
+        ),
+        format!(r#"<html><head>{head}</head><body><h1 style="color: blue;">a</h1></body></html>"#)
+    );
+}
+
+#[test_case(TagHandling::Keep, "<h1>a</h1>"; "keep")]
+#[test_case(TagHandling::InlineKeep, r#"<h1 style="color: blue;">a</h1>"#; "inline keep")]
+fn leftover_css_does_not_change_style_tags_kept_as_written(handling: TagHandling, body: &str) {
+    let head = format!("<style>{LEFTOVER_CSS}</style>");
+    let inlined = CssInliner::options()
+        .style_tags(handling)
+        .leftover_css(LeftoverCss::AtRules)
+        .build()
+        .inline(&format!(
+            "<html><head>{head}</head><body><h1>a</h1></body></html>"
+        ))
+        .unwrap();
+    assert_eq!(
+        inlined,
+        format!("<html><head>{head}</head><body>{body}</body></html>")
+    );
+}
+
+#[test_case("@charset \"utf-8\"; @media print { h1 { color: red; } }", Some("@media print { h1 { color: red; } }"); "leading charset")]
+#[test_case("h1 { color: blue; } @charset \"utf-8\"; @media print { h1 { color: red; } }", Some("@media print { h1 { color: red; } }"); "charset after a rule")]
+#[test_case("@media (max-width: 600px) {}", None; "empty conditional rule")]
+#[test_case("@media (max-width: 600px) { /* a */ @supports (display: grid) { } }", None; "nested empty conditional rules")]
+#[test_case("@media (max-width: 600px) { h1 { color: blue; } } @supports (display: grid) {}", Some("@media (max-width: 600px) { h1 { color: blue; } }"); "empty conditional rule after a kept one")]
+#[test_case("@media (max-width: 600px) { h1 { color: red; } @media print {} }", Some("@media (max-width: 600px) { h1 { color: red; } @media print {} }"); "empty block inside a kept rule")]
+#[test_case("@media print { @font-face {} }", Some("@media print { @font-face {} }"); "other at-rule inside a conditional rule")]
+#[test_case("@media print { @layer a {} }", Some("@media print { @layer a {} }"); "layer inside a conditional rule")]
+#[test_case("@font-face {}", Some("@font-face {}"); "empty non-conditional rule")]
+#[test_case("@import url(\"a.css\"); h1 { color: blue; } @font-face { font-family: x; }", Some("@import url(\"a.css\");\n@font-face { font-family: x; }"); "one rule per line")]
+#[test_case("@media print { h1 { color: red; } } /* a */ @media screen { h1 { color: red; } } /* b */", Some("@media print { h1 { color: red; } }\n@media screen { h1 { color: red; } }"); "comments between rules")]
+#[test_case("@media print { /* a */ h1 { color: red; } }", Some("@media print { /* a */ h1 { color: red; } }"); "comment inside a rule")]
+fn leftover_css_at_rules_text(css: &str, kept: Option<&str>) {
+    let head = kept.map_or(String::new(), |kept| format!("<style>{kept}</style>"));
+    let inlined = with_leftover_css(
+        LeftoverCss::AtRules,
+        &format!("<style>{css}</style>"),
+        "<p>a</p>",
+    );
+    assert_eq!(
+        inlined.split("<body>").next().unwrap(),
+        format!("<html><head>{head}</head>")
+    );
+}
+
+#[test_case(LeftoverCss::All, "/* a */ h1:hover { color: red; } /* b */ .unused { margin: 0; } /* c */", "h1:hover { color: red; }\n.unused { margin: 0; }"; "comments between plain rules")]
+#[test_case(LeftoverCss::All, "h1, .unused, p:focus { color: red; }", ".unused, p:focus { color: red; }"; "selector list")]
+#[test_case(LeftoverCss::NonInlinable, "h1, .unused, p:focus { color: red; }", "p:focus { color: red; }"; "selector list without unused selectors")]
+#[test_case(LeftoverCss::All, ".unused { *zoom: 1; } .empty {}", ""; "rules without declarations")]
+fn leftover_css_rules_text(leftover: LeftoverCss, css: &str, kept: &str) {
+    let head = if kept.is_empty() {
+        String::new()
+    } else {
+        format!("<style>{kept}</style>")
+    };
+    let inlined = with_leftover_css(
+        leftover,
+        &format!("<style>{css}</style>"),
+        "<h1>a</h1><p>b</p>",
+    );
+    assert_eq!(
+        inlined.split("<body>").next().unwrap(),
+        format!("<html><head>{head}</head>")
+    );
+}
+
+#[test_case("p:focus", true; "state")]
+#[test_case("p::before", true; "pseudo-element")]
+#[test_case("::selection", true; "pseudo-element alone")]
+#[test_case("div:hover", true; "state on an absent element")]
+#[test_case(".a > :hover", true; "state alone after a combinator")]
+#[test_case(".a:not(:hover)", true; "state inside a functional pseudo-class")]
+#[test_case(r".sm\:x", true; "escaped colon")]
+#[test_case(r#"a[href^="mailto:"]"#, true; "colon in a string")]
+#[test_case("p:lang(en)", true; "functional pseudo-class the engine cannot parse")]
+#[test_case(".1col", true; "selector the engine cannot parse")]
+#[test_case("svg|a", true; "namespace")]
+#[test_case(".a &", true; "nesting selector")]
+#[test_case(".unused", false; "unmatched")]
+#[test_case("div", false; "absent element")]
+#[test_case("p:first-child", false; "static pseudo-class")]
+#[test_case("p:not(.a)", false; "functional pseudo-class")]
+#[test_case("div:first-child", false; "static pseudo-class on an absent element")]
+fn leftover_css_non_inlinable_selectors(selector: &str, kept: bool) {
+    let rule = format!("{selector} {{ color: red; }}");
+    let inlined = with_leftover_css(
+        LeftoverCss::NonInlinable,
+        &format!("<style>{rule}</style>"),
+        "<p>a</p>",
+    );
+    let head = if kept {
+        format!("<style>{rule}</style>")
+    } else {
+        String::new()
+    };
+    assert_eq!(
+        inlined.split("<body>").next().unwrap(),
+        format!("<html><head>{head}</head>")
+    );
+}
+
+#[test]
+fn leftover_css_in_fragment() {
+    let inlined = CssInliner::options()
+        .leftover_css(LeftoverCss::AtRules)
+        .build()
+        .inline_fragment(&format!("<style>{LEFTOVER_CSS}</style>{LEFTOVER_BODY}"), "")
+        .unwrap();
+    assert_eq!(
+        inlined,
+        format!("<style>@media (max-width: 600px) {{ h1 {{ font-size: 10px; }} }}</style>{LEFTOVER_INLINED_BODY}")
+    );
+}
+
+#[test_case("none", Ok(LeftoverCss::None))]
+#[test_case("at_rules", Ok(LeftoverCss::AtRules))]
+#[test_case("non_inlinable", Ok(LeftoverCss::NonInlinable))]
+#[test_case("all", Ok(LeftoverCss::All))]
+#[test_case("at-rules", Err("unknown leftover CSS `at-rules`, expected one of: none, at_rules, non_inlinable, all".to_string()))]
+fn leftover_css_from_name(name: &str, expected: Result<LeftoverCss, String>) {
+    assert_eq!(
+        name.parse::<LeftoverCss>()
+            .map_err(|error| error.to_string()),
+        expected
+    );
+}
+
+#[test_case(LeftoverCss::NonInlinable)]
+#[test_case(LeftoverCss::All)]
+fn leftover_css_drops_rules_matching_ignored_elements(leftover: LeftoverCss) {
+    assert_eq!(
+        with_leftover_css(
+            leftover,
+            "<style>h1 { color: red; }</style>",
+            r#"<h1 data-css-inline="ignore">a</h1>"#
+        ),
+        r#"<html><head></head><body><h1 data-css-inline="ignore">a</h1></body></html>"#
+    );
 }

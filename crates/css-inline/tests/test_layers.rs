@@ -2,7 +2,7 @@
 #[macro_use]
 mod utils;
 
-use css_inline::{inline, inline_fragment, CssInliner};
+use css_inline::{inline, inline_fragment, CssInliner, LeftoverCss};
 use test_case::test_case;
 
 fn body(html: &str) -> &str {
@@ -578,4 +578,68 @@ fn invalid_at_rule_without_block_is_skipped(style: &str) {
         body = "<p></p>",
         expected = r#"<p style="color: red;"></p>"#
     )
+}
+
+#[test_case("@layer a { h1 { color: blue } }", ""; "only plain rules")]
+#[test_case("@layer a { h1 { color: blue } /* a */ @media print { h1 { color: red } } /* b */ }", "@layer a {\n@media print { h1 { color: red } }\n}"; "at-rule inside a layer")]
+#[test_case("@layer { @media print { h1 { color: red } } }", "@layer {\n@media print { h1 { color: red } }\n}"; "anonymous layer")]
+#[test_case("@layer a { @layer b { @media print { h1 { color: red } } @font-face { font-family: x } } }", "@layer a {\n@layer b {\n@media print { h1 { color: red } }\n@font-face { font-family: x }\n}\n}"; "nested layers")]
+#[test_case("@layer a, b; @layer a { h1 { color: blue } } @layer b { @media print { h1 { color: red } } }", "@layer a, b;\n@layer b {\n@media print { h1 { color: red } }\n}"; "statement")]
+#[test_case("@layer a, b; @layer a { h1 { color: blue } }", ""; "statement without kept blocks")]
+#[test_case("@layer a { h1 { color: blue } } @layer b { @media print { h1 { color: red } } } @layer a { @media print { h1 { color: green } } }", "@layer a;\n@layer b {\n@media print { h1 { color: red } }\n}\n@layer a {\n@media print { h1 { color: green } }\n}"; "emptied block that declares a kept layer")]
+#[test_case("@layer a { h1 { color: blue } } @layer b { @media print { h1 { color: red } } }", "@layer b {\n@media print { h1 { color: red } }\n}"; "emptied block of a layer without kept rules")]
+#[test_case("@layer a { @media print {} }", ""; "empty conditional rule inside a layer")]
+#[test_case("@layer a { .unused { margin: 0 } h1:hover { color: red } }", ""; "rules left in a layer")]
+fn leftover_at_rules_in_layers(css: &str, kept: &str) {
+    let inlined = CssInliner::options()
+        .leftover_css(LeftoverCss::AtRules)
+        .build()
+        .inline(&html!(css, "<h1></h1>"))
+        .unwrap();
+    let head = if kept.is_empty() {
+        String::new()
+    } else {
+        format!("<style>{kept}</style>")
+    };
+    assert_eq!(
+        inlined.split("<body>").next().unwrap(),
+        format!("<html><head>{head}</head>")
+    );
+}
+
+#[test]
+fn leftover_rules_in_layers() {
+    let inlined = CssInliner::options()
+        .leftover_css(LeftoverCss::All)
+        .build()
+        .inline(&html!(
+            "@layer a { h1 { color: blue } /* a */ h1:hover { color: red } .unused { margin: 0 } }",
+            "<h1></h1>"
+        ))
+        .unwrap();
+    assert_eq!(
+        inlined,
+        "<html><head><style>@layer a {\nh1:hover { color: red; }\n.unused { margin: 0; }\n}</style></head><body><h1 style=\"color: blue;\"></h1></body></html>"
+    );
+}
+
+#[test_case(LeftoverCss::AtRules, "@layer a { h1 { color: blue } }", ""; "at rules")]
+#[test_case(LeftoverCss::All, "@layer a { h1 { color: blue } }", ""; "all")]
+#[test_case(LeftoverCss::All, "@layer a { .unused {} }", ""; "rule without declarations")]
+fn leftover_layers_ignore_extra_css_rules(leftover: LeftoverCss, css: &str, kept: &str) {
+    let inlined = CssInliner::options()
+        .leftover_css(leftover)
+        .extra_css("@layer a { .unused { margin: 0 } }")
+        .build()
+        .inline(&html!(css, "<h1></h1>"))
+        .unwrap();
+    let head = if kept.is_empty() {
+        String::new()
+    } else {
+        format!("<style>{kept}</style>")
+    };
+    assert_eq!(
+        inlined.split("<body>").next().unwrap(),
+        format!("<html><head>{head}</head>")
+    );
 }

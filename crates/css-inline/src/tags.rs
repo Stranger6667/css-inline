@@ -65,3 +65,50 @@ impl FromStr for TagHandling {
         }
     }
 }
+
+/// Which CSS that was not inlined stays in the output.
+///
+/// Set it with [`InlineOptions::leftover_css`](crate::InlineOptions::leftover_css).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum LeftoverCss {
+    /// Nothing.
+    None,
+    /// At-rules, such as `@media` or `@font-face`.
+    AtRules,
+    /// At-rules and the rules that cannot be inlined, such as `a:hover`.
+    NonInlinable,
+    /// At-rules and every rule that was not inlined, including rules that match no element.
+    All,
+}
+
+/// Error for a [`LeftoverCss`] name that does not exist.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ParseLeftoverCssError(String);
+
+impl fmt::Display for ParseLeftoverCssError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "unknown leftover CSS `{}`, expected one of: none, at_rules, non_inlinable, all",
+            self.0
+        )
+    }
+}
+
+impl std::error::Error for ParseLeftoverCssError {}
+
+impl FromStr for LeftoverCss {
+    type Err = ParseLeftoverCssError;
+
+    /// Parse a name, such as `at_rules`.
+    fn from_str(name: &str) -> Result<Self, Self::Err> {
+        match name {
+            "none" => Ok(LeftoverCss::None),
+            "at_rules" => Ok(LeftoverCss::AtRules),
+            "non_inlinable" => Ok(LeftoverCss::NonInlinable),
+            "all" => Ok(LeftoverCss::All),
+            _ => Err(ParseLeftoverCssError(name.to_string())),
+        }
+    }
+}
