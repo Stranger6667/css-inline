@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-19
+
 ### Added
 
 - `setTemplateSyntax` and `addTemplateDelimiters` to keep template code, such as `{% for %}` around table rows or `<% if a < b %>`, as written for HTML that a template engine renders after inlining.
@@ -328,7 +330,8 @@
 
 - Initial public release
 
-[Unreleased]: https://github.com/Stranger6667/css-inline/compare/java-v0.28.0...HEAD
+[Unreleased]: https://github.com/Stranger6667/css-inline/compare/java-v0.29.0...HEAD
+[0.29.0]: https://github.com/Stranger6667/css-inline/compare/java-v0.28.0...java-v0.29.0
 [0.28.0]: https://github.com/Stranger6667/css-inline/compare/java-v0.27.0...java-v0.28.0
 [0.27.0]: https://github.com/Stranger6667/css-inline/compare/java-v0.26.0...java-v0.27.0
 [0.26.0]: https://github.com/Stranger6667/css-inline/compare/java-v0.25.0...java-v0.26.0
