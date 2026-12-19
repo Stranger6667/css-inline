@@ -72,7 +72,8 @@ class CssInlineTest extends TestCase
     public function testCssInlinerWithBaseUrl(): void
     {
         $inliner = new CssInliner(
-            baseUrl: 'https://example.com/'
+            baseUrl: 'https://example.com/',
+            linkTags: 'inline',
         );
 
         $html = '<p>Test</p>';
@@ -198,6 +199,7 @@ class CssInlineTest extends TestCase
     {
         $cache = new StylesheetCache(size: 10);
         $inliner = new CssInliner(
+            linkTags: 'inline',
             cache: $cache,
         );
 
@@ -265,14 +267,14 @@ class CssInlineTest extends TestCase
         $this->expectException(\CssInline\MissingStylesheetError::class);
         $this->expectExceptionMessage('Missing stylesheet file: tests/missing.css');
 
-        \CssInline\inline('<html><head><link href="tests/missing.css" rel="stylesheet"></head><body></body></html>');
+        (new CssInliner(linkTags: 'inline'))->inline('<html><head><link href="tests/missing.css" rel="stylesheet"></head><body></body></html>');
     }
 
     public function testUnreadableStylesheet(): void
     {
         $this->expectException(\CssInline\IoError::class);
 
-        \CssInline\inline('<html><head><link href="tests" rel="stylesheet"></head><body></body></html>');
+        (new CssInliner(linkTags: 'inline'))->inline('<html><head><link href="tests" rel="stylesheet"></head><body></body></html>');
     }
 
     public function testNetworkError(): void
@@ -280,7 +282,7 @@ class CssInlineTest extends TestCase
         $this->expectException(\CssInline\NetworkError::class);
         $this->expectExceptionMessage('builder error: http:');
 
-        \CssInline\inline('<html><head><link href="http:" rel="stylesheet"></head><body></body></html>');
+        (new CssInliner(linkTags: 'inline'))->inline('<html><head><link href="http:" rel="stylesheet"></head><body></body></html>');
     }
 
     public static function errorClassProvider(): array
@@ -376,6 +378,7 @@ class CssInlineTest extends TestCase
     {
         $inliner = new CssInliner(
             mediaType: 'print',
+            keepUninlinedCss: 'none',
         );
 
         $html = '<html><head><style>@media print { h1 { color: red } } @media screen { h1 { color: blue } }</style></head><body><h1>Test</h1></body></html>';
@@ -448,6 +451,67 @@ class CssInlineTest extends TestCase
         $html = '<html><head>' . self::TAG_HANDLING_LINK . '</head><body><h1>T</h1></body></html>';
 
         $this->assertEquals("<html><head>$head</head><body><h1>T</h1></body></html>", $inliner->inline($html));
+    }
+
+    public function testDefaults(): void
+    {
+        $html = '<html><head><style>h1 { color: blue; } @media (max-width: 600px) { h1 { color: red; } }</style>'
+            . self::TAG_HANDLING_LINK . '</head><body><h1>T</h1></body></html>';
+        $expected = '<html><head><style>@media (max-width: 600px) { h1 { color: red; } }</style>'
+            . self::TAG_HANDLING_LINK . '</head><body><h1 style="color: blue;">T</h1></body></html>';
+
+        $this->assertEquals($expected, \CssInline\inline($html));
+        $this->assertEquals($expected, (new CssInliner())->inline($html));
+    }
+
+    public static function linkTagsWithoutLoadingProvider(): array
+    {
+        return [
+            'unset' => [[]],
+            'keep' => [['linkTags' => 'keep']],
+            'remove' => [['linkTags' => 'remove']],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('linkTagsWithoutLoadingProvider')]
+    public function testUnusedBaseUrl(array $linkTags): void
+    {
+        $inliner = new CssInliner(...['baseUrl' => 'https://example.com/', ...$linkTags]);
+        $html = '<html><head>' . self::TAG_HANDLING_LINK . '</head><body><h1>T</h1></body></html>';
+        $message = '`base_url` is used only with `link_tags="inline"`: set `link_tags="inline"` or remove it';
+
+        foreach ([fn() => $inliner->inline($html), fn() => $inliner->inlineFragment($html, '')] as $call) {
+            try {
+                $call();
+                $this->fail('Expected \ValueError');
+            } catch (\ValueError $error) {
+                $this->assertSame($message, $error->getMessage());
+            }
+        }
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('linkTagsWithoutLoadingProvider')]
+    public function testUnusedCache(array $linkTags): void
+    {
+        $this->expectException(\ValueError::class);
+        $this->expectExceptionMessage('`cache` is used only with `link_tags="inline"`: set `link_tags="inline"` or remove it');
+
+        (new CssInliner(...['cache' => new StylesheetCache(size: 5), ...$linkTags]))->inline('<h1>T</h1>');
+    }
+
+    public function testUnusedLoadingOptions(): void
+    {
+        $this->expectException(\ValueError::class);
+        $this->expectExceptionMessage('`base_url` and `cache` are used only with `link_tags="inline"`: set `link_tags="inline"` or remove them');
+
+        (new CssInliner(baseUrl: 'https://example.com/', cache: new StylesheetCache(size: 5)))->inline('<h1>T</h1>');
+    }
+
+    public function testLoadingOptionsWithInlinedLinkTags(): void
+    {
+        $inliner = new CssInliner(baseUrl: 'https://example.com/', cache: new StylesheetCache(size: 5), linkTags: 'inline');
+
+        $this->assertSame('<html><head></head><body><h1>T</h1></body></html>', $inliner->inline('<h1>T</h1>'));
     }
 
     public static function tagHandlingOptionProvider(): array

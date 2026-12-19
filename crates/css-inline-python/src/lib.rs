@@ -79,6 +79,7 @@ impl InlineErrorWrapper {
             }
             rust_inline::InlineError::Io(_) => IoError::new_err(message),
             rust_inline::InlineError::Network { .. } => NetworkError::new_err(message),
+            rust_inline::InlineError::UnusedLoadingOptions { .. } => InlineError::new_err(message),
             _ => unreachable!("every `InlineError` variant has an exception class"),
         }
     }

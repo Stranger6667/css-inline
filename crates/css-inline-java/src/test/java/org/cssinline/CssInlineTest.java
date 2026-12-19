@@ -18,6 +18,9 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 class CssInlineTest {
 
+	private static final CssInlineConfig LOAD_LINKS = new CssInlineConfig.Builder().setLinkTags(TagHandling.INLINE)
+			.build();
+
 	@Test
 	void inlinesSimpleStyleTag() {
 		String html = "<html><head><style>h1 { color: blue; }</style></head><body><h1>Hello</h1></body></html>";
@@ -40,7 +43,8 @@ class CssInlineTest {
 
 	@Test
 	void validBaseUrlParses() {
-		CssInlineConfig cfg = new CssInlineConfig.Builder().setBaseUrl("https://example.com/styles/").build();
+		CssInlineConfig cfg = new CssInlineConfig.Builder().setLinkTags(TagHandling.INLINE)
+				.setBaseUrl("https://example.com/styles/").build();
 
 		String in = "<p>No styles</p>";
 		String out = CssInline.inline(in, cfg);
@@ -58,21 +62,22 @@ class CssInlineTest {
 
 	@Test
 	void missingStylesheetThrows() {
-		MissingStylesheetException ex = assertThrows(MissingStylesheetException.class, () -> CssInline
-				.inline("<html><head><link href=\"src/test/missing.css\" rel=\"stylesheet\"></head><body></body></html>"));
+		MissingStylesheetException ex = assertThrows(MissingStylesheetException.class, () -> CssInline.inline(
+				"<html><head><link href=\"src/test/missing.css\" rel=\"stylesheet\"></head><body></body></html>",
+				LOAD_LINKS));
 		assertEquals("Missing stylesheet file: src/test/missing.css", ex.getMessage());
 	}
 
 	@Test
 	void unreadableStylesheetThrows() {
 		assertThrows(IoException.class, () -> CssInline
-				.inline("<html><head><link href=\"src/test\" rel=\"stylesheet\"></head><body></body></html>"));
+				.inline("<html><head><link href=\"src/test\" rel=\"stylesheet\"></head><body></body></html>", LOAD_LINKS));
 	}
 
 	@Test
 	void networkErrorThrows() {
 		NetworkException ex = assertThrows(NetworkException.class, () -> CssInline
-				.inline("<html><head><link href=\"http:\" rel=\"stylesheet\"></head><body></body></html>"));
+				.inline("<html><head><link href=\"http:\" rel=\"stylesheet\"></head><body></body></html>", LOAD_LINKS));
 		assertEquals("builder error: http:", ex.getMessage());
 	}
 
@@ -244,7 +249,8 @@ class CssInlineTest {
   void mediaType() {
       String html = "<html><head><style>@media print { h1 { color: red } } @media screen { h1 { color: blue } }</style></head><body><h1>Test</h1></body></html>";
 
-      CssInlineConfig cfg = new CssInlineConfig.Builder().setMediaType("print").build();
+      CssInlineConfig cfg = new CssInlineConfig.Builder().setMediaType("print")
+              .setKeepUninlinedCss(KeepUninlinedCss.NONE).build();
 
       assertEquals("<html><head></head><body><h1 style=\"color: red;\">Test</h1></body></html>", CssInline.inline(html, cfg));
   }
@@ -268,6 +274,83 @@ class CssInlineTest {
       CssInlineConfig cfg = new CssInlineConfig.Builder().setStyleTags(handling).build();
 
       assertEquals("<html><head>" + head + "</head><body>" + body + "</body></html>", CssInline.inline(html, cfg));
+  }
+
+  @Test
+  void defaults() {
+      String html = "<html><head><style>h1 { color: blue; } @media (max-width: 600px) { h1 { color: red; } }</style>"
+              + TAG_HANDLING_LINK + "</head><body><h1>T</h1></body></html>";
+      String expected = "<html><head><style>@media (max-width: 600px) { h1 { color: red; } }</style>"
+              + TAG_HANDLING_LINK + "</head><body>" + INLINED_H1 + "</body></html>";
+
+      assertEquals(expected, CssInline.inline(html));
+      try (CssInliner inliner = new CssInliner()) {
+          assertEquals(expected, inliner.inline(html));
+      }
+  }
+
+  private static String unusedLoadingOptions(String subject, boolean plural) {
+      return subject + (plural ? " are" : " is") + " used only with `link_tags=\"inline\"`: set `link_tags=\"inline\"` or remove "
+              + (plural ? "them" : "it");
+  }
+
+  private static CssInlineConfig.Builder withoutInlinedLinkTags(TagHandling handling) {
+      CssInlineConfig.Builder builder = new CssInlineConfig.Builder();
+      return handling == null ? builder : builder.setLinkTags(handling);
+  }
+
+  static Stream<TagHandling> linkTagsWithoutLoading() {
+      return Stream.of(null, TagHandling.KEEP, TagHandling.REMOVE);
+  }
+
+  @ParameterizedTest
+  @MethodSource("linkTagsWithoutLoading")
+  void unusedBaseUrlThrows(TagHandling handling) {
+      CssInlineConfig cfg = withoutInlinedLinkTags(handling).setBaseUrl("https://example.com/").build();
+      String html = "<html><head>" + TAG_HANDLING_LINK + "</head><body><h1>T</h1></body></html>";
+      String message = unusedLoadingOptions("`base_url`", false);
+
+      IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> CssInline.inline(html, cfg));
+      assertEquals(message, ex.getMessage());
+      ex = assertThrows(IllegalArgumentException.class, () -> CssInline.inlineFragment(html, "", cfg));
+      assertEquals(message, ex.getMessage());
+      ex = assertThrows(IllegalArgumentException.class, () -> CssInline.inlineMany(List.of(html), cfg));
+      assertEquals(message, ex.getMessage());
+      try (CssInliner inliner = new CssInliner(cfg)) {
+          ex = assertThrows(IllegalArgumentException.class, () -> inliner.inline(html));
+          assertEquals(message, ex.getMessage());
+      }
+  }
+
+  @ParameterizedTest
+  @MethodSource("linkTagsWithoutLoading")
+  void unusedCacheSizeThrows(TagHandling handling) {
+      CssInlineConfig cfg = withoutInlinedLinkTags(handling).setCacheSize(5).build();
+
+      try (CssInliner inliner = new CssInliner(cfg)) {
+          IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> inliner.inline("<h1>T</h1>"));
+          assertEquals(unusedLoadingOptions("`cache`", false), ex.getMessage());
+      }
+  }
+
+  @Test
+  void unusedBaseUrlAndCacheSizeThrow() {
+      CssInlineConfig cfg = new CssInlineConfig.Builder().setBaseUrl("https://example.com/").setCacheSize(5).build();
+
+      try (CssInliner inliner = new CssInliner(cfg)) {
+          IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> inliner.inline("<h1>T</h1>"));
+          assertEquals(unusedLoadingOptions("`base_url` and `cache`", true), ex.getMessage());
+      }
+  }
+
+  @Test
+  void loadingOptionsWithInlinedLinkTags() {
+      CssInlineConfig cfg = new CssInlineConfig.Builder().setBaseUrl("https://example.com/").setCacheSize(5)
+              .setLinkTags(TagHandling.INLINE).build();
+
+      try (CssInliner inliner = new CssInliner(cfg)) {
+          assertEquals("<html><head></head><body><h1>T</h1></body></html>", inliner.inline("<h1>T</h1>"));
+      }
   }
 
   static Stream<Arguments> linkTagsCases() {
@@ -436,7 +519,7 @@ class CssInlineTest {
 			exchange.close();
 		});
 		server.start();
-		CssInlineConfig cfg = new CssInlineConfig.Builder().setCacheSize(5).build();
+		CssInlineConfig cfg = new CssInlineConfig.Builder().setLinkTags(TagHandling.INLINE).setCacheSize(5).build();
 		try (CssInliner inliner = new CssInliner(cfg)) {
 			String html = "<html><head><link href=\"http://127.0.0.1:" + server.getAddress().getPort()
 					+ "/style.css\" rel=\"stylesheet\"></head><body><h1>Hello</h1></body></html>";

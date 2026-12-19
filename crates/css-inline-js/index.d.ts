@@ -5,7 +5,8 @@ export type ErrorCode =
   | "MissingStylesheet"
   | "Io"
   | "Network"
-  | "InvalidUrl";
+  | "InvalidUrl"
+  | "UnusedLoadingOptions";
 /** Inliner that keeps its options, parsed `extraCss` and stylesheet cache across calls. */
 export declare class CssInliner {
   constructor(options?: (InlineOptions & { /** An LRU cache for external stylesheets. */ cache?: StylesheetCache }) | undefined | null)
@@ -44,16 +45,22 @@ export declare function inlineManyFragments(htmls: Array<string>, css: string, o
 export interface InlineOptions {
   /** What happens to `<style>` tags and their CSS: `keep`, `remove` or `inline` (default). */
   styleTags?: 'keep' | 'remove' | 'inline'
-  /** What happens to `<link>` tags and their CSS, with the same values as `styleTags`. */
+  /**
+   * What happens to `<link>` tags and their CSS, with the same values as `styleTags`; `keep` by
+   * default.
+   */
   linkTags?: 'keep' | 'remove' | 'inline'
   /**
-   * Which CSS that was not inlined stays in the output: `none` (default), `at_rules`,
+   * Which CSS that was not inlined stays in the output: `none`, `at_rules` (default),
    * `used_at_rules`, `all` or `used`.
    */
   keepUninlinedCss?: 'none' | 'at_rules' | 'used_at_rules' | 'all' | 'used'
   /** Remove trailing semicolons and spaces between properties and values. */
   minifyCss?: boolean
-  /** Used for loading external stylesheets via relative URLs. */
+  /**
+   * Used for loading external stylesheets via relative URLs with `linkTags: "inline"`; without
+   * `linkTags`, inlining fails.
+   */
   baseUrl?: string
   /** Additional CSS to inline. */
   extraCss?: string

@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Added
+
+- `UnusedLoadingOptions` error code for `baseUrl` or `cache` set without `linkTags: "inline"`.
+
+### Changed
+
+- **BREAKING**: `linkTags` default to `"keep"`, which keeps `<link>` tags without loading their stylesheets. Pass `linkTags: "inline"` for the 0.29 output.
+- **BREAKING**: `keepUninlinedCss` default to `"at_rules"`, which keeps at-rules such as `@media` in their `<style>` tags. Pass `keepUninlinedCss: "none"` for the 0.29 output.
+
 ### Removed
 
 - **BREAKING**: `applyWidthAttributes` and `applyHeightAttributes` options. Use `cssToAttributes`.

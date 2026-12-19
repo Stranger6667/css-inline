@@ -77,6 +77,9 @@ impl Error {
             Error::Inline(css_inline::InlineError::Network { .. }) => {
                 jni_str!("org/cssinline/NetworkException")
             }
+            Error::Inline(css_inline::InlineError::UnusedLoadingOptions { .. }) => {
+                jni_str!("java/lang/IllegalArgumentException")
+            }
             Error::Inline(_) => unreachable!("every `InlineError` variant has an exception class"),
             Error::InvalidUrl { .. } => jni_str!("org/cssinline/InvalidUrlException"),
         }

@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Added
+
+- `CSS_RESULT_UNUSED_LOADING_OPTIONS` result code for `base_url` or `cache` set without `link_tags` `"inline"`.
+
+### Changed
+
+- **BREAKING**: `css_inliner_options_set_link_tags()` default to `"keep"`, which keeps `<link>` tags without loading their stylesheets. Set it to `"inline"` for the 0.29 output.
+- **BREAKING**: `css_inliner_options_set_keep_uninlined_css()` default to `"at_rules"`, which keeps at-rules such as `@media` in their `<style>` tags. Set it to `"none"` for the 0.29 output.
+
 ### Removed
 
 - **BREAKING**: `css_inliner_options_set_apply_width_attributes()` and `css_inliner_options_set_apply_height_attributes()`. Use `css_inliner_options_set_css_to_attributes()`.

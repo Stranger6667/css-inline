@@ -42,6 +42,7 @@ impl InlineError {
             css_inline::InlineError::MissingStylesheet { .. } => "MissingStylesheet",
             css_inline::InlineError::Io(_) => "Io",
             css_inline::InlineError::Network { .. } => "Network",
+            css_inline::InlineError::UnusedLoadingOptions { .. } => "UnusedLoadingOptions",
             _ => unreachable!("every `InlineError` variant has an error code"),
         }
     }

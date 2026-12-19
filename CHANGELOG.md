@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+### Added
+
+- `InlineError::UnusedLoadingOptions` for `base_url`, `cache` or a custom `resolver` set without `link_tags` `TagHandling::Inline`.
+- Error for `--base-url` or `--cache-size` without `--link-tags=inline`.
+
+### Changed
+
+- **BREAKING**: `link_tags` default to `TagHandling::Keep`, which keeps `<link>` tags without loading their stylesheets. Set `link_tags` to `TagHandling::Inline` for the 0.29 output.
+- **BREAKING**: `keep_uninlined_css` default to `KeepUninlinedCss::AtRules`, which keeps at-rules such as `@media` in their `<style>` tags. Set `keep_uninlined_css` to `KeepUninlinedCss::None` for the 0.29 output.
+- **BREAKING**: `--link-tags` default to `keep`. Pass `--link-tags=inline` for the 0.29 output.
+- **BREAKING**: `--keep-uninlined-css` default to `at_rules`. Pass `--keep-uninlined-css=none` for the 0.29 output.
+
 ### Removed
 
 - **BREAKING**: `InlineOptions::apply_width_attributes` and `InlineOptions::apply_height_attributes`. Use `InlineOptions::css_to_attributes`.

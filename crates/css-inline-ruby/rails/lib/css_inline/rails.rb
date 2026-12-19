@@ -33,14 +33,11 @@ module CSSInline
       ActionMailer::Base.register_preview_interceptor(Hook)
     end
 
-    # `keep_uninlined_css: "at_rules"` by default: media queries cannot be
-    # inlined, and dropping them breaks responsive and dark-mode mail.
-    #
     # `url_options` are a mailer's `url_options`; the URL they build is the
     # default `rewrite_urls_against`, so relative links work in mail clients.
     def self.inline(html, url_options: nil)
       options = config.fetch(:inline_options, {}).to_h.symbolize_keys
-      options[:keep_uninlined_css] = "at_rules" unless options.key?(:keep_uninlined_css)
+      check_loading_options(options)
       link_tags = options[:link_tags]&.to_s || "inline"
       feeds_links = link_tags == "inline"
       options[:link_tags] = feeds_links ? "remove" : link_tags
@@ -54,6 +51,21 @@ module CSSInline
       options[:extra_css] = extra_css unless extra_css.empty?
       inliner_for(options).inline(html)
     end
+
+    LOADING_OPTIONS = %i[base_url cache].freeze
+    private_constant :LOADING_OPTIONS
+
+    # The gem loads linked stylesheets itself, so options for loading them do nothing.
+    def self.check_loading_options(options)
+      names = LOADING_OPTIONS.select { |name| options.key?(name) }.map { |name| "`#{name}`" }
+      return if names.empty?
+
+      if names.length == 1
+        raise ArgumentError, "#{names[0]} in `inline_options` has no effect: css_inline-rails loads linked stylesheets itself; remove it"
+      end
+      raise ArgumentError, "#{names.join(" and ")} in `inline_options` have no effect: css_inline-rails loads linked stylesheets itself; remove them"
+    end
+    private_class_method :check_loading_options
 
     # Emails that share a layout share options, so their stylesheets are parsed
     # once instead of per email.

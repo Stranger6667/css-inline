@@ -78,8 +78,10 @@ Errors are `Error` objects with the same `code` property as in the [Node.js pack
 | `keepStyleTags: true`                                     | `keepUninlinedCss: "all"`                 |
 | `removeInlinedSelectors: true`                            | `keepUninlinedCss: "all"`                 |
 | `removeInlinedSelectors: true, removeUnusedAtRules: true` | `keepUninlinedCss: "used"`                |
+| `keepAtRules: false` (default)                            | `keepUninlinedCss: "none"`                |
 | `keepAtRules: true`                                       | `keepUninlinedCss: "at_rules"`            |
 | `keepAtRules: true, removeUnusedAtRules: true`            | `keepUninlinedCss: "used_at_rules"`       |
+| `loadRemoteStylesheets: true` (default)                   | `linkTags: "inline"`                      |
 | `loadRemoteStylesheets: false`                            | `linkTags: "remove"`                      |
 | `loadRemoteStylesheets: false, keepLinkTags: true`        | `linkTags: "keep"`                        |
 | `applyWidthAttributes: true, applyHeightAttributes: true` | `cssToAttributes: true`                   |
@@ -93,26 +95,28 @@ Try `css-inline` in the WebAssembly-powered [playground](https://css-inline.org/
 
 `inlineAsync` and `inlineFragmentAsync` return a `Promise` and load remote `link` stylesheets with `fetch`.
 In browsers, the server hosting a stylesheet must allow cross-origin requests (CORS).
-On a server, pass `linkTags: "remove"` for untrusted HTML: a `link` tag can point to any URL the process can reach.
+They load `link` stylesheets only with `linkTags: "inline"`. On a server, do not set it for untrusted HTML: a `link` tag can point to any URL the process can reach.
 
 ```javascript
-const inlined = await inlineAsync(html, { baseUrl: "https://example.com/" });
+const inlined = await inlineAsync(html, {
+  linkTags: "inline",
+  baseUrl: "https://example.com/",
+});
 ```
+
+`baseUrl` applies only with `linkTags: "inline"`; with any other `linkTags`, inlining throws an error with code `UnusedLoadingOptions`.
 
 ## Restrictions
 
 The WASM module cannot read the filesystem, and the synchronous `inline` and `inlineFragment` cannot load any `link` stylesheet.
-They throw an `Error` with `code` `Io`:
+With `linkTags: "inline"`, they throw an `Error` with `code` `Io`:
 
 - Remote URL: `Loading remote stylesheets is not supported on WASM: <url>`. Use `inlineAsync` instead.
 - `file://` or a relative `href` without an `http(s)` `baseUrl`: `Loading local files is not supported on WASM: <url>`
 
 `inlineAsync` and `inlineFragmentAsync` throw the same local file error, and `<error>: <url>` when a fetch fails.
 
-To skip `link` tags, either:
-
-- pass `linkTags: "remove"` or `linkTags: "keep"` to skip every `link` tag, remote and local, or
-- add `data-css-inline="ignore"` to the `link` tag.
+`link` tags are kept without loading by default. To skip one `link` tag with `linkTags: "inline"`, add `data-css-inline="ignore"` to it.
 
 Add the skipped CSS through `extraCss` if you need it.
 

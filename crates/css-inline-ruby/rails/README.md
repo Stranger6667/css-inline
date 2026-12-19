@@ -152,7 +152,7 @@ config.css_inline.strategies = [:filesystem, S3Loader]
 
 ## Media queries and kept tags
 
-Media queries cannot be inlined. The gem sets `keep_uninlined_css: "at_rules"`, so
+Media queries cannot be inlined. With the default `keep_uninlined_css: "at_rules"`,
 `css_inline` inlines the rest of each stylesheet and keeps `@media` rules: a `<style>`
 block keeps its own, and those from linked files go into a `<style>` block at the end of
 `<head>`. Set `keep_uninlined_css` in `inline_options` to `"none"` to drop them, or to
@@ -200,7 +200,8 @@ load nothing.
 | `inline_options` | `{}` | Passed to `CSSInline.inline`, see [the options](https://github.com/Stranger6667/css-inline/tree/master/crates/css-inline-ruby#configuration) |
 | `strategies` | `%i[filesystem sprockets propshaft]` | Tried in order for each linked stylesheet |
 
-`inline_options` cannot make `css_inline` load links: the gem resolves them itself.
+`inline_options` cannot make `css_inline` load links: the gem resolves them itself, and
+`base_url` or `cache` in `inline_options` raises `ArgumentError`.
 An `extra_css` you configure comes before the linked CSS, so linked rules win at equal
 specificity.
 

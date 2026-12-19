@@ -252,6 +252,21 @@ RSpec.describe CSSInline::Rails do
       end
     end
 
+    [
+      [{base_url: "https://example.com/"}, "`base_url` in `inline_options` has no effect: css_inline-rails loads linked stylesheets itself; remove it"],
+      [{cache: CSSInline::StylesheetCache.new}, "`cache` in `inline_options` has no effect: css_inline-rails loads linked stylesheets itself; remove it"],
+      [{base_url: "https://example.com/", cache: CSSInline::StylesheetCache.new}, "`base_url` and `cache` in `inline_options` have no effect: css_inline-rails loads linked stylesheets itself; remove them"],
+      [{link_tags: "inline", base_url: "https://example.com/"}, "`base_url` in `inline_options` has no effect: css_inline-rails loads linked stylesheets itself; remove it"]
+    ].each do |options, message|
+      it "rejects #{options.keys.join(" and ")} in inline_options before loading stylesheets" do
+        described_class.config[:inline_options] = options
+        described_class.config[:strategies] = []
+
+        expect { described_class.inline('<link rel="stylesheet" href="/missing.css"><h1>T</h1>') }
+          .to raise_error(ArgumentError, message)
+      end
+    end
+
     describe "with url_options" do
       let(:html) { '<a href="/a">A</a><img src="images/logo.png">' }
 

@@ -80,8 +80,8 @@ const inlined = inlineFragment(
 Pass options as the second argument to `inline` or the third to `inlineFragment`.
 
 - `styleTags`. What happens to `style` tags and their CSS: `"keep"` and `"remove"` keep or remove the tags without inlining, `"inline"` inlines and removes them. Default: `"inline"`
-- `linkTags`. What happens to `link` tags and their CSS, with the same values. Inlining loads stylesheets over the network or from local files: a `link` tag can point to any URL the process can reach or any file it can read, so use `"keep"` or `"remove"` for untrusted HTML. Default: `"inline"`
-- `keepUninlinedCss`. Which CSS that was not inlined stays in the output: `"none"`, `"at_rules"` (such as `@media` or `@font-face`), `"used_at_rules"` (at-rules without the rules inside them that match no element), `"all"` (every rule that was not inlined, such as `a:hover`) or `"used"` (`"all"` without rules that match no element). Inlined `style` tags keep it in place; inlined `link` tags and `extraCss` keep it in a new `style` tag at the end of `head`. Default: `"none"`
+- `linkTags`. What happens to `link` tags and their CSS, with the same values. Inlining loads stylesheets over the network or from local files: a `link` tag can point to any URL the process can reach or any file it can read, so use `"keep"` or `"remove"` for untrusted HTML. Default: `"keep"`
+- `keepUninlinedCss`. Which CSS that was not inlined stays in the output: `"none"`, `"at_rules"` (such as `@media` or `@font-face`), `"used_at_rules"` (at-rules without the rules inside them that match no element), `"all"` (every rule that was not inlined, such as `a:hover`) or `"used"` (`"all"` without rules that match no element). Inlined `style` tags keep it in place; inlined `link` tags and `extraCss` keep it in a new `style` tag at the end of `head`. Default: `"at_rules"`
 - `minifyCss`. Remove trailing semicolons and spaces between properties and values. Default: `false`
 - `baseUrl`. Base URL for relative stylesheet `link` hrefs. Use the `file://` scheme to load stylesheets from the filesystem; end directory URLs with `/` (`file:///path/to/styles/`), or `css-inline` resolves relative to the parent directory. Default: `null`
 - `rewriteUrlsAgainst`. Rewrite relative URLs in `href`, `src`, `srcset`, `poster` and `background` attributes and in CSS `url()` values to absolute URLs against this base, e.g. `https://example.com/`. `url()` values from `link` stylesheets resolve against it too, not the stylesheet's own URL. Default: `null`
@@ -135,12 +135,12 @@ To keep a `style` tag in the output, add `data-css-inline="keep"`. Use it to kee
 </body>
 ```
 
-At-rules cannot be inlined into HTML, so `css-inline` removes them by default.
-Set `keepUninlinedCss: "at_rules"` to keep them in their `style` tags and inline the remaining styles.
+At-rules cannot be inlined into HTML, so `css-inline` keeps them in their `style` tags and inlines the remaining styles.
+Set `keepUninlinedCss: "none"` to remove them.
 
 ```html
 <head>
-  <!-- With keepUninlinedCss: "at_rules", "color: blue" goes into <h1> and @media stays in <style> -->
+  <!-- "color: blue" goes into <h1> and @media stays in <style> -->
   <style>h1 { color: blue; } @media (max-width: 600px) { h1 { font-size: 18px; } }</style>
 </head>
 <body>
@@ -167,6 +167,7 @@ import { CssInliner } from "@css-inline/css-inline";
 
 const inliner = new CssInliner({
   extraCss: "h1 { color: blue; }",
+  linkTags: "inline",
   // LRU cache for external stylesheets; holds up to 5 of them
   cache: { size: 5 },
 });
@@ -175,6 +176,8 @@ const fragment = inliner.inlineFragment("<h1>Hello</h1>", "h1 { margin: 0; }");
 ```
 
 `CssInliner` takes the options above plus `cache`, an LRU cache for external stylesheets keyed by resolved URL. `size` is the number of stylesheets to keep and must be greater than zero. Default: `null`
+
+`baseUrl` and `cache` apply only with `linkTags: "inline"`; with any other `linkTags`, inlining throws an error with code `UnusedLoadingOptions`.
 
 `CssInliner` has `inline`, `inlineFragment`, `inlineMany`, `inlineManyFragments`, `inlineAsync` and `inlineFragmentAsync` methods that take the same arguments as the functions, without options.
 
@@ -195,10 +198,13 @@ const inlined = inlineManyFragments(
 ```typescript
 import { inlineAsync } from "@css-inline/css-inline";
 
-const inlined = await inlineAsync(html, { baseUrl: "https://example.com/" });
+const inlined = await inlineAsync(html, {
+  linkTags: "inline",
+  baseUrl: "https://example.com/",
+});
 ```
 
-Set `linkTags: "remove"` or `linkTags: "keep"` to skip loading all `link` tags.
+`link` tags are kept and not loaded unless `linkTags` is `"inline"`.
 
 ### Errors
 
@@ -208,6 +214,7 @@ Set `linkTags: "remove"` or `linkTags: "keep"` to skip loading all `link` tags.
 - `Io`: a stylesheet file cannot be read
 - `Network`: a remote stylesheet cannot be loaded
 - `InvalidUrl`: invalid `baseUrl` or `rewriteUrlsAgainst`
+- `UnusedLoadingOptions`: `baseUrl` or `cache` is set while `linkTags` is not `"inline"`
 
 ```javascript
 try {
@@ -253,8 +260,10 @@ try {
 | `keepStyleTags: true`                                     | `keepUninlinedCss: "all"`                 |
 | `removeInlinedSelectors: true`                            | `keepUninlinedCss: "all"`                 |
 | `removeInlinedSelectors: true, removeUnusedAtRules: true` | `keepUninlinedCss: "used"`                |
+| `keepAtRules: false` (default)                            | `keepUninlinedCss: "none"`                |
 | `keepAtRules: true`                                       | `keepUninlinedCss: "at_rules"`            |
 | `keepAtRules: true, removeUnusedAtRules: true`            | `keepUninlinedCss: "used_at_rules"`       |
+| `loadRemoteStylesheets: true` (default)                   | `linkTags: "inline"`                      |
 | `loadRemoteStylesheets: false`                            | `linkTags: "remove"`                      |
 | `loadRemoteStylesheets: false, keepLinkTags: true`        | `linkTags: "keep"`                        |
 | `applyWidthAttributes: true, applyHeightAttributes: true` | `cssToAttributes: true`                   |
@@ -295,7 +304,7 @@ inlineFragment(html, css, { styleTags: "keep" });
 | `preserveImportant: true`                                                  | Not needed: `!important` is always kept                                        |
 | `preserveImportant: false` (default)                                       | No equivalent                                                                  |
 | `applyAttributesTableElements` (default): `bgcolor`, `align`, `valign`     | `cssToAttributes: true`, without `background` and `align` on `table`           |
-| `juiceResources`, `juiceFile` with `webResources.relativeTo`               | `baseUrl: "file:///path/to/styles/"`; `inline` loads `link` stylesheets itself |
+| `juiceResources`, `juiceFile` with `webResources.relativeTo`               | `linkTags: "inline", baseUrl: "file:///path/to/styles/"`                       |
 | `juice.codeBlocks` (`{{ }}`, `<% %>`)                                      | No equivalent                                                                  |
 | `inlinePseudoElements`                                                     | No equivalent                                                                  |
 | `inlineDuplicateProperties`                                                | No equivalent                                                                  |
@@ -306,7 +315,7 @@ Behaviour differences:
 
 - `inline` always returns a full document. Use `inlineFragment` for fragments.
 - Nested CSS rules (`.card { & .title { ... } }`) are not inlined.
-- `css-inline` loads stylesheets from `link` tags by default. Set `linkTags: "remove"` for untrusted HTML.
+- `css-inline` keeps `link` tags without loading them by default. Set `linkTags: "inline"` to load them.
 
 ## Migrating from inline-css
 
@@ -319,12 +328,15 @@ const inlined = await inlineCss(html, { url: "file:///path/to/templates/" });
 // css-inline
 import { inline } from "@css-inline/css-inline";
 
-const inlined = inline(html, { baseUrl: "file:///path/to/templates/" });
+const inlined = inline(html, {
+  linkTags: "inline",
+  baseUrl: "file:///path/to/templates/",
+});
 ```
 
 | `inline-css`                 | `css-inline`                                                               |
 |------------------------------|----------------------------------------------------------------------------|
-| `url` (required)             | `baseUrl`, needed only for relative `link` hrefs                           |
+| `url` (required)             | `baseUrl` with `linkTags: "inline"`, needed only for relative `link` hrefs |
 | `extraCss`                   | `extraCss`                                                                 |
 | `applyStyleTags: false`      | `styleTags: "remove"`                                                      |
 | `applyLinkTags: false`       | `linkTags: "remove"`                                                       |

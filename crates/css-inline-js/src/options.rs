@@ -6,9 +6,11 @@ use napi::{
 };
 #[cfg(not(target_arch = "wasm32"))]
 use napi_derive::napi;
+use std::borrow::Cow;
 #[cfg(target_arch = "wasm32")]
 use std::io::{Error, ErrorKind};
-use std::{borrow::Cow, sync::Arc};
+#[cfg(target_arch = "wasm32")]
+use std::sync::Arc;
 
 /// Whether `location` has the `http` or `https` scheme.
 #[cfg(target_arch = "wasm32")]
@@ -201,13 +203,14 @@ pub struct Options {
         napi(ts_type = "'keep' | 'remove' | 'inline'")
     )]
     pub style_tags: Option<String>,
-    /// What happens to `<link>` tags and their CSS, with the same values as `styleTags`.
+    /// What happens to `<link>` tags and their CSS, with the same values as `styleTags`; `keep` by
+    /// default.
     #[cfg_attr(
         not(target_arch = "wasm32"),
         napi(ts_type = "'keep' | 'remove' | 'inline'")
     )]
     pub link_tags: Option<String>,
-    /// Which CSS that was not inlined stays in the output: `none` (default), `at_rules`,
+    /// Which CSS that was not inlined stays in the output: `none`, `at_rules` (default),
     /// `used_at_rules`, `all` or `used`.
     #[cfg_attr(
         not(target_arch = "wasm32"),
@@ -216,7 +219,8 @@ pub struct Options {
     pub keep_uninlined_css: Option<String>,
     /// Remove trailing semicolons and spaces between properties and values.
     pub minify_css: Option<bool>,
-    /// Used for loading external stylesheets via relative URLs.
+    /// Used for loading external stylesheets via relative URLs with `linkTags: "inline"`; without
+    /// `linkTags`, inlining fails.
     pub base_url: Option<String>,
     /// Additional CSS to inline.
     pub extra_css: Option<String>,
@@ -330,9 +334,31 @@ impl TryFrom<Options> for css_inline::InlineOptions<'_> {
         } else {
             32
         };
-        let resolver: Arc<dyn css_inline::StylesheetResolver> = {
+        let mut options = css_inline::InlineOptions::default()
+            .minify_css(value.minify_css.unwrap_or(false))
+            .base_url(parse_url(value.base_url)?)
+            .extra_css(value.extra_css.map(Cow::Owned))
+            .preallocate_node_capacity(preallocate_node_capacity)
+            .css_to_attributes(value.css_to_attributes.unwrap_or(false))
+            .resolve_css_variables(value.resolve_css_variables.unwrap_or(false))
+            .keep_classes(value.keep_classes.unwrap_or(true))
+            .keep_ids(value.keep_ids.unwrap_or(true))
+            .keep_important(value.keep_important.unwrap_or(true))
+            .rewrite_urls_against(parse_base_url(value.rewrite_urls_against)?);
+        options = options
+            .media_type(value.media_type.map(Cow::Owned))
+            .template_syntax(template_syntax(
+                value.template_syntax,
+                value.template_delimiters,
+            )?);
+        if let Some(handling) = tag_handling(value.style_tags)? {
+            options = options.style_tags(handling);
+        }
+        if let Some(handling) = tag_handling(value.link_tags)? {
+            options = options.link_tags(handling);
+            // Stylesheets load through `fetch` in the browser
             #[cfg(target_arch = "wasm32")]
-            {
+            if handling == css_inline::TagHandling::Inline {
                 #[derive(Debug, Default)]
                 pub struct WasmResolver;
 
@@ -362,36 +388,8 @@ impl TryFrom<Options> for css_inline::InlineOptions<'_> {
                         })
                     }
                 }
-                Arc::new(WasmResolver)
+                options = options.resolver(Arc::new(WasmResolver));
             }
-            #[cfg(not(target_arch = "wasm32"))]
-            {
-                Arc::new(css_inline::DefaultStylesheetResolver::new())
-            }
-        };
-        let mut options = css_inline::InlineOptions::default()
-            .minify_css(value.minify_css.unwrap_or(false))
-            .base_url(parse_url(value.base_url)?)
-            .extra_css(value.extra_css.map(Cow::Owned))
-            .preallocate_node_capacity(preallocate_node_capacity)
-            .resolver(resolver)
-            .css_to_attributes(value.css_to_attributes.unwrap_or(false))
-            .resolve_css_variables(value.resolve_css_variables.unwrap_or(false))
-            .keep_classes(value.keep_classes.unwrap_or(true))
-            .keep_ids(value.keep_ids.unwrap_or(true))
-            .keep_important(value.keep_important.unwrap_or(true))
-            .rewrite_urls_against(parse_base_url(value.rewrite_urls_against)?);
-        options = options
-            .media_type(value.media_type.map(Cow::Owned))
-            .template_syntax(template_syntax(
-                value.template_syntax,
-                value.template_delimiters,
-            )?);
-        if let Some(handling) = tag_handling(value.style_tags)? {
-            options = options.style_tags(handling);
-        }
-        if let Some(handling) = tag_handling(value.link_tags)? {
-            options = options.link_tags(handling);
         }
         if let Some(kept) = keep_uninlined_css(value.keep_uninlined_css)? {
             options = options.keep_uninlined_css(kept);

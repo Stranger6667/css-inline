@@ -139,17 +139,17 @@ Pass options as keyword arguments to `CSSInline::CSSInliner.new`:
 ```ruby
 require 'css_inline'
 
-inliner = CSSInline::CSSInliner.new(keep_uninlined_css: 'at_rules')
+inliner = CSSInline::CSSInliner.new(keep_uninlined_css: 'none')
 inliner.inline("...")
 ```
 
 A `CSSInliner` instance has the same four methods as the module: `inline`, `inline_fragment`, `inline_many` and `inline_many_fragments`.
 Reuse one instance across calls: it parses `extra_css` once and shares its stylesheet cache.
-The module functions accept the same keyword arguments except `cache`, for example `CSSInline.inline(html, keep_uninlined_css: 'at_rules')`.
+The module functions accept the same keyword arguments except `cache`, for example `CSSInline.inline(html, keep_uninlined_css: 'none')`.
 
 - `style_tags`. What happens to `style` tags and their CSS: `"keep"` and `"remove"` keep or remove the tags without inlining, `"inline"` inlines and removes them. Default: `"inline"`
-- `link_tags`. What happens to `link` tags and their CSS, with the same values. Inlining loads stylesheets over the network or from local files: a `link` tag can point to any URL the process can reach or any file it can read, so use `"keep"` or `"remove"` for untrusted HTML. Default: `"inline"`
-- `keep_uninlined_css`. Which CSS that was not inlined stays in the output: `"none"`, `"at_rules"` (such as `@media` or `@font-face`), `"used_at_rules"` (at-rules without the rules inside them that match no element), `"all"` (every rule that was not inlined, such as `a:hover`) or `"used"` (`"all"` without rules that match no element). Inlined `style` tags keep it in place; inlined `link` tags and `extra_css` keep it in a new `style` tag at the end of `head`. Default: `"none"`
+- `link_tags`. What happens to `link` tags and their CSS, with the same values. Inlining loads stylesheets over the network or from local files: a `link` tag can point to any URL the process can reach or any file it can read, so use `"keep"` or `"remove"` for untrusted HTML. Default: `"keep"`
+- `keep_uninlined_css`. Which CSS that was not inlined stays in the output: `"none"`, `"at_rules"` (such as `@media` or `@font-face`), `"used_at_rules"` (at-rules without the rules inside them that match no element), `"all"` (every rule that was not inlined, such as `a:hover`) or `"used"` (`"all"` without rules that match no element). Inlined `style` tags keep it in place; inlined `link` tags and `extra_css` keep it in a new `style` tag at the end of `head`. Default: `"at_rules"`
 - `minify_css`. Remove trailing semicolons and spaces between properties and values. Default: `false`
 - `base_url`. Base URL for relative stylesheet `link` hrefs. Use the `file://` scheme to load stylesheets from the filesystem. Default: `nil`
 - `rewrite_urls_against`. Rewrite relative URLs in `href`, `src`, `srcset`, `poster` and `background` attributes and in CSS `url()` values to absolute URLs against this base, e.g. `https://example.com/`. `url()` values from `link` stylesheets resolve against it too, not the stylesheet's own URL. Default: `nil`
@@ -164,6 +164,8 @@ The module functions accept the same keyword arguments except `cache`, for examp
 - `keep_important`. Keep `!important` in declarations inlined from stylesheets. Default: `true`
 - `template_syntax`. Keep template code in these syntaxes as written, for HTML that a template engine renders after inlining: `"handlebars"`, `"jinja"` (also Django, Nunjucks, Twig, Liquid), `"erb"` (also EJS), `"php"`, `"blade"`, `"freemarker"`. Default: `nil`
 - `template_delimiters`. Keep template code between these start and end delimiters as written, e.g. `[["{", "}"]]` for Smarty. Default: `nil`
+
+`base_url` and `cache` apply only with `link_tags: "inline"`; with any other `link_tags`, inlining raises `ArgumentError`.
 
 To skip CSS inlining for an HTML tag and keep its URLs as written by `rewrite_urls_against`, add the `data-css-inline="ignore"` attribute to it:
 
@@ -203,12 +205,12 @@ Use it to keep `@media` queries for responsive emails in separate `style` tags.
 </body>
 ```
 
-Another way is the `keep_uninlined_css` option. At-rules can't go into `style` attributes, so `css-inline` removes them by default.
-With `keep_uninlined_css: "at_rules"`, it inlines regular rules and keeps at-rules, such as `@media` queries, in their `style` tags.
+At-rules can't go into `style` attributes, so `css-inline` inlines regular rules and keeps at-rules, such as `@media` queries, in their `style` tags.
+Set `keep_uninlined_css: "none"` to drop them.
 
 ```html
 <head>
-  <!-- With keep_uninlined_css: "at_rules", "color:blue" will get inlined into <h1> but @media will be kept in <style> -->
+  <!-- "color:blue" will get inlined into <h1> but @media will be kept in <style> -->
   <style>h1 { color: blue; } @media (max-width: 600px) { h1 { font-size: 18px; } }</style>
 </head>
 <body>
@@ -228,7 +230,7 @@ With `minify_css: true`, `css-inline` removes trailing semicolons and spaces bet
 </body>
 ```
 
-To load stylesheets from the filesystem, use the `file://` scheme.
+To load stylesheets from the filesystem, set `link_tags: "inline"` and use the `file://` scheme.
 `css-inline` treats a `file://` URL without a third slash, such as `file://styles/email/`, as a path relative to the current working directory.
 Standard URL parsers read `styles` there as a host, so this form is specific to `css-inline`.
 For an absolute path, use three slashes: `file:///path/to/styles/`.
@@ -237,7 +239,7 @@ For an absolute path, use three slashes: `file:///path/to/styles/`.
 require 'css_inline'
 
 # Loads stylesheets from ./styles/email/
-inliner = CSSInline::CSSInliner.new(base_url: "file://styles/email/")
+inliner = CSSInline::CSSInliner.new(link_tags: "inline", base_url: "file://styles/email/")
 inliner.inline("...")
 ```
 
@@ -247,6 +249,7 @@ To avoid repeated network requests, cache external stylesheets:
 require 'css_inline'
 
 inliner = CSSInline::CSSInliner.new(
+    link_tags: "inline",
     cache: CSSInline::StylesheetCache.new(size: 5)
 )
 inliner.inline("...")
@@ -264,11 +267,13 @@ Every error raised by inlining is a `CSSInline::InlineError`, a `StandardError` 
 - `CSSInline::NetworkError`: a remote stylesheet cannot be loaded
 - `CSSInline::InvalidUrlError`: invalid `base_url` or `rewrite_urls_against`
 
+Inlining with options that do not work together raises `ArgumentError`, for example `base_url` without `link_tags: "inline"`.
+
 ```ruby
 require 'css_inline'
 
 begin
-  CSSInline.inline('<link rel="stylesheet" href="missing.css"><h1>Hi</h1>')
+  CSSInline.inline('<link rel="stylesheet" href="missing.css"><h1>Hi</h1>', link_tags: "inline")
 rescue CSSInline::MissingStylesheetError => e
   puts e.message
   # Missing stylesheet file: missing.css
@@ -286,8 +291,10 @@ end
 | `keep_style_tags: true`                                        | `keep_uninlined_css: "all"`               |
 | `remove_inlined_selectors: true`                               | `keep_uninlined_css: "all"`               |
 | `remove_inlined_selectors: true, remove_unused_at_rules: true` | `keep_uninlined_css: "used"`              |
+| `keep_at_rules: false` (default)                               | `keep_uninlined_css: "none"`              |
 | `keep_at_rules: true`                                          | `keep_uninlined_css: "at_rules"`          |
 | `keep_at_rules: true, remove_unused_at_rules: true`            | `keep_uninlined_css: "used_at_rules"`     |
+| `load_remote_stylesheets: true` (default)                      | `link_tags: "inline"`                     |
 | `load_remote_stylesheets: false`                               | `link_tags: "remove"`                     |
 | `load_remote_stylesheets: false, keep_link_tags: true`         | `link_tags: "keep"`                       |
 | `apply_width_attributes: true, apply_height_attributes: true`  | `css_to_attributes: true`                 |

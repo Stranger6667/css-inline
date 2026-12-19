@@ -380,6 +380,9 @@ struct InlineErrorWrapper(rust_inline::InlineError);
 impl From<InlineErrorWrapper> for magnus::Error {
     fn from(error: InlineErrorWrapper) -> Self {
         let ruby = Ruby::get().expect("Always called from a Ruby thread");
+        if let rust_inline::InlineError::UnusedLoadingOptions { .. } = error.0 {
+            return magnus::Error::new(ruby.exception_arg_error(), error.0.to_string());
+        }
         let class = match error.0 {
             rust_inline::InlineError::MissingStylesheet { .. } => &MISSING_STYLESHEET_ERROR,
             rust_inline::InlineError::Io(_) => &IO_ERROR,

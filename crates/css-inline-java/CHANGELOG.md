@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Added
+
+- `IllegalArgumentException` for `setBaseUrl` or `setCacheSize` without `setLinkTags(TagHandling.INLINE)`.
+
+### Changed
+
+- **BREAKING**: `setLinkTags` default to `TagHandling.KEEP`, which keeps `<link>` tags without loading their stylesheets. Call `setLinkTags(TagHandling.INLINE)` for the 0.29 output.
+- **BREAKING**: `setKeepUninlinedCss` default to `KeepUninlinedCss.AT_RULES`, which keeps at-rules such as `@media` in their `<style>` tags. Call `setKeepUninlinedCss(KeepUninlinedCss.NONE)` for the 0.29 output.
+
 ### Removed
 
 - **BREAKING**: `setApplyWidthAttributes` and `setApplyHeightAttributes`. Use `setCssToAttributes`.

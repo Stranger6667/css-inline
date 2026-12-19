@@ -215,6 +215,7 @@ int main(void) {
 int main(void) {
   CssInlinerOptions *options = css_inliner_options_new();
   if (css_inliner_options_set_extra_css(options, "h1 { color: blue; }") != CSS_RESULT_OK ||
+      css_inliner_options_set_link_tags(options, "inline") != CSS_RESULT_OK ||
       css_inliner_options_set_cache(options, 8) != CSS_RESULT_OK) {
     css_inliner_options_free(options);
     return 1;
@@ -258,6 +259,7 @@ All inlining functions and option setters return a `CssResult`. `CSS_RESULT_OK` 
 | `CSS_RESULT_INVALID_TEMPLATE_SYNTAX` | `template_syntax` is not a known syntax name, or a template delimiter is `NULL` or not UTF-8 |
 | `CSS_RESULT_INVALID_TAG_HANDLING` | `style_tags` or `link_tags` is not a known name or not UTF-8 |
 | `CSS_RESULT_INVALID_KEEP_UNINLINED_CSS` | `keep_uninlined_css` is not a known name or not UTF-8 |
+| `CSS_RESULT_UNUSED_LOADING_OPTIONS` | `base_url` or `cache` is set while `link_tags` is not `"inline"` |
 
 ### Configuration
 
@@ -269,7 +271,7 @@ Each option has a setter, `css_inliner_options_set_<option>(options, value)`. Ca
 
 int main(void) {
   CssInlinerOptions *options = css_inliner_options_new();
-  if (css_inliner_options_set_link_tags(options, "remove") != CSS_RESULT_OK) {
+  if (css_inliner_options_set_link_tags(options, "inline") != CSS_RESULT_OK) {
     // Handle the error
   }
   if (css_inliner_options_set_base_url(options, "https://example.com/") != CSS_RESULT_OK) {
@@ -288,8 +290,8 @@ int main(void) {
 Options:
 
 - `style_tags` (`const char *`). What happens to `style` tags and their CSS: `"keep"` and `"remove"` keep or remove the tags without inlining, `"inline"` inlines and removes them. Default: `NULL`, which inlines and removes them
-- `link_tags` (`const char *`). What happens to `link` tags and their CSS, with the same values. Inlining loads stylesheets over the network or from local files: a `link` tag can point to any URL the process can reach or any file it can read, so use `"keep"` or `"remove"` for untrusted HTML. Default: `NULL`, which inlines and removes them
-- `keep_uninlined_css` (`const char *`). Which CSS that was not inlined stays in the output: `"none"`, `"at_rules"` (such as `@media` or `@font-face`), `"used_at_rules"` (at-rules without the rules inside them that match no element), `"all"` (every rule that was not inlined, such as `a:hover`) or `"used"` (`"all"` without rules that match no element). Inlined `style` tags keep it in place; inlined `link` tags and `extra_css` keep it in a new `style` tag at the end of `head`. Default: `NULL`, which keeps none
+- `link_tags` (`const char *`). What happens to `link` tags and their CSS, with the same values. Inlining loads stylesheets over the network or from local files: a `link` tag can point to any URL the process can reach or any file it can read, so use `"keep"` or `"remove"` for untrusted HTML. Default: `NULL`, which keeps them as written
+- `keep_uninlined_css` (`const char *`). Which CSS that was not inlined stays in the output: `"none"`, `"at_rules"` (such as `@media` or `@font-face`), `"used_at_rules"` (at-rules without the rules inside them that match no element), `"all"` (every rule that was not inlined, such as `a:hover`) or `"used"` (`"all"` without rules that match no element). Inlined `style` tags keep it in place; inlined `link` tags and `extra_css` keep it in a new `style` tag at the end of `head`. Default: `NULL`, which keeps at-rules
 - `minify_css`. Remove trailing semicolons and spaces between properties and values. Default: `false`
 - `base_url` (`const char *`). Base URL for relative stylesheet `link` hrefs. Use the `file://` scheme to load stylesheets from your filesystem. Default: `NULL`
 - `rewrite_urls_against` (`const char *`). Rewrite relative URLs in `href`, `src`, `srcset`, `poster` and `background` attributes and in CSS `url()` values to absolute URLs against this base, e.g. `https://example.com/`. `url()` values from `link` stylesheets resolve against it too, not the stylesheet's own URL. Default: `NULL`
@@ -305,7 +307,9 @@ Options:
 - `template_syntax` (`const char *`, added with `css_inliner_options_add_template_syntax()` once per syntax). Keep template code in this syntax as written, for HTML that a template engine renders after inlining: `"handlebars"`, `"jinja"` (also Django, Nunjucks, Twig, Liquid), `"erb"` (also EJS), `"php"`, `"blade"`, `"freemarker"`. Default: none
 - `template_delimiters` (two `const char *`, added with `css_inliner_options_add_template_delimiters()` once per pair). Keep template code between these start and end delimiters as written, e.g. `"{"` and `"}"` for Smarty. Default: none
 
-With the defaults, the library loads every stylesheet that a `link` tag references, over the network or from local files. Set `link_tags` to `"remove"` or `"keep"` to block both network and file access for `link` tags.
+With the defaults, `link` tags stay as written and no stylesheet is loaded. Set `link_tags` to `"inline"` to load the stylesheets they reference, over the network or from local files.
+
+`base_url` and `cache` apply only with `link_tags` set to `"inline"`; with any other `link_tags`, inlining returns `CSS_RESULT_UNUSED_LOADING_OPTIONS`.
 
 To skip inlining for an HTML tag and keep its URLs as written by `rewrite_urls_against`, add the `data-css-inline="ignore"` attribute:
 
@@ -346,12 +350,12 @@ The tag stays even when `style_tags` removes `style` tags.
 </body>
 ```
 
-HTML attributes cannot hold at-rules, so `css-inline` drops them by default.
-Set `keep_uninlined_css` to `"at_rules"` to inline the regular rules and keep the at-rules, such as `@media` queries, in their `style` tag.
+HTML attributes cannot hold at-rules, so `css-inline` inlines the regular rules and keeps the at-rules, such as `@media` queries, in their `style` tag.
+Set `keep_uninlined_css` to `"none"` to drop them.
 
 ```html
 <head>
-  <!-- With keep_uninlined_css="at_rules" "color:blue" will get inlined into <h1> but @media will be kept in <style> -->
+  <!-- "color:blue" will get inlined into <h1> but @media will be kept in <style> -->
   <style>h1 { color: blue; } @media (max-width: 600px) { h1 { font-size: 18px; } }</style>
 </head>
 <body>
@@ -382,8 +386,10 @@ The removed `css_inliner_options_set_<option>` setters and their replacements:
 | `keep_style_tags(true)`                                          | `keep_uninlined_css("all")`               |
 | `remove_inlined_selectors(true)`                                 | `keep_uninlined_css("all")`               |
 | `remove_inlined_selectors(true)`, `remove_unused_at_rules(true)` | `keep_uninlined_css("used")`              |
+| `keep_at_rules(false)` (default)                                 | `keep_uninlined_css("none")`              |
 | `keep_at_rules(true)`                                            | `keep_uninlined_css("at_rules")`          |
 | `keep_at_rules(true)`, `remove_unused_at_rules(true)`            | `keep_uninlined_css("used_at_rules")`     |
+| `load_remote_stylesheets(true)` (default)                        | `link_tags("inline")`                     |
 | `load_remote_stylesheets(false)`                                 | `link_tags("remove")`                     |
 | `load_remote_stylesheets(false)`, `keep_link_tags(true)`         | `link_tags("keep")`                       |
 | `apply_width_attributes(true)`, `apply_height_attributes(true)`  | `css_to_attributes(true)`                 |

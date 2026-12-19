@@ -27,6 +27,13 @@ pub enum InlineError {
         /// Location of the stylesheet.
         location: String,
     },
+    /// `base_url`, a custom `resolver` or `cache` is set while `link_tags` is not
+    /// [`TagHandling::Inline`](crate::TagHandling::Inline), the only value that loads stylesheets.
+    #[non_exhaustive]
+    UnusedLoadingOptions {
+        /// The options that are set, such as `base_url`.
+        options: Vec<&'static str>,
+    },
 }
 
 impl InlineError {
@@ -65,7 +72,9 @@ impl Error for InlineError {
         match self {
             InlineError::Io(error) => error.source(),
             InlineError::Network { error, .. } => error.source(),
-            InlineError::MissingStylesheet { .. } => None,
+            InlineError::MissingStylesheet { .. } | InlineError::UnusedLoadingOptions { .. } => {
+                None
+            }
         }
     }
 }
@@ -77,6 +86,19 @@ impl Display for InlineError {
             Self::Network { error, location } => f.write_fmt(format_args!("{error}: {location}")),
             Self::MissingStylesheet { path } => {
                 f.write_fmt(format_args!("Missing stylesheet file: {path}"))
+            }
+            Self::UnusedLoadingOptions { options } => {
+                let names: Vec<String> = options.iter().map(|name| format!("`{name}`")).collect();
+                let (subject, verb, object) = match names.split_last() {
+                    Some((last, rest)) if !rest.is_empty() => {
+                        (format!("{} and {last}", rest.join(", ")), "are", "them")
+                    }
+                    _ => (names.concat(), "is", "it"),
+                };
+                write!(
+                    f,
+                    "{subject} {verb} used only with `link_tags=\"inline\"`: set `link_tags=\"inline\"` or remove {object}"
+                )
             }
         }
     }

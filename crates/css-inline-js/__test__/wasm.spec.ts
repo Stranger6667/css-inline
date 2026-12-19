@@ -41,7 +41,7 @@ test("valid baseURL", (t) => {
   t.is(
     inline(
       "<html><head><style>h1 { color:red; }</style></head><body><h1>Test</h1></body></html>",
-      { baseUrl: "http://127.0.0.1" },
+      { baseUrl: "http://127.0.0.1", linkTags: "inline" },
     ),
     '<html><head></head><body><h1 style="color: red;">Test</h1></body></html>',
   );
@@ -111,6 +111,7 @@ test("invalid href", (t) => {
   const error = t.throws(() => {
     inline(
       "<html><head><link href='http:' rel='stylesheet' type='text/css'></head><body></body></html>",
+      { linkTags: "inline" },
     );
   });
   t.is(error.code, "Io");
@@ -124,6 +125,7 @@ test("unsupported network operation", (t) => {
   const error = t.throws(() => {
     inline(
       "<html><head><link href='http://127.0.0.1:1234/external.css' rel='stylesheet' type='text/css'></head><body></body></html>",
+      { linkTags: "inline" },
     );
   });
   t.is(error.code, "Io");
@@ -137,6 +139,7 @@ test("unsupported filesystem operation", (t) => {
   const error = t.throws(() => {
     inline(
       "<html><head><link href='tests/external.css' rel='stylesheet' type='text/css'></head><body></body></html>",
+      { linkTags: "inline" },
     );
   });
   t.is(error.code, "Io");
@@ -232,7 +235,7 @@ test("media type", (t) => {
   t.is(
     inline(
       "<html><head><style>@media print { h1 { color: red } } @media screen { h1 { color: blue } }</style></head><body><h1>Test</h1></body></html>",
-      { mediaType: "print" },
+      { mediaType: "print", keepUninlinedCss: "none" },
     ),
     '<html><head></head><body><h1 style="color: red;">Test</h1></body></html>',
   );
@@ -375,6 +378,7 @@ test("async remote stylesheet", async (t) => {
   t.is(
     await inlineAsync(
       "<html><head><link href='http://127.0.0.1:1234/external.css' rel='stylesheet'></head><body><h1>Test</h1></body></html>",
+      { linkTags: "inline" },
     ),
     '<html><head></head><body><h1 style="color: blue;">Test</h1></body></html>',
   );
@@ -384,7 +388,7 @@ test("async relative remote stylesheet", async (t) => {
   t.is(
     await inlineAsync(
       "<html><head><link href='external.css' rel='stylesheet'></head><body><h1>Test</h1></body></html>",
-      { baseUrl: "http://127.0.0.1:1234/" },
+      { baseUrl: "http://127.0.0.1:1234/", linkTags: "inline" },
     ),
     '<html><head></head><body><h1 style="color: blue;">Test</h1></body></html>',
   );
@@ -395,6 +399,7 @@ test("async fragment with remote stylesheet", async (t) => {
     await inlineFragmentAsync(
       "<link href='http://127.0.0.1:1234/external.css' rel='stylesheet'><h1>Test</h1><h2>Sub</h2>",
       "h2 { color: red; }",
+      { linkTags: "inline" },
     ),
     '<h1 style="color: blue;">Test</h1><h2 style="color: red;">Sub</h2>',
   );
@@ -404,6 +409,7 @@ test("async network error", async (t) => {
   const error = await t.throwsAsync(
     inlineAsync(
       "<html><head><link href='http://127.0.0.1:1/external.css' rel='stylesheet'></head><body></body></html>",
+      { linkTags: "inline" },
     ),
   );
   t.is(error.code, "Network");
@@ -414,6 +420,7 @@ test("async unsupported filesystem operation", async (t) => {
   const error = await t.throwsAsync(
     inlineAsync(
       "<html><head><link href='tests/external.css' rel='stylesheet'></head><body></body></html>",
+      { linkTags: "inline" },
     ),
   );
   t.is(error.code, "Io");
@@ -493,11 +500,66 @@ test("inline many fragments reports an error", (t) => {
     inlineManyFragments(
       ["<link href='tests/external.css' rel='stylesheet'><h1>A</h1>"],
       "h1 { color: red; }",
+      { linkTags: "inline" },
     );
   });
   t.is(error.code, "Io");
   t.is(
     error.message,
     "Loading local files is not supported on WASM: tests/external.css",
+  );
+});
+
+test("defaults keep at-rules and link tags", (t) => {
+  t.is(
+    inline(
+      '<html><head><style>h1 { color: blue; } @media (max-width: 600px) { h1 { color: red; } }</style><link rel="stylesheet" href="missing.css"></head><body><h1>T</h1></body></html>',
+    ),
+    '<html><head><style>@media (max-width: 600px) { h1 { color: red; } }</style><link rel="stylesheet" href="missing.css"></head><body><h1 style="color: blue;">T</h1></body></html>',
+  );
+});
+
+const unusedLoadingOptions = (names: string[]) =>
+  names.length === 1
+    ? `\`${names[0]}\` is used only with \`link_tags="inline"\`: set \`link_tags="inline"\` or remove it`
+    : `${names
+        .slice(0, -1)
+        .map((name) => `\`${name}\``)
+        .join(
+          ", ",
+        )} and \`${names[names.length - 1]}\` are used only with \`link_tags="inline"\`: set \`link_tags="inline"\` or remove them`;
+
+for (const linkTags of [undefined, "keep", "remove"]) {
+  test(`baseUrl with linkTags ${linkTags}`, async (t) => {
+    const html = '<link rel="stylesheet" href="a.css"><h1>T</h1>';
+    const options = { baseUrl: "http://127.0.0.1:1234/", linkTags };
+    for (const call of [
+      () => inline(html, options),
+      () => inlineFragment(html, "", options),
+      () => inlineMany([html], options),
+      () => inlineManyFragments([html], "", options),
+      () => new CssInliner(options).inline(html),
+    ]) {
+      const error = t.throws(call);
+      t.is(error.code, "UnusedLoadingOptions");
+      t.is(error.message, unusedLoadingOptions(["base_url"]));
+    }
+    for (const call of [
+      () => inlineAsync(html, options),
+      () => inlineFragmentAsync(html, "", options),
+    ]) {
+      const error = await t.throwsAsync(call);
+      t.is(error.code, "UnusedLoadingOptions");
+    }
+  });
+}
+
+test("baseUrl with linkTags inline", (t) => {
+  t.is(
+    inline("<h1>T</h1>", {
+      baseUrl: "http://127.0.0.1:1234/",
+      linkTags: "inline",
+    }),
+    "<html><head></head><body><h1>T</h1></body></html>",
   );
 });
