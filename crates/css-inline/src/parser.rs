@@ -736,10 +736,7 @@ impl<'i> cssparser::AtRuleParser<'i> for RuleParser<'_, 'i> {
         name: cssparser::CowRcStr<'i>,
         input: &mut cssparser::Parser<'i>,
     ) -> Result<Self::Prelude, cssparser::ParseError<Self::Error>> {
-        if cssparser::match_ignore_ascii_case! { &name,
-            "media" | "supports" | "container" | "document" | "-moz-document" => true,
-            _ => false,
-        } {
+        if is_conditional(&name) {
             if let Some(media_type) = self.media_type {
                 // `@media` nested in a kept at-rule stays inside it.
                 if self.skipped == 0
@@ -1074,6 +1071,71 @@ const STATIC_PSEUDO_CLASSES: [&[u8]; 10] = [
     b"any-link",
 ];
 
+/// Whether `name` is a conditional group rule, whose block is a rule list.
+fn is_conditional(name: &str) -> bool {
+    cssparser::match_ignore_ascii_case! { name,
+        "media" | "supports" | "container" | "document" | "-moz-document" => true,
+        _ => false,
+    }
+}
+
+/// The text of the `@`-rule at the start of `rule`, up to its closing `}` or `;`.
+pub(crate) fn at_rule_text(rule: &str) -> &str {
+    let mut input = cssparser::Parser::new(rule);
+    loop {
+        match input.next() {
+            Ok(Token::Semicolon) => break,
+            Ok(Token::CurlyBracketBlock) => {
+                let _ = input.parse_nested_block(|block| {
+                    exhaust(block);
+                    Ok::<_, cssparser::ParseError<()>>(())
+                });
+                break;
+            }
+            Ok(_) => {}
+            Err(_) => return rule,
+        }
+    }
+    &rule[..input.position().byte_index()]
+}
+
+/// Whether the `@`-rule `rule` is left out of the output: `@charset`, or a conditional group
+/// rule that holds only whitespace, comments and such empty rules.
+pub(crate) fn is_dropped_at_rule(rule: &str) -> bool {
+    let mut input = cssparser::Parser::new(rule);
+    let conditional = match input.next() {
+        Ok(Token::AtKeyword(name)) if name.eq_ignore_ascii_case("charset") => return true,
+        Ok(Token::AtKeyword(name)) => is_conditional(name),
+        _ => false,
+    };
+    conditional && has_empty_block(&mut input)
+}
+
+/// Whether the block after the prelude `input` is at holds only empty conditional group rules.
+fn has_empty_block(input: &mut cssparser::Parser<'_>) -> bool {
+    loop {
+        match input.next() {
+            Ok(Token::CurlyBracketBlock) => break,
+            Ok(_) => {}
+            Err(_) => return false,
+        }
+    }
+    input
+        .parse_nested_block(|block| {
+            Ok::<_, cssparser::ParseError<()>>(loop {
+                let conditional = match block.next() {
+                    Err(_) => break true,
+                    Ok(Token::AtKeyword(name)) => is_conditional(name),
+                    Ok(_) => false,
+                };
+                if !conditional || !has_empty_block(block) {
+                    break false;
+                }
+            })
+        })
+        .unwrap_or(false)
+}
+
 /// The kept `@`-rule `rule` without the style rules nested in its conditional group rules and
 /// `@layer` blocks whose selectors are all `unused`, without the unused selectors of the other
 /// rules, and without the blocks left empty. `None` if `rule` stays as it is.
@@ -1151,13 +1213,7 @@ impl<'i> UnusedRuleRemover<'i, '_> {
             let is_layer = at_rule
                 .as_ref()
                 .is_some_and(|name| name.eq_ignore_ascii_case("layer"));
-            let is_group = is_layer
-                || at_rule.as_ref().is_some_and(|name| {
-                    cssparser::match_ignore_ascii_case! { name,
-                        "media" | "supports" | "container" | "document" | "-moz-document" => true,
-                        _ => false,
-                    }
-                });
+            let is_group = is_layer || at_rule.as_deref().is_some_and(is_conditional);
             if is_group {
                 // Changes inside the block are undone if no rule is left in it
                 let (output_len, copied) = (self.output.len(), self.copied);
