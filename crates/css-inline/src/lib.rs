@@ -253,7 +253,7 @@ struct KeptCss<'a, 'i> {
     /// Layers whose rules stay in the output, with their ancestors.
     kept: Vec<bool>,
     /// Text of the kept `@`-rules, by their start offset.
-    rewritten: FxHashMap<usize, String>,
+    rewritten: FxHashMap<usize, Cow<'i, str>>,
 }
 
 impl<'a, 'i> KeptCss<'a, 'i> {
@@ -264,7 +264,7 @@ impl<'a, 'i> KeptCss<'a, 'i> {
         spans: &[Span<'i>],
         rules: &[Rule<'i>],
         cleanup: &SelectorCleanupState<'i>,
-        rewritten: FxHashMap<usize, String>,
+        rewritten: FxHashMap<usize, Cow<'i, str>>,
     ) -> Self {
         let mut kept = vec![false; layers.len()];
         let mut mark = |mut id: LayerId| {
@@ -311,8 +311,8 @@ impl<'a, 'i> KeptCss<'a, 'i> {
         &self,
         spans: &[Span<'i>],
         range: &Range<usize>,
-        mut items: Vec<(usize, String)>,
-    ) -> Vec<String> {
+        mut items: Vec<(usize, Cow<'i, str>)>,
+    ) -> Vec<Cow<'i, str>> {
         let mut blocks = Vec::new();
         for span in spans.iter().filter(|span| range.contains(&span.start())) {
             match span {
@@ -321,9 +321,9 @@ impl<'a, 'i> KeptCss<'a, 'i> {
                     at_rule.start,
                     match self.rewritten.get(&at_rule.start) {
                         Some(text) if at_rule.end <= range.end => text.clone(),
-                        _ => self.source[at_rule.start..at_rule.end.min(range.end)]
-                            .trim()
-                            .to_string(),
+                        _ => Cow::Borrowed(
+                            self.source[at_rule.start..at_rule.end.min(range.end)].trim(),
+                        ),
                     },
                 )),
                 Span::LayerStatement {
@@ -332,7 +332,7 @@ impl<'a, 'i> KeptCss<'a, 'i> {
                     layers,
                 } => {
                     if layers.iter().any(|&layer| self.is_kept(layer)) {
-                        items.push((*start, format!("@layer {};", prelude.trim())));
+                        items.push((*start, Cow::Owned(format!("@layer {};", prelude.trim()))));
                     }
                 }
                 Span::LayerBlock {
@@ -358,10 +358,10 @@ impl<'a, 'i> KeptCss<'a, 'i> {
     #[allow(clippy::arithmetic_side_effects)]
     fn render_tree(
         &self,
-        items: &mut Peekable<std::vec::IntoIter<(usize, String)>>,
+        items: &mut Peekable<std::vec::IntoIter<(usize, Cow<'i, str>)>>,
         blocks: &[LayerBlock<'i>],
         end: usize,
-    ) -> Vec<String> {
+    ) -> Vec<Cow<'i, str>> {
         let mut out = Vec::new();
         let mut i = 0;
         while let Some(block) = blocks.get(i) {
@@ -380,7 +380,7 @@ impl<'a, 'i> KeptCss<'a, 'i> {
             if inner.is_empty() {
                 // The block declared the layer; a statement keeps its position.
                 if block.created && !prelude.is_empty() && self.is_kept(block.layer) {
-                    out.push(format!("@layer {prelude};"));
+                    out.push(Cow::Owned(format!("@layer {prelude};")));
                 }
             } else {
                 let is_open = inner
@@ -396,7 +396,7 @@ impl<'a, 'i> KeptCss<'a, 'i> {
                 if !is_open {
                     text.push_str("\n}");
                 }
-                out.push(text);
+                out.push(Cow::Owned(text));
             }
             i = j;
         }
@@ -504,7 +504,7 @@ fn rule_leftovers<'i>(
     state: &SelectorCleanupState<'i>,
     source: &'i str,
     declarations: &[parser::Declaration<'i>],
-) -> Vec<Vec<(usize, String)>> {
+) -> Vec<Vec<(usize, Cow<'i, str>)>> {
     let source_start = source.as_ptr() as usize;
     let mut chunk_remainders: Vec<Vec<RuleRemainder<'i>>> =
         (0..state.chunks.len()).map(|_| Vec::new()).collect();
@@ -540,7 +540,7 @@ fn rule_leftovers<'i>(
                 .map(|remainder| {
                     let mut text = String::new();
                     append_rule(&mut text, remainder, declarations);
-                    (remainder.offset, text)
+                    (remainder.offset, Cow::Owned(text))
                 })
                 .collect()
         })
@@ -551,7 +551,7 @@ fn rule_leftovers<'i>(
 /// `@import` rules and the `@layer` statements before them first.
 fn head_leftovers<'i>(
     state: &SelectorCleanupState<'i>,
-    leftovers: &mut [Vec<(usize, String)>],
+    leftovers: &mut [Vec<(usize, Cow<'i, str>)>],
     kept: &KeptCss<'_, 'i>,
     spans: &[Span<'i>],
 ) -> Option<String> {
@@ -627,7 +627,7 @@ fn keep_style_tags_with_template_code(
 /// Rewrite the `<style>` blocks to what remains after inlining.
 fn apply_selector_cleanup<'i>(
     state: &SelectorCleanupState<'i>,
-    leftovers: Vec<Vec<(usize, String)>>,
+    leftovers: Vec<Vec<(usize, Cow<'i, str>)>>,
     document: &mut Document<'_>,
     kept: &KeptCss<'_, 'i>,
     spans: &[Span<'i>],
@@ -704,7 +704,7 @@ fn append_rule<'i>(
 }
 
 /// Replace the text of a `<style>` node with `rules` joined by newlines.
-fn overwrite_style_node(document: &mut Document<'_>, node_id: NodeId, rules: &[String]) {
+fn overwrite_style_node(document: &mut Document<'_>, node_id: NodeId, rules: &[Cow<'_, str>]) {
     // A style with template code inside `<svg>` stays as written
     let mut child = document[node_id].first_child;
     while let Some(id) = child {
@@ -715,7 +715,11 @@ fn overwrite_style_node(document: &mut Document<'_>, node_id: NodeId, rules: &[S
     }
     if let Some(text_node_id) = document[node_id].first_child {
         if let NodeData::Text { text } = &mut document[text_node_id].data {
-            let mut joined = StrTendril::new();
+            let size = rules
+                .iter()
+                .map(|rule| rule.len().saturating_add(1))
+                .fold(0, usize::saturating_add);
+            let mut joined = StrTendril::with_capacity(u32::try_from(size).unwrap_or(u32::MAX));
             for (idx, rule) in rules.iter().enumerate() {
                 // Every rendered rule is non-empty and trimmed, so the joined text needs no trim.
                 debug_assert!(!rule.is_empty() && rule.trim().len() == rule.len());
@@ -1492,9 +1496,15 @@ impl<'a> CssInliner<'a> {
         let reversed = |precedence: Precedence| {
             Precedence(last_rank.saturating_sub(precedence.0), precedence.1)
         };
+        // Only selectors that match nothing can stay as leftovers, and only in these modes
+        let keeps_rule_leftovers = matches!(
+            self.settings.keep_uninlined_css,
+            KeepUninlinedCss::All | KeepUninlinedCss::Used
+        );
         // Compute chunk indices for all rules once, before processing
         let rule_chunk_indices = selector_cleanup_state
             .as_ref()
+            .filter(|_| keeps_rule_leftovers)
             .map(|state| compute_rule_chunk_indices(&rule_list, &raw_styles, &state.chunks))
             .unwrap_or_default();
         // Vec indexed by NodeId for O(1) access instead of hash lookups
@@ -1513,7 +1523,10 @@ impl<'a> CssInliner<'a> {
                 // Skip selectors naming a class, ID, or tag absent from the document
                 // without compiling them
                 if !document.may_match(selector) {
-                    if let Some(state) = selector_cleanup_state.as_mut() {
+                    if let Some(state) = selector_cleanup_state
+                        .as_mut()
+                        .filter(|_| keeps_rule_leftovers)
+                    {
                         if let Some(chunk_index) =
                             rule_chunk_indices.get(rule_id).copied().flatten()
                         {
@@ -1587,7 +1600,10 @@ impl<'a> CssInliner<'a> {
                         }
                     }
                 }
-                if let Some(state) = selector_cleanup_state.as_mut() {
+                if let Some(state) = selector_cleanup_state
+                    .as_mut()
+                    .filter(|_| keeps_rule_leftovers && !matched_any)
+                {
                     if let Some(chunk_index) = rule_chunk_indices.get(rule_id).copied().flatten() {
                         state.record_usage(SelectorUsage {
                             selector,
@@ -1625,7 +1641,8 @@ impl<'a> CssInliner<'a> {
             });
         }
         if let Some(state) = selector_cleanup_state.as_ref() {
-            let mut rewritten = FxHashMap::default();
+            let mut rewritten: FxHashMap<usize, Cow<'_, str>> =
+                FxHashMap::with_capacity_and_hasher(spans.len(), rustc_hash::FxBuildHasher);
             let chunk_of = |start: usize| {
                 find_chunk_index(&state.chunks, start).map(|index| &state.chunks[index])
             };
@@ -1634,7 +1651,7 @@ impl<'a> CssInliner<'a> {
                 if let Span::AtRule { range, .. } = span {
                     if chunk_of(range.start).is_some_and(|chunk| chunk.keeps_rules) {
                         let text = parser::at_rule_text(&raw_styles[range.clone()]);
-                        rewritten.insert(range.start, text.trim().to_string());
+                        rewritten.insert(range.start, Cow::Borrowed(text.trim()));
                     }
                 }
             }
@@ -1650,9 +1667,9 @@ impl<'a> CssInliner<'a> {
                         }
                         let source = rewritten
                             .get(&range.start)
-                            .map_or(&raw_styles[range.clone()], String::as_str);
+                            .map_or(&raw_styles[range.clone()], |text| &**text);
                         if let Some(text) = parser::remove_unused_rules(source, &mut unused) {
-                            rewritten.insert(range.start, text);
+                            rewritten.insert(range.start, Cow::Owned(text));
                         }
                     }
                 }
@@ -1663,13 +1680,13 @@ impl<'a> CssInliner<'a> {
                         Some(chunk) if chunk.keeps_rules => {
                             if let Some(text) = rewritten.get_mut(&range.start) {
                                 if parser::is_dropped_at_rule(text) {
-                                    text.clear();
+                                    *text = Cow::Borrowed("");
                                 }
                             }
                         }
                         // Dropped with the other leftovers of its stylesheet.
                         Some(chunk) if chunk.style_node.is_none() => {
-                            rewritten.insert(range.start, String::new());
+                            rewritten.insert(range.start, Cow::Borrowed(""));
                         }
                         _ => {}
                     }

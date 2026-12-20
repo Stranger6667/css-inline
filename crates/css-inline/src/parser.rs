@@ -1001,6 +1001,12 @@ fn is_conditional(name: &str) -> bool {
 
 /// The text of the `@`-rule at the start of `rule`, up to its closing `}` or `;`.
 pub(crate) fn at_rule_text(rule: &str) -> &str {
+    // `rule` is one `@`-rule followed by whitespace and comments. Without comments, a trailing
+    // `;` or `}` is where it ends, and tokenizing it again is not needed.
+    let trimmed = rule.trim_end_matches(is_css_whitespace);
+    if trimmed.ends_with([';', '}']) && memchr::memmem::find(rule.as_bytes(), b"/*").is_none() {
+        return trimmed;
+    }
     let mut input = cssparser::Parser::new(rule);
     loop {
         match input.next() {
@@ -1028,7 +1034,7 @@ pub(crate) fn is_dropped_at_rule(rule: &str) -> bool {
         Ok(Token::AtKeyword(name)) => is_conditional(name),
         _ => false,
     };
-    conditional && has_empty_block(&mut input)
+    conditional && has_empty_block(&mut input, rule)
 }
 
 /// Whether `rule` is an `@import` rule.
@@ -1049,13 +1055,22 @@ fn starts_with_at_keyword(rule: &str, keyword: &str) -> bool {
 }
 
 /// Whether the block after the prelude `input` is at holds only empty conditional group rules.
-fn has_empty_block(input: &mut cssparser::Parser<'_>) -> bool {
+/// `source` is the text `input` was created from.
+fn has_empty_block(input: &mut cssparser::Parser<'_>, source: &str) -> bool {
     loop {
         match input.next() {
             Ok(Token::CurlyBracketBlock) => break,
             Ok(_) => {}
             Err(_) => return false,
         }
+    }
+    // A block whose first token is neither an `@`-rule nor its end is not empty. Checking it
+    // here avoids tokenizing the whole block, which `parse_nested_block` does.
+    let rest = source
+        .get(input.position().byte_index()..)
+        .unwrap_or_default();
+    if !matches!(first_significant_byte(rest), Some(b'@' | b'}') | None) {
+        return false;
     }
     input
         .parse_nested_block(|block| {
@@ -1065,12 +1080,36 @@ fn has_empty_block(input: &mut cssparser::Parser<'_>) -> bool {
                     Ok(Token::AtKeyword(name)) => is_conditional(name),
                     Ok(_) => false,
                 };
-                if !conditional || !has_empty_block(block) {
+                if !conditional || !has_empty_block(block, source) {
                     break false;
                 }
             })
         })
         .unwrap_or(false)
+}
+
+fn is_css_whitespace(c: char) -> bool {
+    matches!(c, ' ' | '\t' | '\n' | '\r' | '\x0C')
+}
+
+/// The first byte of `source` after whitespace and comments. `None` at the end of `source` or
+/// inside an unclosed comment.
+fn first_significant_byte(source: &str) -> Option<u8> {
+    let bytes = source.as_bytes();
+    let mut idx = 0;
+    while let Some(&byte) = bytes.get(idx) {
+        match byte {
+            b' ' | b'\t' | b'\n' | b'\r' | b'\x0C' => idx = idx.saturating_add(1),
+            b'/' if bytes.get(idx.saturating_add(1)) == Some(&b'*') => {
+                let body = bytes.get(idx.saturating_add(2)..).unwrap_or_default();
+                idx = memchr::memmem::find(body, b"*/")?
+                    .saturating_add(idx)
+                    .saturating_add(4);
+            }
+            _ => return Some(byte),
+        }
+    }
+    None
 }
 
 /// The kept `@`-rule `rule` without the style rules nested in its conditional group rules and
