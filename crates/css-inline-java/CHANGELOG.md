@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-20
+
 ### Added
 
 - `IllegalArgumentException` for `setBaseUrl` or `setCacheSize` without `setLinkTags(TagHandling.INLINE)`.
@@ -355,7 +357,8 @@
 
 - Initial public release
 
-[Unreleased]: https://github.com/Stranger6667/css-inline/compare/java-v0.29.1...HEAD
+[Unreleased]: https://github.com/Stranger6667/css-inline/compare/java-v1.0.0...HEAD
+[1.0.0]: https://github.com/Stranger6667/css-inline/compare/java-v0.29.1...java-v1.0.0
 [0.29.1]: https://github.com/Stranger6667/css-inline/compare/java-v0.29.0...java-v0.29.1
 [0.29.0]: https://github.com/Stranger6667/css-inline/compare/java-v0.28.0...java-v0.29.0
 [0.28.0]: https://github.com/Stranger6667/css-inline/compare/java-v0.27.0...java-v0.28.0
