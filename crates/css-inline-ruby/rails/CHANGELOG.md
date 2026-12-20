@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-20
+
 ### Changed
 
 - **BREAKING**: `base_url` or `cache` in `inline_options` to an `ArgumentError`, as the gem loads linked stylesheets itself. Remove them from `inline_options`.
@@ -61,7 +63,8 @@
 
 - ActionMailer interceptor that inlines CSS into outgoing HTML mail with `css_inline`.
 
-[Unreleased]: https://github.com/Stranger6667/css-inline/compare/ruby-v0.29.1...HEAD
+[Unreleased]: https://github.com/Stranger6667/css-inline/compare/ruby-v1.0.0...HEAD
+[1.0.0]: https://github.com/Stranger6667/css-inline/compare/ruby-v0.29.1...ruby-v1.0.0
 [0.29.1]: https://github.com/Stranger6667/css-inline/compare/ruby-v0.29.0...ruby-v0.29.1
 [0.29.0]: https://github.com/Stranger6667/css-inline/compare/ruby-v0.28.0...ruby-v0.29.0
 [0.28.0]: https://github.com/Stranger6667/css-inline/compare/ruby-v0.27.1...ruby-v0.28.0
