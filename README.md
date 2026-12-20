@@ -69,7 +69,7 @@ Add `css-inline` to the dependencies in your `Cargo.toml`:
 
 ```toml
 [dependencies]
-css-inline = "0.29"
+css-inline = "1.0"
 ```
 
 Minimum Supported Rust Version: 1.88. Raising it is not a breaking change and happens in minor releases.
@@ -87,7 +87,7 @@ To leave out the HTTP client, list the features you need:
 
 ```toml
 [dependencies]
-css-inline = { version = "0.29", default-features = false, features = ["file", "stylesheet-cache"] }
+css-inline = { version = "1.0", default-features = false, features = ["file", "stylesheet-cache"] }
 ```
 
 Without `http` or `file`, a `link` stylesheet of that kind fails with an `InlineError::Io` error of kind `Unsupported`.
@@ -355,7 +355,7 @@ fn main() -> css_inline::Result<()> {
 Every inlining function has a non-blocking `*_async` counterpart behind the `async` feature:
 
 ```toml
-css-inline = { version = "0.29", features = ["async"] }
+css-inline = { version = "1.0", features = ["async"] }
 ```
 
 `css-inline` fetches a document's external stylesheets concurrently, each URL once, and skips those already in the `cache`. The returned futures are `Send`. The default resolver needs the `http` feature and a Tokio runtime to fetch remote stylesheets:
