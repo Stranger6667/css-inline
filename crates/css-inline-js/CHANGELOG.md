@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-20
+
 ### Added
 
 - `UnusedLoadingOptions` error code for `baseUrl` or `cache` set without `linkTags: "inline"`.
@@ -459,7 +461,8 @@
 
 - Initial public release
 
-[Unreleased]: https://github.com/Stranger6667/css-inline/compare/javascript-v0.29.1...HEAD
+[Unreleased]: https://github.com/Stranger6667/css-inline/compare/javascript-v1.0.0...HEAD
+[1.0.0]: https://github.com/Stranger6667/css-inline/compare/javascript-v0.29.1...javascript-v1.0.0
 [0.29.1]: https://github.com/Stranger6667/css-inline/compare/javascript-v0.29.0...javascript-v0.29.1
 [0.29.0]: https://github.com/Stranger6667/css-inline/compare/javascript-v0.28.0...javascript-v0.29.0
 [0.28.0]: https://github.com/Stranger6667/css-inline/compare/javascript-v0.27.0...javascript-v0.28.0

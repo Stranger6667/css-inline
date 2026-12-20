@@ -249,7 +249,7 @@ try {
 </script>
 ```
 
-**NOTE**: The WASM module loads remote stylesheets only through the async `inlineAsync` and `inlineFragmentAsync`, cannot read the filesystem, and has no `cache` option. See [its README](https://github.com/Stranger6667/css-inline/blob/master/crates/css-inline-js/wasm/README.md) for npm install, Node.js setup and `link` tag handling. The unpkg URLs above load the latest release; pin a version (`@css-inline/css-inline-wasm@0.29.1`) to match your installed package.
+**NOTE**: The WASM module loads remote stylesheets only through the async `inlineAsync` and `inlineFragmentAsync`, cannot read the filesystem, and has no `cache` option. See [its README](https://github.com/Stranger6667/css-inline/blob/master/crates/css-inline-js/wasm/README.md) for npm install, Node.js setup and `link` tag handling. The unpkg URLs above load the latest release; pin a version (`@css-inline/css-inline-wasm@1.0.0`) to match your installed package.
 
 ## Migrating from 0.29
 
