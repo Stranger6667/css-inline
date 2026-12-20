@@ -353,21 +353,21 @@ const inlined = inline(html, {
 
 ## Performance
 
-Native `css-inline` runs 5.73x to 113.11x faster than `juice` and `inline-css` on the cases below. The WASM build runs 1.42x to 1.68x slower than native.
+Native `css-inline` runs 5.40x to 106.65x faster than `juice` and `inline-css` on the cases below. The WASM build runs 1.40x to 1.65x slower than native.
 
 |             | Size    | `css-inline`| `css-inline-wasm`    | `juice`                 | `inline-css`            |
 |-------------|---------|-------------|----------------------|-------------------------|-------------------------|
-| Basic       | 230 B   | 8.57 µs     | 12.12 µs (**1.42x**) | 81.14 µs (**9.47x**)    | 74.92 µs (**8.75x**)    |
-| Realistic-1 | 8.58 KB | 128.62 µs   | 216.59 µs (**1.68x**)| 736.38 µs (**5.73x**)   | 985.22 µs (**7.66x**)   |
-| Realistic-2 | 4.30 KB | 80.14 µs    | 117.98 µs (**1.47x**)| 828.50 µs (**10.34x**)  | 781.25 µs (**9.75x**)   |
-| GitHub page | 1.81 MB | 20.71 ms    | 30.87 ms (**1.49x**) | 2.34 s (**113.11x**)    | ERROR                   |
+| Basic       | 230 B   | 9.29 µs     | 13.00 µs (**1.40x**) | 81.14 µs (**8.73x**)    | 74.92 µs (**8.06x**)    |
+| Realistic-1 | 8.58 KB | 136.39 µs   | 225.28 µs (**1.65x**)| 736.38 µs (**5.40x**)   | 985.22 µs (**7.22x**)   |
+| Realistic-2 | 4.30 KB | 86.84 µs    | 129.33 µs (**1.49x**)| 828.50 µs (**9.54x**)   | 781.25 µs (**9.00x**)   |
+| GitHub page | 1.81 MB | 21.94 ms    | 33.94 ms (**1.55x**) | 2.34 s (**106.65x**)    | ERROR                   |
 
 `inline-css` fails on the GitHub page because it cannot parse its CSS: `Error: Unexpected } (line 193, char 13771)`.
 
 Inputs come from [`benchmarks/benchmarks.json`](https://github.com/Stranger6667/css-inline/blob/master/benchmarks/benchmarks.json): "Basic" is `simple`, "Realistic-1" and "Realistic-2" are `big_email_1` and `big_email_2`, "GitHub page" is `big_page`.
 Ratios are relative to `css-inline`.
 
-[`benches/bench.ts`](https://github.com/Stranger6667/css-inline/blob/master/crates/css-inline-js/benches/bench.ts) runs the suite with `benny` (mean time; `css-inline 0.28.0`, `juice 12.2.8`, `inline-css 4.0.3`), built with stable `rustc 1.100` on Node.js `v24.18.0`, Ryzen 9 9950X.
+[`benches/bench.ts`](https://github.com/Stranger6667/css-inline/blob/master/crates/css-inline-js/benches/bench.ts) runs the suite with `benny` (mean time; `css-inline 1.0.0`, `juice 12.2.8`, `inline-css 4.0.3`), built with stable `rustc 1.100` on Node.js `v24.18.0`, Ryzen 9 9950X.
 
 ## License
 

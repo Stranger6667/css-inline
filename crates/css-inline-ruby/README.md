@@ -302,14 +302,14 @@ end
 
 ## Performance
 
-`css_inline` runs 12x to 541x faster than `roadie` and 52x to 150x faster than `premailer` on these documents:
+`css_inline` runs 11x to 509x faster than `roadie` and 43x to 141x faster than `premailer` on these documents:
 
-|                   | Size    | `css_inline 0.28.0` | `roadie 5.3.1`          | `premailer 1.34.0`      |
+|                   | Size    | `css_inline 1.0.0`  | `roadie 5.3.1`          | `premailer 1.34.0`      |
 |-------------------|---------|---------------------|-------------------------|-------------------------|
-| Basic usage       | 230 B   | 6.03 µs             | 166.05 µs (**27.54x**)  | 314.94 µs (**52.23x**)  |
-| Realistic email 1 | 8.58 KB | 60.43 µs            | 703.83 µs (**11.65x**)  | 4.96 ms (**82.08x**)    |
-| Realistic email 2 | 4.30 KB | 43.67 µs            | 1.85 ms (**42.46x**)    | ERROR                   |
-| GitHub Page       | 1.81 MB | 11.63 ms            | 6.29 s (**540.83x**)    | 1.74 s (**149.61x**)    |
+| Basic usage       | 230 B   | 7.24 µs             | 166.05 µs (**22.93x**)  | 314.94 µs (**43.48x**)  |
+| Realistic email 1 | 8.58 KB | 65.41 µs            | 703.83 µs (**10.76x**)  | 4.96 ms (**75.83x**)    |
+| Realistic email 2 | 4.30 KB | 49.82 µs            | 1.85 ms (**37.13x**)    | ERROR                   |
+| GitHub Page       | 1.81 MB | 12.35 ms            | 6.29 s (**509.24x**)    | 1.74 s (**140.87x**)    |
 
 `premailer` fails on "Realistic email 2" with `ArgumentError: Cannot parse 0 calc((100% - 500px) / 2)`.
 

@@ -7,7 +7,7 @@
 [<img alt="license" src="https://img.shields.io/github/license/Stranger6667/css-inline?style=flat-square" height="20">](https://github.com/Stranger6667/css-inline/blob/master/crates/css-inline-ruby/rails/LICENSE)
 
 Inlines CSS into your Rails emails with [`css_inline`](https://github.com/Stranger6667/css-inline),
-which runs 52x to 150x faster than `premailer` and 12x to 541x faster than `roadie` in
+which runs 43x to 141x faster than `premailer` and 11x to 509x faster than `roadie` in
 [the benchmarks](https://github.com/Stranger6667/css-inline/tree/master/crates/css-inline-ruby#performance).
 
 ```ruby

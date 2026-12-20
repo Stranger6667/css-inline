@@ -36,7 +36,7 @@ into:
 ```
 
 - Uses components from Mozilla's Servo project
-- 18x to 1115x faster than `premailer`, the fastest Python alternative (see [Performance](#performance))
+- 21x to 1052x faster than `premailer`, the fastest Python alternative (see [Performance](#performance))
 - Inlines CSS from `style` and `link` tags
 - Removes `style` and `link` tags
 - Resolves external stylesheets (including local files)
@@ -385,14 +385,14 @@ Behaviour differences:
 
 ## Performance
 
-`css-inline` is 22x to 1107x faster than the next fastest Python inliner, `premailer`, on the inputs below:
+`css-inline` is 21x to 1052x faster than the next fastest Python inliner, `premailer`, on the inputs below:
 
-|             | Size    | `css_inline 0.28.0` | `premailer 3.10.0`     | `toronado 0.1.0`        | `pynliner 0.8.0`        |
+|             | Size    | `css_inline 1.0.0`  | `premailer 3.10.0`     | `toronado 0.1.0`        | `pynliner 0.8.0`        |
 |-------------|---------|---------------------|------------------------|-------------------------|-------------------------|
-| Basic       | 230 B   | 4.09 µs             | 111.36 µs (**27.24x**) | 625.10 µs (**152.90x**) | 1.08 ms (**265.04x**)   |
-| Realistic-1 | 8.58 KB | 58.66 µs            | 1.31 ms (**22.25x**)   | 14.35 ms (**244.58x**)  | 15.35 ms (**261.65x**)  |
-| Realistic-2 | 4.30 KB | 40.57 µs            | 1.69 ms (**41.57x**)   | ERROR                   | ERROR                   |
-| GitHub page | 1.81 MB | 11.29 ms            | 12.50 s (**1106.50x**) | ERROR                   | ERROR                   |
+| Basic       | 230 B   | 4.86 µs             | 111.36 µs (**22.92x**) | 625.10 µs (**128.65x**) | 1.08 ms (**222.27x**)   |
+| Realistic-1 | 8.58 KB | 62.44 µs            | 1.31 ms (**20.98x**)   | 14.35 ms (**229.82x**)  | 15.35 ms (**245.83x**)  |
+| Realistic-2 | 4.30 KB | 45.82 µs            | 1.69 ms (**36.88x**)   | ERROR                   | ERROR                   |
+| GitHub page | 1.81 MB | 11.88 ms            | 12.50 s (**1051.96x**) | ERROR                   | ERROR                   |
 
 `toronado` and `pynliner` fail on Realistic-2 and the GitHub page because those inputs contain CSS they do not support: `toronado` raises `ExpressionError: Pseudo-elements are not supported.`, `pynliner` raises `Exception: No match was found. We're done or something is broken`.
 `inlinestyler` 0.2.5 is not in the table: it crashes with current `lxml` (`'CSSSelector' object has no attribute 'evaluate'`).

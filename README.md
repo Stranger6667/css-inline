@@ -448,14 +448,14 @@ fn main() -> css_inline::Result<()> {
 
 The table shows absolute timings of the Rust crate. The [Python](https://github.com/Stranger6667/css-inline/tree/master/crates/css-inline-python#performance), [Ruby](https://github.com/Stranger6667/css-inline/tree/master/crates/css-inline-ruby#performance) and [JavaScript](https://github.com/Stranger6667/css-inline/tree/master/crates/css-inline-js#performance) READMEs compare `css-inline` with other inliners.
 
-Benchmarks for `css-inline==0.28.0`:
+Benchmarks for `css-inline==1.0.0`:
 
 | Case | Bench ID | Time | Size |
 |------|----------|------|------|
-| Basic | `simple` | **3.82 µs** | 230 bytes |
-| Realistic-1 | `big_email_1` | **59.17 µs** | 8.58 KB |
-| Realistic-2 | `big_email_2` | **39.95 µs** | 4.30 KB |
-| GitHub page | `big_page` | **11.13 ms** | 1.81 MB |
+| Basic | `simple` | **4.32 µs** | 230 bytes |
+| Realistic-1 | `big_email_1` | **61.28 µs** | 8.58 KB |
+| Realistic-2 | `big_email_2` | **44.53 µs** | 4.30 KB |
+| GitHub page | `big_page` | **11.47 ms** | 1.81 MB |
 
 Criterion mean time, measured with `rustc 1.100` on a Ryzen 9 9950X.
 
