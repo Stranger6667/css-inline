@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-20
+
 ### Added
 
 - `InlineError` for `base_url` or `cache` set without `link_tags="inline"`.
@@ -830,7 +832,8 @@
 
 - Initial public release
 
-[Unreleased]: https://github.com/Stranger6667/css-inline/compare/python-v0.29.1...HEAD
+[Unreleased]: https://github.com/Stranger6667/css-inline/compare/python-v1.0.0...HEAD
+[1.0.0]: https://github.com/Stranger6667/css-inline/compare/python-v0.29.1...python-v1.0.0
 [0.29.1]: https://github.com/Stranger6667/css-inline/compare/python-v0.29.0...python-v0.29.1
 [0.29.0]: https://github.com/Stranger6667/css-inline/compare/python-v0.28.0...python-v0.29.0
 [0.28.0]: https://github.com/Stranger6667/css-inline/compare/python-v0.27.0...python-v0.28.0
