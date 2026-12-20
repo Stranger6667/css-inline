@@ -32,7 +32,7 @@ release COMPONENT VERSION:
         PREV_MM_RE=${PREV_RE%\\.*}
         grep -qE "css-inline = (\\{ version = )?\"${PREV_MM_RE}\"" "$f" || { echo "no install snippet matching '${PREV%.*}' in $f"; exit 1; }
         sed -i -E "s/(css-inline = (\\{ version = )?\")${PREV_MM_RE}\"/\\1${VERSION%.*}\"/" "$f"; continue ;;
-      *.md)          sed -i "/\`css-inline ${PREV_RE}\`/!s/${PREV_RE}/${VERSION}/g" "$f"; continue ;;
+      *.md)          sed -i "/\`css[-_]inline ${PREV_RE}\`/!s/${PREV_RE}/${VERSION}/g" "$f"; continue ;;
       *.js)          sed -i "s/${PREV_RE}/${VERSION}/g" "$f"; continue ;;
       *Gemfile.lock) ANCHOR="css_inline .${PREV_RE}." ;;
       *)             ANCHOR="version.*${PREV_RE}" ;;
