@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-20
+
 ### Added
 
 - `ValueError` for `baseUrl` or `cache` set without `linkTags: 'inline'`.
@@ -278,7 +280,8 @@
 
 - Initial public release
 
-[Unreleased]: https://github.com/Stranger6667/css-inline/compare/php-v0.29.1...HEAD
+[Unreleased]: https://github.com/Stranger6667/css-inline/compare/php-v1.0.0...HEAD
+[1.0.0]: https://github.com/Stranger6667/css-inline/compare/php-v0.29.1...php-v1.0.0
 [0.29.1]: https://github.com/Stranger6667/css-inline/compare/php-v0.29.0...php-v0.29.1
 [0.29.0]: https://github.com/Stranger6667/css-inline/compare/php-v0.28.0...php-v0.29.0
 [0.28.0]: https://github.com/Stranger6667/css-inline/compare/php-v0.27.0...php-v0.28.0
