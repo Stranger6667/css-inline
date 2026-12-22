@@ -18,7 +18,7 @@ pub(crate) use templates::TemplateDelimiters;
 pub use templates::{ParseTemplateSyntaxError, TemplateSyntax};
 pub(crate) use variables::{contains_var, CssVariables};
 
-use crate::parser::Declaration;
+use crate::parser::{strip_important, Declaration};
 
 /// Cascade precedence of a declaration: layer rank, then selector specificity.
 /// When equal, a rule later in source order takes precedence.
@@ -70,15 +70,26 @@ impl<'i> DocumentStyleMap<'i> {
         &mut self.elements[index]
     }
 
-    /// The styles of `node` in precedence order, lowest first.
-    pub(crate) fn sorted(&mut self, node: NodeId) -> Option<ElementStyles<'_>> {
+    /// The styles of `node` in cascade order, lowest first.
+    pub(crate) fn sorted(
+        &mut self,
+        node: NodeId,
+        keep_important: bool,
+    ) -> Option<ElementStyles<'_>> {
+        let declarations = self.declarations;
         let slot = *self.slots.get(node.get())?;
         let entries = self.elements.get_mut((slot as usize).checked_sub(1)?)?;
-        // Sort by specificity for consistent output order
-        entries.sort_unstable_by_key(|entry| entry.precedence);
+        // Declarations of equal precedence stay in source order, as a later shorthand resets
+        // the longhands before it. Without `!important` in the output, only the order tells
+        // that such declarations win
+        entries.sort_unstable_by_key(|entry| {
+            let important = !keep_important
+                && strip_important(declarations[entry.declaration as usize].1).is_some();
+            (important, entry.precedence, entry.declaration)
+        });
         Some(ElementStyles {
             entries,
-            declarations: self.declarations,
+            declarations,
         })
     }
 }
@@ -91,7 +102,7 @@ pub(crate) struct ElementStyles<'a> {
 }
 
 impl<'a> ElementStyles<'a> {
-    /// Property names and values, in precedence order.
+    /// Property names and values, in cascade order.
     pub(crate) fn iter(self) -> impl DoubleEndedIterator<Item = (&'a str, &'a str)> + 'a {
         let declarations = self.declarations;
         self.entries.iter().map(move |entry| {

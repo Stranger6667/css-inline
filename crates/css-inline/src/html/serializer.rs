@@ -769,7 +769,8 @@ impl<'a, W: Write, V: VariableScope> HtmlSerializer<'a, W, V> {
         // The map is detached from `self` while borrowed. An error aborts serialization, so only
         // the success path puts it back.
         let mut all_styles = std::mem::take(&mut self.styles);
-        let mut styles = style_node_id.and_then(|node_id| all_styles.sorted(node_id));
+        let mut styles =
+            style_node_id.and_then(|node_id| all_styles.sorted(node_id, self.keep_important));
 
         // Attributes in kept template code take precedence over generated ones
         let mut hidden = HiddenAttributes::default();

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- A later shorthand, such as `margin`, losing to an earlier `margin-top` when the shorthand is declared more than once.
+
 ## [1.0.0] - 2026-12-20
 
 ### Changed
