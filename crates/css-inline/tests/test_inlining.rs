@@ -197,6 +197,17 @@ fn repeated_property_moves_to_its_last_position(style: &str, expected: &str) {
     assert_eq!(inlined, html!(format!(r#"<a style="{expected}">Test</a>"#)));
 }
 
+#[test_case("@layer x { a { margin: 0 !important } } @layer y { a { margin-top: 9px !important } }", "margin-top: 9px !important;margin: 0 !important;", "margin-top: 9px;margin: 0;"; "both layered")]
+#[test_case("@layer x { a { margin: 0 !important } } a { margin-top: 9px !important }", "margin-top: 9px !important;margin: 0 !important;", "margin-top: 9px;margin: 0;"; "layered and unlayered")]
+#[test_case("@layer x { a { margin: 0 } } @layer y { a { margin-top: 9px } }", "margin: 0;margin-top: 9px;", "margin: 0;margin-top: 9px;"; "not important")]
+fn important_shorthand_in_earlier_layer(style: &str, kept: &str, stripped: &str) {
+    for (keep_important, expected) in [(true, kept), (false, stripped)] {
+        let inliner = CssInliner::options().keep_important(keep_important).build();
+        let inlined = inliner.inline(&html!(style, "<a>Test</a>")).unwrap();
+        assert_eq!(inlined, html!(format!(r#"<a style="{expected}">Test</a>"#)));
+    }
+}
+
 #[test]
 fn specificity_different_selectors() {
     assert_inlined!(

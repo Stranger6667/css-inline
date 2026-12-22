@@ -20,8 +20,8 @@ pub(crate) use variables::{contains_var, CssVariables};
 
 use crate::parser::{strip_important, Declaration};
 
-/// Cascade precedence of a declaration: layer rank, then selector specificity.
-/// When equal, a rule later in source order takes precedence.
+/// Cascade precedence of a declaration: layer rank, reversed for `!important`, then selector
+/// specificity. When equal, a rule later in source order takes precedence.
 #[derive(Copy, Clone, Eq, PartialEq, Ord, PartialOrd)]
 pub(crate) struct Precedence(pub(crate) u32, pub(crate) Specificity);
 

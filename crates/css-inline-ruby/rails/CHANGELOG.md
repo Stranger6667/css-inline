@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- An `!important` shorthand, such as `margin`, losing to an `!important` `margin-top` from a later `@layer`.
 - A later shorthand, such as `margin`, losing to an earlier `margin-top` when the shorthand is declared more than once.
 - A later shorthand, such as `margin`, losing to an earlier `margin-top` on elements with many declarations.
 - An `!important` shorthand, such as `margin`, losing to a later `margin-top` with `keep_important: false` in `inline_options`.
