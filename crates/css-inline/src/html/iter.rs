@@ -107,7 +107,7 @@ impl<'a> Select<'a, '_> {
                     }
                 },
             };
-            let NodeData::Element { element, .. } = &self.document[element_id].data else {
+            let Some(element) = self.document.element_data(element_id) else {
                 unreachable!("Element ids always point to element nodes")
             };
             if !may_match(self.document, element_id) {

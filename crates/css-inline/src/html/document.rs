@@ -61,6 +61,8 @@ pub(crate) struct Document<'i> {
     pub(crate) nodes: Vec<Node>,
     /// Ids of Element nodes & caches for their nth index selectors.
     pub(crate) elements: Vec<NodeId>,
+    /// Names and attributes of elements, indexed by `NodeData::Element::element`.
+    pub(crate) element_data: Vec<ElementData>,
     /// Ids of `style` nodes.
     styles: Vec<NodeId>,
     /// Ids of `link` nodes, specifically those with the `rel` attribute value set as `stylesheet`.
@@ -96,6 +98,7 @@ impl fmt::Debug for Document<'_> {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         f.debug_struct("Document")
             .field("nodes", &self.nodes)
+            .field("element_data", &self.element_data)
             .field("styles", &self.styles)
             .field("linked_stylesheets", &self.linked_stylesheets)
             .finish_non_exhaustive()?;
@@ -137,6 +140,7 @@ impl<'i> Document<'i> {
             input,
             nodes,
             elements: Vec::with_capacity(capacity),
+            element_data: Vec::with_capacity(capacity),
             styles: Vec::new(),
             linked_stylesheets: Vec::new(),
             kept_stylesheets: Vec::new(),
@@ -155,11 +159,35 @@ impl<'i> Document<'i> {
 
     #[inline]
     pub(super) fn as_element(&self, node_id: NodeId) -> Option<Element<'_>> {
-        if let NodeData::Element { element, .. } = &self[node_id].data {
-            Some(Element::new(self, node_id, element))
+        self.element_data(node_id)
+            .map(|element| Element::new(self, node_id, element))
+    }
+
+    /// Name and attributes of `node_id`, if it is an element.
+    #[inline]
+    pub(crate) fn element_data(&self, node_id: NodeId) -> Option<&ElementData> {
+        if let NodeData::Element { element, .. } = self[node_id].data {
+            Some(&self.element_data[element as usize])
         } else {
             None
         }
+    }
+
+    #[inline]
+    pub(crate) fn element_data_mut(&mut self, node_id: NodeId) -> Option<&mut ElementData> {
+        if let NodeData::Element { element, .. } = self[node_id].data {
+            Some(&mut self.element_data[element as usize])
+        } else {
+            None
+        }
+    }
+
+    /// Store an element's name and attributes, returning their position.
+    #[inline]
+    pub(super) fn push_element_data(&mut self, element: ElementData) -> u32 {
+        let index = u32::try_from(self.element_data.len()).expect("Too many elements");
+        self.element_data.push(element);
+        index
     }
 
     /// The text that `Text::Input` ranges point into.
@@ -239,8 +267,7 @@ impl<'i> Document<'i> {
 
     /// Whether this `style` node has `data-css-inline="keep"`.
     pub(crate) fn is_marked_keep(&self, node: NodeId) -> bool {
-        self[node]
-            .as_element()
+        self.element_data(node)
             .is_some_and(|element| element.attributes.get_css_inline() == Some("keep"))
     }
 
@@ -279,8 +306,7 @@ impl<'i> Document<'i> {
     /// Iterate over `href` attribute values of `link[rel~=stylesheet]` tags.
     pub(crate) fn stylesheets(&self) -> impl Iterator<Item = &str> + '_ {
         self.linked_stylesheets.iter().filter_map(|node_id| {
-            self[*node_id]
-                .as_element()
+            self.element_data(*node_id)
                 .and_then(|data| data.attributes.get(local_name!("href")))
         })
     }
@@ -294,12 +320,15 @@ impl<'i> Document<'i> {
         keep_links: bool,
     ) {
         let nodes = &self.nodes;
+        let element_data = &self.element_data;
         let kept = &mut self.kept_stylesheets;
         let mut filter = |ids: &mut Vec<NodeId>, keep: bool| {
             ids.retain(|node_id| {
-                let media = nodes[node_id.get()]
-                    .as_element()
-                    .and_then(|element| element.attributes.get(local_name!("media")));
+                let media = match nodes[node_id.get()].data {
+                    NodeData::Element { element, .. } => Some(&element_data[element as usize]),
+                    _ => None,
+                }
+                .and_then(|element| element.attributes.get(local_name!("media")));
                 if media.is_none_or(&applies) {
                     return true;
                 }
@@ -350,7 +379,7 @@ impl<'i> Document<'i> {
     #[inline]
     pub(super) fn index_by_tag(&mut self, node_id: NodeId) {
         if self.use_indexes {
-            if let Some(element) = self[node_id].as_element() {
+            if let Some(element) = self.element_data(node_id) {
                 let key = name_key(element.name.local.as_bytes());
                 self.by_tag.entry(key).or_default().push(node_id);
             }
@@ -417,7 +446,7 @@ impl<'i> Document<'i> {
                 let elements = self
                     .elements
                     .iter()
-                    .filter_map(|&node_id| Some((node_id, self[node_id].as_element()?)));
+                    .filter_map(|&node_id| Some((node_id, self.element_data(node_id)?)));
                 for (node_id, element) in elements {
                     for attribute in &element.attributes.attributes {
                         index
@@ -474,9 +503,11 @@ impl<'i> Document<'i> {
         while let Some(node_id) = next {
             let node = &self[node_id];
             if node.first_child.is_some() {
-                names[node_id.get()] = node.as_element().map_or(NameSet::default(), |element| {
-                    element_names(element, self.names_above(&names, node_id))
-                });
+                names[node_id.get()] = self
+                    .element_data(node_id)
+                    .map_or(NameSet::default(), |element| {
+                        element_names(element, self.names_above(&names, node_id))
+                    });
                 next = node.first_child;
                 continue;
             }
@@ -744,8 +775,7 @@ impl<'i> Document<'i> {
     /// Whether a `style` attribute contains `var(`, after character references are decoded.
     pub(crate) fn has_var_in_style_attributes(&self) -> bool {
         self.elements.iter().any(|&id| {
-            self[id]
-                .as_element()
+            self.element_data(id)
                 .and_then(|element| element.attributes.get(local_name!("style")))
                 .is_some_and(|style| contains_var(style.as_bytes()))
         })
@@ -931,9 +961,9 @@ mod tests {
     use html5ever::{local_name, ns, QualName};
     use test_case::test_case;
 
-    fn new_element() -> NodeData {
+    fn new_element(doc: &mut Document<'_>) -> NodeData {
         NodeData::Element {
-            element: Box::new(ElementData::new(
+            element: doc.push_element_data(ElementData::new(
                 QualName::new(None, ns!(), local_name!("span")),
                 vec![],
             )),
@@ -1024,7 +1054,7 @@ mod tests {
             .elements
             .iter()
             .find(|&&id| {
-                doc[id].as_element().is_some_and(|e| {
+                doc.element_data(id).is_some_and(|e| {
                     e.attributes
                         .class
                         .as_ref()
@@ -1116,9 +1146,18 @@ mod tests {
     fn test_insert_before() {
         let mut doc = Document::with_capacity("", 0);
 
-        let node1_id = doc.push_node(new_element());
-        let node2_id = doc.push_node(new_element());
-        let new_node_id = doc.push_node(new_element());
+        let node1_id = {
+            let element = new_element(&mut doc);
+            doc.push_node(element)
+        };
+        let node2_id = {
+            let element = new_element(&mut doc);
+            doc.push_node(element)
+        };
+        let new_node_id = {
+            let element = new_element(&mut doc);
+            doc.push_node(element)
+        };
 
         let document_id = NodeId::document_id();
         doc.append(document_id, node1_id);
@@ -1134,8 +1173,14 @@ mod tests {
     fn test_append() {
         let mut doc = Document::with_capacity("", 0);
 
-        let node1_id = doc.push_node(new_element());
-        let node2_id = doc.push_node(new_element());
+        let node1_id = {
+            let element = new_element(&mut doc);
+            doc.push_node(element)
+        };
+        let node2_id = {
+            let element = new_element(&mut doc);
+            doc.push_node(element)
+        };
 
         let document_id = NodeId::document_id();
         doc.append(document_id, node1_id);
@@ -1175,7 +1220,7 @@ mod tests {
     fn test_debug() {
         let doc =
             Document::parse_with_options("<html><body></body></html>", 0, InliningMode::Document);
-        assert_eq!(format!("{doc:?}"), "Document { nodes: [Node { parent: None, next_sibling: None, previous_sibling: None, first_child: None, last_child: None, data: Document }, Node { parent: None, next_sibling: None, previous_sibling: None, first_child: Some(NodeId(2)), last_child: Some(NodeId(2)), data: Document }, Node { parent: Some(NodeId(1)), next_sibling: None, previous_sibling: None, first_child: Some(NodeId(3)), last_child: Some(NodeId(4)), data: Element { element: ElementData { name: QualName { prefix: None, ns: Atom('http://www.w3.org/1999/xhtml' type=static), local: Atom('html' type=inline) }, attributes: Attributes { attributes: [], class: None } }, inlining_ignored: false } }, Node { parent: Some(NodeId(2)), next_sibling: Some(NodeId(4)), previous_sibling: None, first_child: None, last_child: None, data: Element { element: ElementData { name: QualName { prefix: None, ns: Atom('http://www.w3.org/1999/xhtml' type=static), local: Atom('head' type=inline) }, attributes: Attributes { attributes: [], class: None } }, inlining_ignored: false } }, Node { parent: Some(NodeId(2)), next_sibling: None, previous_sibling: Some(NodeId(3)), first_child: None, last_child: None, data: Element { element: ElementData { name: QualName { prefix: None, ns: Atom('http://www.w3.org/1999/xhtml' type=static), local: Atom('body' type=inline) }, attributes: Attributes { attributes: [], class: None } }, inlining_ignored: false } }], styles: [], linked_stylesheets: [], .. }");
+        assert_eq!(format!("{doc:?}"), "Document { nodes: [Node { parent: None, next_sibling: None, previous_sibling: None, first_child: None, last_child: None, data: Document }, Node { parent: None, next_sibling: None, previous_sibling: None, first_child: Some(NodeId(2)), last_child: Some(NodeId(2)), data: Document }, Node { parent: Some(NodeId(1)), next_sibling: None, previous_sibling: None, first_child: Some(NodeId(3)), last_child: Some(NodeId(4)), data: Element { element: 0, inlining_ignored: false } }, Node { parent: Some(NodeId(2)), next_sibling: Some(NodeId(4)), previous_sibling: None, first_child: None, last_child: None, data: Element { element: 1, inlining_ignored: false } }, Node { parent: Some(NodeId(2)), next_sibling: None, previous_sibling: Some(NodeId(3)), first_child: None, last_child: None, data: Element { element: 2, inlining_ignored: false } }], element_data: [ElementData { name: QualName { prefix: None, ns: Atom('http://www.w3.org/1999/xhtml' type=static), local: Atom('html' type=inline) }, attributes: Attributes { attributes: [], class: None } }, ElementData { name: QualName { prefix: None, ns: Atom('http://www.w3.org/1999/xhtml' type=static), local: Atom('head' type=inline) }, attributes: Attributes { attributes: [], class: None } }, ElementData { name: QualName { prefix: None, ns: Atom('http://www.w3.org/1999/xhtml' type=static), local: Atom('body' type=inline) }, attributes: Attributes { attributes: [], class: None } }], styles: [], linked_stylesheets: [], .. }");
     }
 
     #[test]
@@ -1187,12 +1232,12 @@ mod tests {
         );
         let a_id = NodeId::new(5);
         assert_eq!(
-            doc[a_id].as_element().expect("Element does not exist").name,
+            doc.element_data(a_id).expect("Element does not exist").name,
             QualName::new(None, ns!(html), local_name!("a"))
         );
         let b_id = NodeId::new(6);
         assert_eq!(
-            doc[b_id].as_element().expect("Element does not exist").name,
+            doc.element_data(b_id).expect("Element does not exist").name,
             QualName::new(None, ns!(html), local_name!("b"))
         );
         // `a` is the previous sibling of `b`

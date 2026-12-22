@@ -468,15 +468,15 @@ pub(crate) fn is_same_property(left: &[u8], right: &[u8]) -> bool {
 /// The flag is `!` and `important` (any ASCII case) as the last tokens, with optional
 /// whitespace and comments around and between them.
 pub(crate) fn strip_important(value: &str) -> Option<&str> {
+    // Most values have no `!`
+    if !value.as_bytes().contains(&b'!') {
+        return None;
+    }
     // Common spelling, with the flag at the top level
     if let Some(rest) = value.trim_ascii_end().strip_suffix("!important") {
         if is_closed_plain(rest) {
             return Some(rest.trim_ascii_end());
         }
-    }
-    // Most values have no `!`, skip tokenizing them
-    if !value.as_bytes().contains(&b'!') {
-        return None;
     }
     let mut parser = cssparser::Parser::new(value);
     loop {

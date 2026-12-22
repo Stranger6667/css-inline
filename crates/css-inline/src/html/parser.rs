@@ -175,8 +175,9 @@ impl<'i> Sink<'i> {
                 document.index_by_classes(&attr.value, node_id);
             }
         }
+        let element = document.push_element_data(ElementData::new(name, attributes));
         let pushed = document.push_node(NodeData::Element {
-            element: Box::new(ElementData::new(name, attributes)),
+            element,
             inlining_ignored,
         });
         debug_assert_eq!(pushed, node_id);
@@ -241,7 +242,7 @@ impl<'i> TreeSink for Sink<'i> {
     fn finish(self) -> Document<'i> {
         let mut document = self.document.into_inner();
         // The node list outlives parsing, and its growth can leave half of it unused
-        document.nodes.shrink_to_fit();
+        crate::shrink_unused_capacity(&mut document.nodes);
         // With template code masked, text ranges point into the masked input
         if self.templates.is_some() {
             document.masked_input = Some(self.input);
@@ -258,8 +259,9 @@ impl<'i> TreeSink for Sink<'i> {
 
     fn elem_name<'a>(&'a self, target: &NodeId) -> Self::ElemName<'a> {
         let document = self.document.borrow();
-        let node = Ref::map(document, |document| &document[*target]);
-        let element = Ref::map(node, |node| node.as_element().expect("Not an element"));
+        let element = Ref::map(document, |document| {
+            document.element_data(*target).expect("Not an element")
+        });
         Ref::map(element, |element| &element.name)
     }
 
@@ -388,7 +390,7 @@ impl<'i> TreeSink for Sink<'i> {
     /// Add each attribute to the given element, if no attribute with that name already exists.
     fn add_attrs_if_missing(&self, &target: &NodeId, attrs: Vec<Attribute>) {
         let mut document = self.document.borrow_mut();
-        let element = document[target].as_element_mut().expect("not an element");
+        let element = document.element_data_mut(target).expect("not an element");
         let attributes = &mut element.attributes;
         let mut id_value = None;
         let mut class_value = None;

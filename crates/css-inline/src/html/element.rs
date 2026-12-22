@@ -68,8 +68,12 @@ impl<'a> Element<'a> {
             // Returns `None` once the node has no previous sibling at all
             let previous_sibling_id = node.previous_sibling?;
             let previous_sibling = &self.document[previous_sibling_id];
-            if let NodeData::Element { element, .. } = &previous_sibling.data {
-                return Some(Element::new(self.document, previous_sibling_id, element));
+            if let NodeData::Element { element, .. } = previous_sibling.data {
+                return Some(Element::new(
+                    self.document,
+                    previous_sibling_id,
+                    &self.document.element_data[element as usize],
+                ));
             }
             node = previous_sibling;
         }
@@ -80,8 +84,12 @@ impl<'a> Element<'a> {
             // Returns `None` once the node has no next sibling at all
             let next_sibling_id = node.next_sibling?;
             let next_sibling = &self.document[next_sibling_id];
-            if let NodeData::Element { element, .. } = &next_sibling.data {
-                return Some(Element::new(self.document, next_sibling_id, element));
+            if let NodeData::Element { element, .. } = next_sibling.data {
+                return Some(Element::new(
+                    self.document,
+                    next_sibling_id,
+                    &self.document.element_data[element as usize],
+                ));
             }
             node = next_sibling;
         }

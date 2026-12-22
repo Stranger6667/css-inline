@@ -7,6 +7,10 @@
 - A later shorthand, such as `margin`, losing to an earlier `margin-top` when the shorthand is declared more than once.
 - An `!important` shorthand, such as `margin`, losing to a later `margin-top` with `css_inliner_options_set_keep_important()` set to `false`.
 
+### Performance
+
+- Up to 7% faster inlining of email-sized documents.
+
 ## [1.0.0] - 2026-12-20
 
 ### Added

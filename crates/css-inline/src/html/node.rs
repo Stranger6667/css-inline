@@ -26,20 +26,6 @@ impl Node {
             data,
         }
     }
-    #[inline]
-    pub(crate) fn as_element(&self) -> Option<&ElementData> {
-        match &self.data {
-            NodeData::Element { element: data, .. } => Some(data),
-            _ => None,
-        }
-    }
-    #[inline]
-    pub(crate) fn as_element_mut(&mut self) -> Option<&mut ElementData> {
-        match &mut self.data {
-            NodeData::Element { element: data, .. } => Some(data),
-            _ => None,
-        }
-    }
 }
 
 /// `NodeId` is a unique identifier for each `Node` in the document.
@@ -80,7 +66,8 @@ pub(crate) enum NodeData {
         text: StrTendril,
     },
     Element {
-        element: Box<ElementData>,
+        /// Position of the element's name and attributes in `Document::element_data`.
+        element: u32,
         inlining_ignored: bool,
     },
 }

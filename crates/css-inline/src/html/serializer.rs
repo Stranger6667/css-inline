@@ -375,7 +375,7 @@ impl<'a> Sink<'a> {
                 let Some(node) = open.pop() else {
                     return Ok(());
                 };
-                if let NodeData::Element { element, .. } = &self.document[node].data {
+                if let Some(element) = self.document.element_data(node) {
                     if element.name.local == local_name!("head") {
                         if let Some(css) = self.head_style {
                             serializer.write_at_rules_style(css)?;
@@ -405,6 +405,7 @@ impl<'a> Sink<'a> {
                 element,
                 inlining_ignored,
             } => {
+                let element = &self.document.element_data[*element as usize];
                 if self.should_skip_element(node, element) {
                     return Ok(false);
                 }
