@@ -379,6 +379,13 @@ fn important_spelling(style: &str, body: &str, expected: &str) {
     assert_inlined!(style = style, body = body, expected = expected);
 }
 
+#[test_case("h1 { margin: 0 !important; margin-top: 9px !important }", "margin: 1px", "margin: 0 !important;margin-top: 9px !important"; "source order")]
+#[test_case("h1 { margin: 0 !important }", "margin-top: 9px !important; margin: 1px", "margin: 0 !important;margin-top: 9px !important"; "important longhand in style attribute")]
+fn important_shorthand_replaces_style_attribute(style: &str, attribute: &str, expected: &str) {
+    let inlined = inline(&html!(style, format!(r#"<h1 style="{attribute}">T</h1>"#))).unwrap();
+    assert_eq!(inlined, html!(format!(r#"<h1 style="{expected}">T</h1>"#)));
+}
+
 #[test_case("img{width:100px !IMPORTANT}", r#"<img width="100" style="width: 100px !important;">"#; "uppercase")]
 #[test_case("img{width:100px ! important}", r#"<img width="100" style="width: 100px !important;">"#; "space after bang")]
 fn apply_width_important_spelling(style: &str, expected: &str) {
@@ -2148,7 +2155,12 @@ fn keep_ids_fragment() {
 
 #[test_case("h1 { color: blue !important }", "<h1>T</h1>", r#"<h1 style="color: blue;">T</h1>"#; "stylesheet")]
 #[test_case("h1 { color: blue !important }", r#"<h1 style="color: red">T</h1>"#, r#"<h1 style="color: blue">T</h1>"#; "stylesheet beats style attribute")]
-#[test_case("h1 { color: blue !important }", r#"<h1 style="margin: 0">T</h1>"#, r#"<h1 style="color: blue;margin: 0">T</h1>"#; "merged with style attribute")]
+#[test_case("h1 { color: blue !important }", r#"<h1 style="margin: 0">T</h1>"#, r#"<h1 style="margin: 0;color: blue">T</h1>"#; "merged with style attribute")]
+#[test_case("h1 { margin: 0 !important }", r#"<h1 style="margin-top: 9px">T</h1>"#, r#"<h1 style="margin-top: 9px;margin: 0">T</h1>"#; "over longhand in style attribute")]
+#[test_case("h1 { margin: 0 !important }", r#"<h1 style="margin: 1px; margin-top: 9px">T</h1>"#, r#"<h1 style="margin-top: 9px;margin: 0">T</h1>"#; "over shorthand and longhand in style attribute")]
+#[test_case("h1 { color: blue !important }", r#"<h1 style="color: red; color: green">T</h1>"#, r#"<h1 style="color: green;color: blue">T</h1>"#; "over repeated property in style attribute")]
+#[test_case("h1 { margin: 0 !important; color: blue }", r#"<h1 style="margin-top: 9px">T</h1>"#, r#"<h1 style="color: blue;margin-top: 9px;margin: 0">T</h1>"#; "normal before style attribute")]
+#[test_case("h1 { margin: 0 !important }", r#"<h1 style="margin-top: 9px !important">T</h1>"#, r#"<h1 style="margin-top: 9px !important;margin: 0">T</h1>"#; "important longhand in style attribute")]
 #[test_case("h1 { color: blue }", r#"<h1 style="color: red !important">T</h1>"#, r#"<h1 style="color: red !important">T</h1>"#; "style attribute kept")]
 #[test_case("h1 { color: blue !important }", r#"<h1 style="color: red !important">T</h1>"#, r#"<h1 style="color: red !important">T</h1>"#; "style attribute beats stylesheet")]
 #[test_case("h1 { margin: 0 !important; margin-top: 9px }", "<h1>T</h1>", r#"<h1 style="margin-top: 9px;margin: 0;">T</h1>"#; "important after normal")]
@@ -4795,6 +4807,21 @@ fn unparsable_stylesheet_url_with_base_url() {
 fn template_code(style: &str, body: &str, expected: &str) {
     let html = html!(style, body);
     assert_eq!(templates().build().inline(&html).unwrap(), html!(expected));
+}
+
+#[test_case(false, r#"style="{{ s }}""#, r#"style="color: blue;{{ s }};margin: 0;""#; "whole value")]
+#[test_case(false, r#"style="margin-top: 9px; {{ s }};""#, r#"style="color: blue;margin-top: 9px; {{ s }};margin: 0;""#; "after declarations")]
+#[test_case(false, "style={{ s }}", r#"style="color: blue;{{ s }};margin: 0;""#; "unquoted")]
+#[test_case(false, "style='{{ s }}'", "style='color: blue;{{ s }};margin: 0;'"; "single quotes")]
+#[test_case(true, r#"style="{{ s }}""#, r#"style="color:blue;{{ s }};margin:0""#; "minified")]
+fn keep_important_disabled_with_template_code(minify: bool, attribute: &str, expected: &str) {
+    let inliner = templates().keep_important(false).minify_css(minify).build();
+    let html = html!(
+        "p { margin: 0 !important; color: blue }",
+        format!("<p {attribute}>x</p>")
+    );
+    let inlined = inliner.inline(&html).unwrap();
+    assert_eq!(inlined, html!(format!("<p {expected}>x</p>")));
 }
 
 fn templates() -> InlineOptions<'static> {

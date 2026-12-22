@@ -584,10 +584,11 @@ impl<'a, W: Write, V: VariableScope> HtmlSerializer<'a, W, V> {
     }
 
     /// Write a `style` attribute with the inlined declarations, followed by template code from the
-    /// original value, so the declarations it renders win.
+    /// original value, so the declarations it renders win. Those in `important` win over it.
     fn write_merged_style(
         &mut self,
         inlined: &[u8],
+        important: &[u8],
         template_style: Option<&str>,
         rewrite_urls_against: Option<&Url>,
         minify_css: bool,
@@ -602,6 +603,28 @@ impl<'a, W: Write, V: VariableScope> HtmlSerializer<'a, W, V> {
         };
         self.writer.write_all(b" style=")?;
         self.writer.write_all(&[quote])?;
+        self.write_inlined_css(inlined, quote, rewrite_urls_against)?;
+        if let Some(code) = code {
+            if minify_css && !inlined.is_empty() {
+                self.writer.write_all(b";")?;
+            }
+            self.writer.write_all(code.as_bytes())?;
+            if !important.is_empty() && !code.trim_end().ends_with(';') {
+                self.writer.write_all(b";")?;
+            }
+        }
+        self.write_inlined_css(important, quote, rewrite_urls_against)?;
+        self.writer.write_all(&[quote])?;
+        Ok(())
+    }
+
+    /// Write inlined declarations into a `style` attribute delimited by `quote`.
+    fn write_inlined_css(
+        &mut self,
+        inlined: &[u8],
+        quote: u8,
+        rewrite_urls_against: Option<&Url>,
+    ) -> Result<(), InlineError> {
         if quote == b'\'' {
             let mut css = Vec::with_capacity(inlined.len());
             match rewrite_urls_against {
@@ -619,13 +642,6 @@ impl<'a, W: Write, V: VariableScope> HtmlSerializer<'a, W, V> {
         } else {
             self.writer.write_all(inlined)?;
         }
-        if let Some(code) = code {
-            if minify_css {
-                self.writer.write_all(b";")?;
-            }
-            self.writer.write_all(code.as_bytes())?;
-        }
-        self.writer.write_all(&[quote])?;
         Ok(())
     }
 
@@ -918,14 +934,20 @@ impl<'a, W: Write, V: VariableScope> HtmlSerializer<'a, W, V> {
             } else {
                 let mut css = std::mem::take(&mut self.css_buffer);
                 css.clear();
-                write_style_attribute(&mut css, styles, format, &mut self.variables)?;
-                // The buffer holds the whole ` style="..."` attribute, or nothing.
-                if let Some(inlined) = css
-                    .strip_prefix(b" style=\"")
-                    .and_then(|value| value.strip_suffix(b"\""))
-                {
+                define_styles(styles, &mut self.variables);
+                let (styles, important) = if template_style.is_some() && !format.keep_important {
+                    styles.split_important()
+                } else {
+                    (styles, ElementStyles::default())
+                };
+                write_styles(&mut css, b"", styles, format, &mut self.variables)?;
+                let important_start = css.len();
+                write_styles(&mut css, b"", important, format, &mut self.variables)?;
+                if !css.is_empty() {
+                    let (inlined, important) = css.split_at(important_start);
                     self.write_merged_style(
                         inlined,
+                        important,
                         template_style,
                         rewrite_urls_against,
                         minify_css,
@@ -1359,15 +1381,34 @@ fn write_style_attribute<Wr: Write, V: VariableScope>(
     format: StyleFormat,
     variables: &mut V,
 ) -> Result<(), InlineError> {
+    define_styles(styles, variables);
+    // The attribute opens with the first declaration that is written.
+    if write_styles(writer, b" style=\"", styles, format, variables)? {
+        writer.write_all(b"\"")?;
+    }
+    Ok(())
+}
+
+/// Record the custom properties that an element's inlined styles define.
+fn define_styles<V: VariableScope>(styles: ElementStyles<'_>, variables: &mut V) {
     for (property, value) in styles.iter() {
         variables.define(property.as_bytes(), value.as_bytes());
     }
     variables.finish_definitions();
-    // The attribute opens with the first declaration that is written.
-    let mut opened = false;
+}
+
+/// Write inlined declarations, with `start` before the first one. Returns whether any was written.
+fn write_styles<Wr: Write, V: VariableScope>(
+    writer: &mut Wr,
+    start: &[u8],
+    styles: ElementStyles<'_>,
+    format: StyleFormat,
+    variables: &mut V,
+) -> Result<bool, InlineError> {
+    let mut written = false;
     for (property, value) in styles.iter() {
-        let prefix: &[u8] = if !opened {
-            b" style=\""
+        let prefix: &[u8] = if !written {
+            start
         } else if format.minify {
             b";"
         } else {
@@ -1379,16 +1420,13 @@ fn write_style_attribute<Wr: Write, V: VariableScope>(
             parser::strip_important(value).unwrap_or(value)
         };
         if variables.write_declaration(writer, prefix, property, value, format)? {
-            opened = true;
+            written = true;
             if !format.minify {
                 writer.write_all(b";")?;
             }
         }
     }
-    if opened {
-        writer.write_all(b"\"")?;
-    }
-    Ok(())
+    Ok(written)
 }
 
 #[inline]
@@ -1722,6 +1760,9 @@ fn merge_styles<Wr: Write, V: VariableScope>(
     } else {
         STYLE_SEPARATOR
     };
+    // Without `!important` in the output, declarations that had it are written last to win.
+    // `new_styles` ends with them, so they take the end of the buffer.
+    let mut important_start = None;
     for (property, value) in new_styles.iter() {
         match (
             parser::strip_important(value),
@@ -1736,26 +1777,25 @@ fn merge_styles<Wr: Write, V: VariableScope>(
                             == Some(sep)
                 }),
         ) {
-            // The new rule is `!important` and there's an existing rule with the same name
-            // Only override if the existing inline rule is NOT `!important`.
+            // The new rule is `!important`. It replaces an existing rule with the same name, unless
+            // that one is `!important` too.
             // Per CSS spec: inline `!important` takes precedence over stylesheet `!important`
-            (Some(value), Some(buffer)) => {
-                // Written from `&str` values, so it is UTF-8
-                let inline_important = std::str::from_utf8(buffer)
-                    .ok()
-                    .and_then(parser::strip_important)
-                    .is_some();
-                if !inline_important {
-                    buffer.truncate(property.len().saturating_add(sep.len()));
-                    buffer[..property.len()].copy_from_slice(property.as_bytes());
-                    write_declaration_value(buffer, value, format.escape_markup)?;
-                    if format.keep_important {
-                        buffer.extend_from_slice(b" !important");
+            (Some(value), existing) => {
+                if let Some(buffer) = existing {
+                    // Written from `&str` values, so it is UTF-8
+                    let inline_important = std::str::from_utf8(buffer)
+                        .ok()
+                        .and_then(parser::strip_important)
+                        .is_some();
+                    if inline_important {
+                        continue;
                     }
+                    // An empty slot is not written
+                    buffer.clear();
                 }
-            }
-            // There's no existing rule with the same name, but the new rule is `!important`
-            (Some(value), None) => {
+                if !format.keep_important {
+                    important_start.get_or_insert(parsed_declarations_count);
+                }
                 push_or_update!(
                     declarations_buffer,
                     parsed_declarations_count,
@@ -1788,18 +1828,27 @@ fn merge_styles<Wr: Write, V: VariableScope>(
         }
     }
 
-    for declaration in &declarations_buffer[..parsed_declarations_count] {
-        variables.define_merged(declaration, sep.len());
+    let important_start = important_start.unwrap_or(parsed_declarations_count);
+    let ranges = [
+        // First, write the new rules
+        current_declarations_count..important_start,
+        // Then, write the current rules
+        0..current_declarations_count,
+        // Last, the new rules that win over the current ones
+        important_start..parsed_declarations_count,
+    ];
+    for range in ranges.clone() {
+        for declaration in &declarations_buffer[range] {
+            variables.define_merged(declaration, sep.len());
+        }
     }
     variables.finish_definitions();
     let mut first = true;
-    for range in [
-        // First, write the new rules
-        current_declarations_count..parsed_declarations_count,
-        // Then, write the current rules
-        0..current_declarations_count,
-    ] {
-        for declaration in &declarations_buffer[range] {
+    for range in ranges {
+        for declaration in declarations_buffer[range]
+            .iter()
+            .filter(|declaration| !declaration.is_empty())
+        {
             let prefix: &[u8] = if first { b"" } else { b";" };
             if variables.write_merged(writer, prefix, declaration, sep.len())? {
                 first = false;

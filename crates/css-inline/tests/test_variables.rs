@@ -231,6 +231,15 @@ fn inline_definition_wins_over_stylesheet() {
 }
 
 #[test]
+fn important_inline_duplicate_beats_important_stylesheet_definition() {
+    assert_resolved!(
+        style = "p{--c:red !important; color:var(--c)}",
+        body = r#"<p style="--c: green; --c: blue !important">x</p>"#,
+        expected = r#"<p style="color: blue">x</p>"#
+    );
+}
+
+#[test]
 fn important_stylesheet_definition_wins_over_inline() {
     assert_resolved!(
         style = "p{--c:red !important; color:var(--c)}",

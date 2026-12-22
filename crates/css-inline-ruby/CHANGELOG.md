@@ -7,6 +7,8 @@
 - A later shorthand, such as `margin`, losing to an earlier `margin-top` when the shorthand is declared more than once.
 - A later shorthand, such as `margin`, losing to an earlier `margin-top` on elements with many declarations.
 - An `!important` shorthand, such as `margin`, losing to a later `margin-top` with `keep_important` set to `false`.
+- An `!important` shorthand, such as `margin`, losing to `margin-top` in a `style` attribute with `keep_important` set to `false`.
+- An `!important` `margin-top` losing to an `!important` `margin` when a `style` attribute also sets `margin`.
 
 ## [1.0.0] - 2026-12-20
 
