@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Linux `riscv64` wheels (glibc and musl).
+
 ## [1.0.0] - 2026-12-20
 
 ### Added
