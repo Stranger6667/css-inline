@@ -1493,9 +1493,6 @@ impl<'a> CssInliner<'a> {
         let ranks = layers.ranks();
         // Important declarations cascade in reverse layer order.
         let last_rank = u32::try_from(layers.len().saturating_sub(1)).unwrap_or(u32::MAX);
-        let reversed = |precedence: Precedence| {
-            Precedence(last_rank.saturating_sub(precedence.0), precedence.1)
-        };
         // Only selectors that match nothing can stay as leftovers, and only in these modes
         let keeps_rule_leftovers = matches!(
             self.settings.keep_uninlined_css,
@@ -1542,7 +1539,7 @@ impl<'a> CssInliner<'a> {
                     continue;
                 }
                 if let Ok(matching_elements) = document.select(selector, &mut caches) {
-                    let precedence = Precedence(rank, matching_elements.specificity());
+                    let specificity = matching_elements.specificity();
                     for matching_element in matching_elements {
                         matched_any = true;
                         let element_styles = styles.get_or_insert(matching_element.node_id);
@@ -1555,6 +1552,14 @@ impl<'a> CssInliner<'a> {
                             (start..end).zip(&declarations[start..end])
                         {
                             let prop_name = name.as_ref();
+                            // Without layers, both orders are the same
+                            let rank = if last_rank > 0 && parser::strip_important(value).is_some()
+                            {
+                                last_rank.saturating_sub(rank)
+                            } else {
+                                rank
+                            };
+                            let precedence = Precedence(rank, specificity);
                             let new = html::StyleEntry {
                                 declaration: u32::try_from(declaration)
                                     .expect("Too many declarations"),
@@ -1576,15 +1581,9 @@ impl<'a> CssInliner<'a> {
                                 )
                                 .is_some();
                                 match (new_important, old_important) {
-                                    // Both normal; the later layer, then the higher specificity wins.
-                                    (false, false) => {
+                                    // Equal importance; the layer, then the higher specificity wins.
+                                    (false, false) | (true, true) => {
                                         if entry.precedence <= precedence {
-                                            *entry = new;
-                                        }
-                                    }
-                                    // Both important; the earlier layer, then the higher specificity wins.
-                                    (true, true) => {
-                                        if reversed(entry.precedence) <= reversed(precedence) {
                                             *entry = new;
                                         }
                                     }
