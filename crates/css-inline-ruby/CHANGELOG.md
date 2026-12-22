@@ -221,26 +221,26 @@
 
 ## [0.22.1] - 2026-10-14
 
-### Fixed
-
-- `remove_inlined_selectors` removed `@`-rules from the `<style>` blocks it rewrites when `keep_at_rules` is enabled (it should keep them). [#815](https://github.com/Stranger6667/css-inline/issues/815)
-
-## [0.22.0] - 2026-10-02
-
 ### Changed
 
 - Update `cssparser` to `0.38`.
 - Update `html5ever` to `0.40`.
 - Update `selectors` to `0.41`.
-- Update `magnus` to `0.9`.
 
 ### Fixed
 
 - `remove_inlined_selectors` removed `@`-rules from the `<style>` blocks it rewrites (it should remove only inlined selectors).
+- `remove_inlined_selectors` removed `@`-rules from the `<style>` blocks it rewrites when `keep_at_rules` is enabled (it should keep them). [#815](https://github.com/Stranger6667/css-inline/issues/815)
 
 ### Security
 
 - `class` attribute values not HTML-escaped in the output, allowing markup injection via `"` in a class value. [GHSA-jh54-c7gc-mvcc](https://github.com/Stranger6667/css-inline/security/advisories/GHSA-jh54-c7gc-mvcc)
+
+## [0.22.0] - 2026-10-02
+
+### Changed
+
+- Update `magnus` to `0.9`.
 
 ## [0.21.3] - 2026-08-28
 
