@@ -140,7 +140,9 @@ impl<'i> Document<'i> {
             input,
             nodes,
             elements: Vec::with_capacity(capacity),
-            element_data: Vec::with_capacity(capacity),
+            // Grown on demand: reserving it from the node estimate raises the peak memory of
+            // small documents
+            element_data: Vec::new(),
             styles: Vec::new(),
             linked_stylesheets: Vec::new(),
             kept_stylesheets: Vec::new(),
