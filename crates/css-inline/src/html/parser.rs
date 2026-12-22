@@ -241,8 +241,9 @@ impl<'i> TreeSink for Sink<'i> {
 
     fn finish(self) -> Document<'i> {
         let mut document = self.document.into_inner();
-        // The node list outlives parsing, and its growth can leave half of it unused
-        crate::shrink_unused_capacity(&mut document.nodes);
+        // Both lists outlive parsing, and their growth can leave half of them unused
+        document.nodes.shrink_to_fit();
+        document.element_data.shrink_to_fit();
         // With template code masked, text ranges point into the masked input
         if self.templates.is_some() {
             document.masked_input = Some(self.input);

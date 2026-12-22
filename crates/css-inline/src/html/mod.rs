@@ -50,11 +50,12 @@ pub(crate) struct DocumentStyleMap<'i> {
 }
 
 impl<'i> DocumentStyleMap<'i> {
-    pub(crate) fn new(declarations: &'i [Declaration<'i>], nodes: usize, elements: usize) -> Self {
+    pub(crate) fn new(declarations: &'i [Declaration<'i>], nodes: usize) -> Self {
         DocumentStyleMap {
             declarations,
             slots: vec![0; nodes],
-            elements: Vec::with_capacity(elements),
+            // Not reserved: rules usually match a fraction of the elements
+            elements: Vec::new(),
         }
     }
 

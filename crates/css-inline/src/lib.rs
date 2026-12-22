@@ -1038,18 +1038,6 @@ const GROWTH_COEFFICIENT: f64 = 1.5;
 // Stylesheets average 40-80 bytes per declaration.
 const DECLARATION_SIZE_COEFFICIENT: f64 = 60.0;
 
-/// Unused capacity, in bytes, below which a list kept until serialization is not shrunk:
-/// the copy costs more than the memory it frees.
-const SHRINK_THRESHOLD: usize = 4096;
-
-/// Free the unused capacity of a list that lives until serialization, if it is large.
-pub(crate) fn shrink_unused_capacity<T>(list: &mut Vec<T>) {
-    let unused = list.capacity().saturating_sub(list.len());
-    if unused.saturating_mul(size_of::<T>()) >= SHRINK_THRESHOLD {
-        list.shrink_to_fit();
-    }
-}
-
 fn allocate_output_buffer(html: &str) -> Vec<u8> {
     // Allocating more memory than the input HTML, as the inlined version is usually bigger
     #[allow(
@@ -1490,8 +1478,8 @@ impl<'a> CssInliner<'a> {
         }
         let mut layers = rule_parser.into_layers();
         // Both lists live until serialization, and their capacity is estimated from the CSS size
-        shrink_unused_capacity(&mut declarations);
-        shrink_unused_capacity(&mut rule_list);
+        declarations.shrink_to_fit();
+        rule_list.shrink_to_fit();
         if let (Some(parsed), Some(extra_css)) = (parsed_extra_css, &self.options.extra_css) {
             // Rules point into the combined CSS when it holds the copy, as offsets are taken there.
             let source = if copy_extra_css {
@@ -1520,11 +1508,7 @@ impl<'a> CssInliner<'a> {
             .map(|state| compute_rule_chunk_indices(&rule_list, &raw_styles, &state.chunks))
             .unwrap_or_default();
         // Vec indexed by NodeId for O(1) access instead of hash lookups
-        let mut styles = html::DocumentStyleMap::new(
-            &declarations,
-            document.nodes.len(),
-            document.elements.len(),
-        );
+        let mut styles = html::DocumentStyleMap::new(&declarations, document.nodes.len());
         // Shared by all rules; selector-specific entries are reset as each selector is dropped
         let mut caches = SelectorCaches::default();
         for (rule_id, rule) in rule_list.iter().enumerate() {
