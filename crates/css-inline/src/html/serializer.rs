@@ -609,7 +609,7 @@ impl<'a, W: Write, V: VariableScope> HtmlSerializer<'a, W, V> {
                 self.writer.write_all(b";")?;
             }
             self.writer.write_all(code.as_bytes())?;
-            if !important.is_empty() && !code.trim_end().ends_with(';') {
+            if !important.is_empty() && !ends_with_terminator(code) {
                 self.writer.write_all(b";")?;
             }
         }
@@ -1372,6 +1372,15 @@ fn unquote(value: &str) -> (u8, &str) {
             Some((quote as u8, inner))
         })
         .unwrap_or((b'"', value))
+}
+
+/// Whether an escaped `style` value ends with a `;` that ends its last declaration. `false` when
+/// the `;` may belong to a CSS escape or a character reference, as an extra `;` is harmless.
+fn ends_with_terminator(value: &str) -> bool {
+    value.trim_end().strip_suffix(';').is_some_and(|rest| {
+        let last = rest.rsplit(';').next().unwrap_or(rest);
+        !last.ends_with('\\') && !last.contains('&')
+    })
 }
 
 /// Write a `style` attribute for an element that has inlined styles but no `style` attribute.

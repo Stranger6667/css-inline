@@ -10,6 +10,8 @@
 - An `!important` shorthand, such as `margin`, losing to a later `margin-top` with `keep_important` or `--keep-important` set to `false`.
 - An `!important` shorthand, such as `margin`, losing to `margin-top` in a `style` attribute with `keep_important` or `--keep-important` set to `false`.
 - An `!important` `margin-top` losing to an `!important` `margin` when a `style` attribute also sets `margin`.
+- Declarations lost after a value ending with `\;` in kept rules.
+- `!important` declarations lost in a `style` attribute with template code that ends with `\;` or `&quot;`.
 
 ## [1.0.0] - 2026-12-20
 

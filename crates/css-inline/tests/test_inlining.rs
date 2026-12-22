@@ -4825,6 +4825,9 @@ fn template_code(style: &str, body: &str, expected: &str) {
 #[test_case(false, r#"style="margin-top: 9px; {{ s }};""#, r#"style="color: blue;margin-top: 9px; {{ s }};margin: 0;""#; "after declarations")]
 #[test_case(false, "style={{ s }}", r#"style="color: blue;{{ s }};margin: 0;""#; "unquoted")]
 #[test_case(false, "style='{{ s }}'", "style='color: blue;{{ s }};margin: 0;'"; "single quotes")]
+#[test_case(false, r#"style="{{ s }} --x: a\;""#, r#"style="color: blue;{{ s }} --x: a\;;margin: 0;""#; "before an escaped semicolon")]
+#[test_case(false, r#"style="{{ s }} quotes: &quot;A&quot;""#, r#"style="color: blue;{{ s }} quotes: &quot;A&quot;;margin: 0;""#; "before a character reference")]
+#[test_case(false, r#"style="{{ s }} quotes: &quot;A&quot;; top: 0;""#, r#"style="color: blue;{{ s }} quotes: &quot;A&quot;; top: 0;margin: 0;""#; "before a character reference in an earlier declaration")]
 #[test_case(true, r#"style="{{ s }}""#, r#"style="color:blue;{{ s }};margin:0""#; "minified")]
 fn keep_important_disabled_with_template_code(minify: bool, attribute: &str, expected: &str) {
     let inliner = templates().keep_important(false).minify_css(minify).build();
@@ -5578,6 +5581,7 @@ fn keep_uninlined_css_with_pruned_at_rules(css: &str, head: &str) {
 #[test_case(KeepUninlinedCss::Used, "h1, .unused, p:focus { color: red; }", "p:focus { color: red; }"; "selector list without unused selectors")]
 #[test_case(KeepUninlinedCss::All, ".unused { *zoom: 1; } .empty {}", ""; "rules without declarations")]
 #[test_case(KeepUninlinedCss::All, "h1:hover { color: red", "h1:hover { color: red; }"; "block cut off by the end of the stylesheet")]
+#[test_case(KeepUninlinedCss::All, "h1:hover { --x: a\\;; color: red }", "h1:hover { --x: a\\;; color: red; }"; "value ending with an escaped semicolon")]
 #[test_case(KeepUninlinedCss::All, "h1:hover { content: 'a\nb'; background: url(a.png) }", "h1:hover { content: 'a\nb'; background: url(a.png) }"; "string after an invalid string")]
 #[test_case(KeepUninlinedCss::All, "h1:hover { content: 'abc", "h1:hover { content: 'abc"; "string cut off by the end of the stylesheet")]
 #[test_case(KeepUninlinedCss::All, "h1:hover { content: 'abc\n; color: red }", "h1:hover { content: 'abc\n; color: red; }"; "string ended by a newline")]

@@ -696,9 +696,7 @@ fn append_rule<'i>(
             written = value;
         }
         buffer.push_str(written);
-        if !written.ends_with(';') {
-            buffer.push(';');
-        }
+        buffer.push(';');
     }
     buffer.push_str(" }");
 }
