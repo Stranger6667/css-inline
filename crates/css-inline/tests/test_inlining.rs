@@ -188,6 +188,15 @@ fn specificity_same_selector() {
     )
 }
 
+#[test_case("a { margin: 0 auto; margin-top: 9px; margin: 2px 3px }", "margin-top: 9px;margin: 2px 3px;"; "same rule")]
+#[test_case("a { font: 20px serif; font-size: 13px } a { font: 30px serif }", "font-size: 13px;font: 30px serif;"; "later rule")]
+#[test_case("a { margin: 0 !important; margin-top: 9px !important; margin: 2px !important }", "margin-top: 9px !important;margin: 2px !important;"; "important")]
+#[test_case("a { margin-top: 9px; margin: 2px; margin-top: 3px }", "margin: 2px;margin-top: 3px;"; "repeated longhand")]
+fn repeated_property_moves_to_its_last_position(style: &str, expected: &str) {
+    let inlined = inline(&html!(style, "<a>Test</a>")).unwrap();
+    assert_eq!(inlined, html!(format!(r#"<a style="{expected}">Test</a>"#)));
+}
+
 #[test]
 fn specificity_different_selectors() {
     assert_inlined!(
@@ -2142,6 +2151,7 @@ fn keep_ids_fragment() {
 #[test_case("h1 { color: blue !important }", r#"<h1 style="margin: 0">T</h1>"#, r#"<h1 style="color: blue;margin: 0">T</h1>"#; "merged with style attribute")]
 #[test_case("h1 { color: blue }", r#"<h1 style="color: red !important">T</h1>"#, r#"<h1 style="color: red !important">T</h1>"#; "style attribute kept")]
 #[test_case("h1 { color: blue !important }", r#"<h1 style="color: red !important">T</h1>"#, r#"<h1 style="color: red !important">T</h1>"#; "style attribute beats stylesheet")]
+#[test_case("h1 { margin: 0 !important; margin-top: 9px }", "<h1>T</h1>", r#"<h1 style="margin-top: 9px;margin: 0;">T</h1>"#; "important after normal")]
 #[test_case("h1 { --c: blue; color: var(--c) !important }", "<h1>T</h1>", r#"<h1 style="--c: blue;color: var(--c);">T</h1>"#; "with var")]
 fn keep_important_disabled(style: &str, body: &str, expected: &str) {
     let inliner = CssInliner::options().keep_important(false).build();
