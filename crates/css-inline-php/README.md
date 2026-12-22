@@ -59,7 +59,7 @@ Check that PHP loads it:
 php -m | grep css_inline
 ```
 
-For IDE completion and static analysis, add [the stubs](https://raw.githubusercontent.com/Stranger6667/css-inline/php-v1.0.0/crates/css-inline-php/stubs/css_inline.php) to your project and list them under PHPStan's `scanFiles`.
+For IDE completion and static analysis, add [the stubs](https://raw.githubusercontent.com/Stranger6667/css-inline/php-v1.0.1/crates/css-inline-php/stubs/css_inline.php) to your project and list them under PHPStan's `scanFiles`.
 
 ### Building from source
 
