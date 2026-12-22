@@ -5,6 +5,7 @@
 ### Fixed
 
 - A later shorthand, such as `margin`, losing to an earlier `margin-top` when the shorthand is declared more than once.
+- A later shorthand, such as `margin`, losing to an earlier `margin-top` on elements with many declarations.
 - An `!important` shorthand, such as `margin`, losing to a later `margin-top` with `keepImportant` set to `false`.
 
 ## [1.0.0] - 2026-12-20
