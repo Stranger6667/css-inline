@@ -1,6 +1,6 @@
 [package]
 name = "css-inline-ruby"
-version = "1.0.0"
+version = "1.0.1"
 authors = ["Dmitry Dygalo <dmitry@dygalo.dev>"]
 edition = "2024"
 readme = "../../README.md"
@@ -24,7 +24,7 @@ rb-sys = { version = "0.9.130", features = ["stable-api-compiled-fallback"] }
 url = "2"
 
 [dependencies.css-inline]
-version = "1.0.0"
+version = "1.0.1"
 default-features = false
 features = ["http", "file", "stylesheet-cache"]
 
