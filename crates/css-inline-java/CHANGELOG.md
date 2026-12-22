@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-22
+
 ### Fixed
 
 - An `!important` shorthand, such as `margin`, losing to an `!important` `margin-top` from a later `@layer`.
@@ -368,7 +370,8 @@
 
 - Initial public release
 
-[Unreleased]: https://github.com/Stranger6667/css-inline/compare/java-v1.0.0...HEAD
+[Unreleased]: https://github.com/Stranger6667/css-inline/compare/java-v1.0.1...HEAD
+[1.0.1]: https://github.com/Stranger6667/css-inline/compare/java-v1.0.0...java-v1.0.1
 [1.0.0]: https://github.com/Stranger6667/css-inline/compare/java-v0.29.1...java-v1.0.0
 [0.29.1]: https://github.com/Stranger6667/css-inline/compare/java-v0.29.0...java-v0.29.1
 [0.29.0]: https://github.com/Stranger6667/css-inline/compare/java-v0.28.0...java-v0.29.0
