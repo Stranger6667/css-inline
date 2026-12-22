@@ -1508,7 +1508,11 @@ impl<'a> CssInliner<'a> {
             .map(|state| compute_rule_chunk_indices(&rule_list, &raw_styles, &state.chunks))
             .unwrap_or_default();
         // Vec indexed by NodeId for O(1) access instead of hash lookups
-        let mut styles = html::DocumentStyleMap::new(&declarations, document.nodes.len());
+        let mut styles = html::DocumentStyleMap::new(
+            &declarations,
+            document.nodes.len(),
+            document.elements.len(),
+        );
         // Shared by all rules; selector-specific entries are reset as each selector is dropped
         let mut caches = SelectorCaches::default();
         for (rule_id, rule) in rule_list.iter().enumerate() {

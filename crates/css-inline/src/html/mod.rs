@@ -19,7 +19,6 @@ pub use templates::{ParseTemplateSyntaxError, TemplateSyntax};
 pub(crate) use variables::{contains_var, CssVariables};
 
 use crate::parser::{strip_important, Declaration};
-use smallvec::SmallVec;
 
 /// Cascade precedence of a declaration: layer rank, then selector specificity.
 /// When equal, a rule later in source order takes precedence.
@@ -36,8 +35,8 @@ pub(crate) struct StyleEntry {
     pub(crate) precedence: Precedence,
 }
 
-/// Styles for a single element, stored inline up to a few declarations.
-pub(crate) type ElementStyleMap = SmallVec<[StyleEntry; 4]>;
+/// Styles for a single element.
+pub(crate) type ElementStyleMap = Vec<StyleEntry>;
 
 /// Accumulated styles of the elements that rules matched.
 #[derive(Default)]
@@ -50,12 +49,11 @@ pub(crate) struct DocumentStyleMap<'i> {
 }
 
 impl<'i> DocumentStyleMap<'i> {
-    pub(crate) fn new(declarations: &'i [Declaration<'i>], nodes: usize) -> Self {
+    pub(crate) fn new(declarations: &'i [Declaration<'i>], nodes: usize, elements: usize) -> Self {
         DocumentStyleMap {
             declarations,
             slots: vec![0; nodes],
-            // Not reserved: rules usually match a fraction of the elements
-            elements: Vec::new(),
+            elements: Vec::with_capacity(elements),
         }
     }
 
@@ -65,7 +63,7 @@ impl<'i> DocumentStyleMap<'i> {
             index
         } else {
             let index = self.elements.len();
-            self.elements.push(SmallVec::new());
+            self.elements.push(Vec::new());
             *slot = u32::try_from(self.elements.len()).expect("Too many elements");
             index
         };
