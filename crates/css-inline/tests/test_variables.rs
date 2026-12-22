@@ -249,6 +249,15 @@ fn important_stylesheet_definition_wins_over_inline() {
 }
 
 #[test]
+fn important_rules_merged_with_several_style_attributes() {
+    assert_resolved!(
+        style = "p{--c:red !important; color:var(--c) !important}",
+        body = r#"<p style="--c: blue; color: var(--c); margin: 0">x</p><p style="--c: green; padding: 1px">y</p>"#,
+        expected = r#"<p style="color: red !important;margin: 0">x</p><p style="color: red !important;padding: 1px">y</p>"#
+    )
+}
+
+#[test]
 fn inline_definition_visible_to_children() {
     assert_resolved!(
         style = "span{color:var(--c)}",

@@ -164,9 +164,11 @@ fn unlayered_beats_higher_specificity_layered() {
     )
 }
 
-#[test]
-fn layer_order_spans_style_tags_and_extra_css() {
+#[test_case(KeepUninlinedCss::None; "none")]
+#[test_case(KeepUninlinedCss::AtRules; "at rules")]
+fn layer_order_spans_style_tags_and_extra_css(kept: KeepUninlinedCss) {
     let inliner = CssInliner::options()
+        .keep_uninlined_css(kept)
         .extra_css(Some(
             "@layer b { p { color: blue } } @layer a { p { color: green } }".into(),
         ))
@@ -186,15 +188,30 @@ fn layer_order_spans_style_tags_and_extra_css() {
 
 #[test_case("@layer a.b, a.c;", "@layer a { @layer c { p { color: blue } } @layer b { p { color: green } } }", "blue"; "nested_layers_join_style_tag_layers")]
 #[test_case("p { color: red }", "@layer { p { color: green } }", "red"; "anonymous_layer_loses_to_unlayered_rules")]
+#[test_case("@layer { body p { color: red } }", "@layer { p { color: blue } }", "blue"; "anonymous_layer_after_style_tag_anonymous_layer")]
+#[test_case("@layer a { p { color: green } }", "@layer { body p { color: red } } @layer { p { color: blue } }", "blue"; "anonymous_layers_are_distinct")]
+#[test_case("@layer a { p { color: green } }", "@layer a { @layer { p { color: red } } }", "green"; "anonymous_layer_nested_in_style_tag_layer")]
+#[test_case("@layer x { p { color: green } }", "@layer a { @layer b { p { color: red } } }", "red"; "nested_layer_after_style_tag_layer")]
+#[test_case("@layer a { p { color: red } }", r"@layer b { p { c\olor: blue } }", "blue"; "escaped_property_name")]
 fn extra_css_layers(style: &str, extra_css: &str, expected: &str) {
-    let inliner = CssInliner::options()
-        .extra_css(Some(extra_css.into()))
-        .build();
-    let inlined = inliner.inline(&html!(style, "<p></p>")).unwrap();
+    let expected = html!(format!(r#"<p style="color: {expected};"></p>"#));
     assert_eq!(
-        body(&inlined),
-        format!(r#"<p style="color: {expected};"></p>"#)
+        inline_with_extra_css(KeepUninlinedCss::None, style, extra_css),
+        expected
     );
+    assert_eq!(
+        inline_with_extra_css(KeepUninlinedCss::AtRules, style, extra_css),
+        expected
+    );
+}
+
+fn inline_with_extra_css(kept: KeepUninlinedCss, style: &str, extra_css: &str) -> String {
+    CssInliner::options()
+        .keep_uninlined_css(kept)
+        .extra_css(extra_css.to_string())
+        .build()
+        .inline(&html!(style, "<p></p>"))
+        .unwrap()
 }
 
 #[test]
@@ -589,6 +606,10 @@ fn invalid_at_rule_without_block_is_skipped(style: &str) {
 #[test_case("@layer a { h1 { color: blue } } @layer b { @media print { h1 { color: red } } }", "@layer b {\n@media print { h1 { color: red } }\n}"; "emptied block of a layer without kept rules")]
 #[test_case("@layer a { @media print {} }", ""; "empty conditional rule inside a layer")]
 #[test_case("@layer a { .unused { margin: 0 } h1:hover { color: red } }", ""; "rules left in a layer")]
+#[test_case("@import url(\"https://fonts.googleapis.com/css2?family=Roboto:wght@400;700\"); /* fonts */ @layer a { @media print { h1 { color: red } } }", "@import url(\"https://fonts.googleapis.com/css2?family=Roboto:wght@400;700\");\n@layer a {\n@media print { h1 { color: red } }\n}"; "comment after a statement at-rule")]
+#[test_case("@layer a { @media print { @supports (display: grid) { } h1 { } } }", "@layer a {\n@media print { @supports (display: grid) { } h1 { } }\n}"; "style rule after an empty conditional rule")]
+#[test_case("@layer a { @media print {", ""; "unterminated empty conditional rule")]
+#[test_case("@layer a { @media print { /* a", ""; "unterminated conditional rule with an unclosed comment")]
 fn leftover_at_rules_in_layers(css: &str, kept: &str) {
     let inlined = CssInliner::options()
         .keep_uninlined_css(KeepUninlinedCss::AtRules)

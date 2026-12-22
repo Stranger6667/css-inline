@@ -2335,6 +2335,7 @@ fn rewrite_urls_against_unset(fragment: &str, css: &str, expected: &str) {
 
 #[test_case(r#"<div class="a">A</div>"#, ".a { background: url(img/a.png) }", r#"<div class="a" style="background: url(https://example.com/mail/img/a.png);">A</div>"#; "inlined rule")]
 #[test_case(r#"<div class="a" style="color: red">A</div>"#, r#".a { background: url("img/a.png") }"#, r#"<div class="a" style="background: url('https://example.com/mail/img/a.png');color: red">A</div>"#; "merged with existing style")]
+#[test_case(r#"<div class="a">A</div>"#, ".a {}", r#"<div class="a">A</div>"#; "rule without declarations")]
 fn rewrite_urls_against_inlined_styles(fragment: &str, css: &str, expected: &str) {
     let result = absolute_urls_inliner()
         .inline_fragment(fragment, css)
@@ -5246,6 +5247,8 @@ fn template_code_kept_style_tags(body: &str, expected: &str) {
 #[test_case(KeepUninlinedCss::UsedAtRules, "<style>{% if dark %}p{color:red}{% endif %}</style>", r#"<p style="color: red;">x</p>"#; "template code around inlined rules")]
 #[test_case(KeepUninlinedCss::Used, "<style><% if dark %>p{color:red}<% end %></style>", "<p>x</p>"; "template code in a selector")]
 #[test_case(KeepUninlinedCss::AtRules, "<svg><style>.a{color:red}{{ x }}</style></svg>", "<p>x</p>"; "svg style")]
+#[test_case(KeepUninlinedCss::AtRules, "<svg><style>@media print{p{color:{{ brand }}}}</style></svg>", "<p>x</p>"; "svg style with template code in a kept at-rule")]
+#[test_case(KeepUninlinedCss::AtRules, "<style>@layer a{ {% if dark %}p{color:red}{% endif %} }</style>", r#"<p style="color: red;">x</p>"#; "template code around inlined rules in a layer")]
 fn keep_uninlined_css_keeps_style_tags_with_template_code_as_written(
     kept: KeepUninlinedCss,
     style: &str,
@@ -6052,6 +6055,23 @@ fn keep_uninlined_css_used_in_fragment(kept: KeepUninlinedCss, css: &str) {
         )
         .unwrap();
     assert_eq!(inlined, format!("<style>{css}</style><h1>a</h1>"));
+}
+
+#[test_case(KeepUninlinedCss::UsedAtRules)]
+#[test_case(KeepUninlinedCss::Used)]
+fn keep_uninlined_css_used_drops_leftovers_of_fragment_css(kept: KeepUninlinedCss) {
+    let inlined = CssInliner::options()
+        .keep_uninlined_css(kept)
+        .build()
+        .inline_fragment(
+            "<style>@layer a, b; @media print { h1 { color: red; } }</style><h1>x</h1>",
+            "@layer b { h1 { color: blue; } h1:hover { color: green; } @media print { h1 { margin: 0; } } }",
+        )
+        .unwrap();
+    assert_eq!(
+        inlined,
+        r#"<style>@media print { h1 { color: red; } }</style><h1 style="color: blue;">x</h1>"#
+    );
 }
 
 struct Unreachable;
