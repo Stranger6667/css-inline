@@ -110,4 +110,17 @@ impl<'a> ElementStyles<'a> {
             (name.as_ref(), *value)
         })
     }
+
+    /// Split off the `!important` declarations, which `sorted` puts last without `keep_important`.
+    pub(crate) fn split_important(self) -> (Self, Self) {
+        let declarations = self.declarations;
+        let (normal, important) = self.entries.split_at(self.entries.partition_point(|entry| {
+            strip_important(declarations[entry.declaration as usize].1).is_none()
+        }));
+        let part = |entries| ElementStyles {
+            entries,
+            declarations,
+        };
+        (part(normal), part(important))
+    }
 }
