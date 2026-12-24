@@ -1,6 +1,6 @@
 [package]
 name = "css-inline-cli"
-version = "1.0.1"
+version = "1.0.2"
 authors.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -17,7 +17,7 @@ name = "css-inline"
 path = "src/main.rs"
 
 [dependencies]
-css-inline = { path = "../css-inline", version = "1.0.1" }
+css-inline = { path = "../css-inline", version = "1.0.2" }
 lexopt = "0.3.2"
 url = "2"
 
