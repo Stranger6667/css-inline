@@ -218,7 +218,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         for path in extra_css_files {
             let mut file = File::open(&path)
                 .map_err(|e| format!("Failed to read CSS file '{}': {e}", path.display()))?;
+            let start = buffer.len();
             file.read_to_string(&mut buffer)?;
+            if buffer[start..].starts_with('\u{feff}') {
+                buffer.remove(start);
+            }
             if !buffer.is_empty() {
                 buffer.push('\n');
             }

@@ -1057,6 +1057,8 @@ fn keep_uninlined_css_at_rules_without_block() {
 #[test_case(InlineOptions::default().extra_css(Some("h1 {background-color: green;}".into())); "option")]
 #[test_case(InlineOptions::default().extra_css(String::from("h1 {background-color: green;}")); "string")]
 #[test_case(InlineOptions::default().extra_css(Cow::Borrowed("h1 {background-color: green;}")); "cow")]
+#[test_case(InlineOptions::default().extra_css("\u{feff}h1 {background-color: green;}"); "borrowed with a byte order mark")]
+#[test_case(InlineOptions::default().extra_css(String::from("\u{feff}h1 {background-color: green;}")); "owned with a byte order mark")]
 fn extra_css(options: InlineOptions<'static>) {
     let html = html!("h1 {background-color: blue;}", "<h1>Hello world!</h1>");
     let inliner = CssInliner::new(options.style_tags(TagHandling::Remove));
@@ -2663,6 +2665,32 @@ fn keep_uninlined_css_all_keeps_linked_stylesheet_leftovers() {
             .inline(r#"<html><head><link rel="stylesheet" href="https://example.com/a.css"></head><body><p>t</p></body></html>"#)
             .unwrap(),
         r#"<html><head><style>p:hover { color: red; }</style></head><body><p style="color: blue;">t</p></body></html>"#
+    );
+}
+
+#[test_case(KeepUninlinedCss::None; "none")]
+#[test_case(KeepUninlinedCss::All; "all")]
+fn linked_stylesheet_with_byte_order_mark(kept: KeepUninlinedCss) {
+    let inliner = CssInliner::options()
+        .keep_uninlined_css(kept)
+        .link_tags(TagHandling::Inline)
+        .resolver(Arc::new(FixedStylesheetResolver(
+            "\u{feff}p { color: blue }",
+        )))
+        .build();
+    assert_eq!(
+        inliner
+            .inline(r#"<html><head><link rel="stylesheet" href="a.css"></head><body><p>t</p></body></html>"#)
+            .unwrap(),
+        r#"<html><head></head><body><p style="color: blue;">t</p></body></html>"#
+    );
+}
+
+#[test]
+fn fragment_css_with_byte_order_mark() {
+    assert_eq!(
+        css_inline::inline_fragment("<p>t</p>", "\u{feff}p { color: blue }").unwrap(),
+        r#"<p style="color: blue;">t</p>"#
     );
 }
 
