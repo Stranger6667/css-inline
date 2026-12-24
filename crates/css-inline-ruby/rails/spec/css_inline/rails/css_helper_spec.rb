@@ -85,6 +85,27 @@ RSpec.describe CSSInline::Rails::CSSHelper do
     expect(described_class.css_for_html(html)).to eq("h1 {}")
   end
 
+  it "finds a link with rel in mixed case" do
+    CSSInline::Rails.config[:strategies] = [RecordingStrategy.new("h1 {}")]
+    html = '<html><head><link rel="StyleSheet" href="/assets/a.css"></head><body></body></html>'
+
+    expect(described_class.css_for_html(html)).to eq("h1 {}")
+  end
+
+  it "ignores whitespace around href" do
+    strategy = RecordingStrategy.new("h1 {}")
+    CSSInline::Rails.config[:strategies] = [strategy]
+
+    expect(described_class.css_for_html(linked_html(" /assets/a.css\n"))).to eq("h1 {}")
+    expect(strategy.urls).to eq(["/assets/a.css"])
+  end
+
+  it "skips a blank href" do
+    CSSInline::Rails.config[:strategies] = []
+
+    expect(described_class.css_for_html(linked_html(" "))).to be_nil
+  end
+
   it "still finds links when the document has no </head>" do
     strategy = RecordingStrategy.new("h1 {}")
     CSSInline::Rails.config[:strategies] = [strategy]
