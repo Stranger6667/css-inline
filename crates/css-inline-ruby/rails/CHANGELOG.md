@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Stylesheets not inlined from `<link>` tags with `rel` in mixed case, such as `rel="StyleSheet"`, or with whitespace around `href`.
+- `bgcolor` set from a `background-color` that a later `background` overrides with `css_to_attributes: true` in `inline_options`.
+- `align="center"` set from a `margin` that a later `margin-left` or `margin-right` overrides with `css_to_attributes: true` in `inline_options`.
+
 ## [1.0.1] - 2026-12-22
 
 ### Fixed
