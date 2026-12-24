@@ -384,10 +384,9 @@ impl<'a> Sink<'a> {
                 .is_some_and(|rel| rel.eq_ignore_ascii_case("stylesheet"))
         {
             !self.keep_link_tags && !self.document.is_kept_stylesheet(node)
-        } else if element.name.local == local_name!("html") {
-            matches!(self.inlining_mode, InliningMode::Fragment)
         } else {
-            false
+            element.name.local == local_name!("html")
+                && matches!(self.inlining_mode, InliningMode::Fragment)
         }
     }
 
