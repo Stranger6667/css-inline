@@ -349,10 +349,9 @@ impl<'a> Sink<'a> {
             && element.attributes.get(local_name!("rel")) == Some("stylesheet")
         {
             !self.keep_link_tags && !self.document.is_kept_stylesheet(node)
-        } else if element.name.local == local_name!("html") {
-            matches!(self.inlining_mode, InliningMode::Fragment)
         } else {
-            false
+            element.name.local == local_name!("html")
+                && matches!(self.inlining_mode, InliningMode::Fragment)
         }
     }
 
