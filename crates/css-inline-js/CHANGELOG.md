@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- The first rule lost from a stylesheet that starts with a byte order mark.
+- `bgcolor` set from a `background-color` that a later `background` overrides with `cssToAttributes`.
+- `align="center"` set from a `margin` that a later `margin-left` or `margin-right` overrides with `cssToAttributes`.
+- `<link>` tags with `rel` in mixed case, such as `rel="StyleSheet"`, ignored by `linkTags`.
+- Missing stylesheet error for a local path with whitespace around it in `href`, such as `href=" main.css "`.
+
 ## [1.0.1] - 2026-12-22
 
 ### Fixed
