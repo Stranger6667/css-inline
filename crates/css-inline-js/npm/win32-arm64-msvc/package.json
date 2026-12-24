@@ -1,6 +1,6 @@
 {
   "name": "@css-inline/css-inline-win32-arm64-msvc",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "High-performance library for inlining CSS into HTML 'style' attributes",
   "keywords": [
     "css",
