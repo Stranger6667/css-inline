@@ -816,7 +816,15 @@ impl<'a> InlineOptions<'a> {
     /// Extra CSS to inline. See [`OptionalString`] for the accepted types.
     #[must_use]
     pub fn extra_css(mut self, extra_css: impl OptionalString<'a>) -> Self {
-        self.extra_css = extra_css.into_option();
+        self.extra_css = extra_css.into_option().map(|css| match css {
+            Cow::Borrowed(css) => Cow::Borrowed(strip_byte_order_mark(css)),
+            Cow::Owned(mut css) => {
+                if css.starts_with(BYTE_ORDER_MARK) {
+                    css.remove(0);
+                }
+                Cow::Owned(css)
+            }
+        });
         self
     }
 
@@ -1035,6 +1043,13 @@ const GROWTH_COEFFICIENT: f64 = 1.5;
 // A rough coefficient to calculate the number of individual declarations based on the total CSS size.
 // Stylesheets average 40-80 bytes per declaration.
 const DECLARATION_SIZE_COEFFICIENT: f64 = 60.0;
+
+/// Some editors write it at the start of a file. CSS excludes it from the first selector.
+const BYTE_ORDER_MARK: char = '\u{feff}';
+
+fn strip_byte_order_mark(css: &str) -> &str {
+    css.strip_prefix(BYTE_ORDER_MARK).unwrap_or(css)
+}
 
 fn allocate_output_buffer(html: &str) -> Vec<u8> {
     // Allocating more memory than the input HTML, as the inlined version is usually bigger
@@ -1396,13 +1411,13 @@ impl<'a> CssInliner<'a> {
                 if let Some(cache) = self.options.cache.as_ref() {
                     let mut cache = cache.lock();
                     if let Some(cached) = cache.get(url.as_ref()) {
-                        css_buffer.push(None, keeps_links, cached, true);
+                        css_buffer.push(None, keeps_links, strip_byte_order_mark(cached), true);
                         continue;
                     }
                 }
 
                 let css = retrieve(url.as_ref())?;
-                css_buffer.push(None, keeps_links, &css, true);
+                css_buffer.push(None, keeps_links, strip_byte_order_mark(&css), true);
 
                 #[cfg(feature = "stylesheet-cache")]
                 if let Some(cache) = self.options.cache.as_ref() {
@@ -1416,7 +1431,7 @@ impl<'a> CssInliner<'a> {
             css_buffer.push(None, keeps_extra_css, extra_css, false);
         }
         if let Some(css) = css {
-            css_buffer.push(None, keeps_extra_css, css, false);
+            css_buffer.push(None, keeps_extra_css, strip_byte_order_mark(css), false);
         }
         let (raw_styles, css_chunks, stylesheet_ends) = css_buffer.into_parts();
         let mut selector_cleanup_state = if track_selector_cleanup {

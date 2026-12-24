@@ -280,6 +280,17 @@ pub mod tests {
     }
 
     #[test]
+    fn extra_css_files_with_byte_order_mark() {
+        css_inline()
+            .arg("--extra-css=h1 { margin: 0; }")
+            .arg("--extra-css-file=tests/byte-order-mark.css")
+            .write_stdin("<html><head></head><body><h1>A</h1></body></html>")
+            .assert()
+            .success()
+            .stdout(r#"<html><head></head><body><h1 style="margin: 0;color: green;">A</h1></body></html>"#);
+    }
+
+    #[test]
     fn empty_extra_css_file() {
         css_inline()
             .arg("--extra-css-file=tests/empty.css")
