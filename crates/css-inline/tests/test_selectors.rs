@@ -1,6 +1,7 @@
 #[macro_use]
 mod utils;
 
+use css_inline::{CssInliner, KeepUninlinedCss, TemplateSyntax};
 use test_case::test_case;
 
 // Most of the following tests are ported to Rust from https://github.com/rennat/pynliner
@@ -566,6 +567,12 @@ fn has_with_text_nodes() {
     "empty"
 )]
 #[test_case(
+    "div:empty { color: red; }",
+    r#"<div></div><div>Longer than a few characters</div>"#,
+    r#"<div style="color: red;"></div><div>Longer than a few characters</div>"#;
+    "empty with longer text"
+)]
+#[test_case(
     r#"[*|lang="en"] { color: red; }"#,
     r#"<p lang="en">A</p><p lang="de">B</p><p>C</p>"#,
     r#"<p lang="en" style="color: red;">A</p><p lang="de">B</p><p>C</p>"#;
@@ -594,4 +601,39 @@ fn escaped_type_selector() {
         body = "<h1>A</h1><h2>B</h2>",
         expected = r#"<h1 style="color: red;">A</h1><h2>B</h2>"#
     )
+}
+
+#[test_case("<!DOCTYPE html>", 0; "doctype small")]
+#[test_case("<!DOCTYPE html>", 1024; "doctype large")]
+#[test_case("<!-- before -->", 0; "comment small")]
+#[test_case("<!-- before -->", 1024; "comment large")]
+fn root_among_other_document_children(before: &str, padding: usize) {
+    let padding = "x".repeat(padding);
+    let html = format!(
+        "{before}<html><head><style>:root {{ color: red; }}</style></head><body><!--{padding}--><p>A</p></body></html><!-- after -->"
+    );
+    assert_eq!(
+        css_inline::inline(&html).unwrap(),
+        format!(
+            r#"{before}<html style="color: red;"><head></head><body><!--{padding}--><p>A</p></body></html><!-- after -->"#
+        )
+    );
+}
+
+#[test]
+fn svg_style_split_by_template_code() {
+    let inlined = CssInliner::options()
+        .keep_uninlined_css(KeepUninlinedCss::None)
+        .template_syntax([TemplateSyntax::Jinja])
+        .build()
+        .inline(&html!(
+            r#"<svg><style>.a { color: red; } {{ css }} .b { color: blue; }</style></svg><p class="a">A</p><p class="b">B</p>"#
+        ))
+        .unwrap();
+    assert_eq!(
+        inlined,
+        html!(
+            r#"<svg></svg><p class="a" style="color: red;">A</p><p class="b" style="color: blue;">B</p>"#
+        )
+    );
 }

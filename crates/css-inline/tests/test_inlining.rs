@@ -188,6 +188,26 @@ fn specificity_same_selector() {
     )
 }
 
+#[test_case("a { margin: 0 auto; margin-top: 9px; margin: 2px 3px }", "margin-top: 9px;margin: 2px 3px;"; "same rule")]
+#[test_case("a { font: 20px serif; font-size: 13px } a { font: 30px serif }", "font-size: 13px;font: 30px serif;"; "later rule")]
+#[test_case("a { margin: 0 !important; margin-top: 9px !important; margin: 2px !important }", "margin-top: 9px !important;margin: 2px !important;"; "important")]
+#[test_case("a { margin-top: 9px; margin: 2px; margin-top: 3px }", "margin: 2px;margin-top: 3px;"; "repeated longhand")]
+fn repeated_property_moves_to_its_last_position(style: &str, expected: &str) {
+    let inlined = inline(&html!(style, "<a>Test</a>")).unwrap();
+    assert_eq!(inlined, html!(format!(r#"<a style="{expected}">Test</a>"#)));
+}
+
+#[test_case("@layer x { a { margin: 0 !important } } @layer y { a { margin-top: 9px !important } }", "margin-top: 9px !important;margin: 0 !important;", "margin-top: 9px;margin: 0;"; "both layered")]
+#[test_case("@layer x { a { margin: 0 !important } } a { margin-top: 9px !important }", "margin-top: 9px !important;margin: 0 !important;", "margin-top: 9px;margin: 0;"; "layered and unlayered")]
+#[test_case("@layer x { a { margin: 0 } } @layer y { a { margin-top: 9px } }", "margin: 0;margin-top: 9px;", "margin: 0;margin-top: 9px;"; "not important")]
+fn important_shorthand_in_earlier_layer(style: &str, kept: &str, stripped: &str) {
+    for (keep_important, expected) in [(true, kept), (false, stripped)] {
+        let inliner = CssInliner::options().keep_important(keep_important).build();
+        let inlined = inliner.inline(&html!(style, "<a>Test</a>")).unwrap();
+        assert_eq!(inlined, html!(format!(r#"<a style="{expected}">Test</a>"#)));
+    }
+}
+
 #[test]
 fn specificity_different_selectors() {
     assert_inlined!(
@@ -368,6 +388,13 @@ fn important_inline_wins_over_stylesheet_important() {
 #[test_case("h1 { color: blue !important }", r#"<h1 style="margin: 0!IMPORTANT">T</h1>"#, r#"<h1 style="color: blue !important;margin: 0 !important">T</h1>"#; "inline lowercased and spaced")]
 fn important_spelling(style: &str, body: &str, expected: &str) {
     assert_inlined!(style = style, body = body, expected = expected);
+}
+
+#[test_case("h1 { margin: 0 !important; margin-top: 9px !important }", "margin: 1px", "margin: 0 !important;margin-top: 9px !important"; "source order")]
+#[test_case("h1 { margin: 0 !important }", "margin-top: 9px !important; margin: 1px", "margin: 0 !important;margin-top: 9px !important"; "important longhand in style attribute")]
+fn important_shorthand_replaces_style_attribute(style: &str, attribute: &str, expected: &str) {
+    let inlined = inline(&html!(style, format!(r#"<h1 style="{attribute}">T</h1>"#))).unwrap();
+    assert_eq!(inlined, html!(format!(r#"<h1 style="{expected}">T</h1>"#)));
 }
 
 #[test_case("img{width:100px !IMPORTANT}", r#"<img width="100" style="width: 100px !important;">"#; "uppercase")]
@@ -2139,9 +2166,15 @@ fn keep_ids_fragment() {
 
 #[test_case("h1 { color: blue !important }", "<h1>T</h1>", r#"<h1 style="color: blue;">T</h1>"#; "stylesheet")]
 #[test_case("h1 { color: blue !important }", r#"<h1 style="color: red">T</h1>"#, r#"<h1 style="color: blue">T</h1>"#; "stylesheet beats style attribute")]
-#[test_case("h1 { color: blue !important }", r#"<h1 style="margin: 0">T</h1>"#, r#"<h1 style="color: blue;margin: 0">T</h1>"#; "merged with style attribute")]
+#[test_case("h1 { color: blue !important }", r#"<h1 style="margin: 0">T</h1>"#, r#"<h1 style="margin: 0;color: blue">T</h1>"#; "merged with style attribute")]
+#[test_case("h1 { margin: 0 !important }", r#"<h1 style="margin-top: 9px">T</h1>"#, r#"<h1 style="margin-top: 9px;margin: 0">T</h1>"#; "over longhand in style attribute")]
+#[test_case("h1 { margin: 0 !important }", r#"<h1 style="margin: 1px; margin-top: 9px">T</h1>"#, r#"<h1 style="margin-top: 9px;margin: 0">T</h1>"#; "over shorthand and longhand in style attribute")]
+#[test_case("h1 { color: blue !important }", r#"<h1 style="color: red; color: green">T</h1>"#, r#"<h1 style="color: green;color: blue">T</h1>"#; "over repeated property in style attribute")]
+#[test_case("h1 { margin: 0 !important; color: blue }", r#"<h1 style="margin-top: 9px">T</h1>"#, r#"<h1 style="color: blue;margin-top: 9px;margin: 0">T</h1>"#; "normal before style attribute")]
+#[test_case("h1 { margin: 0 !important }", r#"<h1 style="margin-top: 9px !important">T</h1>"#, r#"<h1 style="margin-top: 9px !important;margin: 0">T</h1>"#; "important longhand in style attribute")]
 #[test_case("h1 { color: blue }", r#"<h1 style="color: red !important">T</h1>"#, r#"<h1 style="color: red !important">T</h1>"#; "style attribute kept")]
 #[test_case("h1 { color: blue !important }", r#"<h1 style="color: red !important">T</h1>"#, r#"<h1 style="color: red !important">T</h1>"#; "style attribute beats stylesheet")]
+#[test_case("h1 { margin: 0 !important; margin-top: 9px }", "<h1>T</h1>", r#"<h1 style="margin-top: 9px;margin: 0;">T</h1>"#; "important after normal")]
 #[test_case("h1 { --c: blue; color: var(--c) !important }", "<h1>T</h1>", r#"<h1 style="--c: blue;color: var(--c);">T</h1>"#; "with var")]
 fn keep_important_disabled(style: &str, body: &str, expected: &str) {
     let inliner = CssInliner::options().keep_important(false).build();
@@ -2302,6 +2335,7 @@ fn rewrite_urls_against_unset(fragment: &str, css: &str, expected: &str) {
 
 #[test_case(r#"<div class="a">A</div>"#, ".a { background: url(img/a.png) }", r#"<div class="a" style="background: url(https://example.com/mail/img/a.png);">A</div>"#; "inlined rule")]
 #[test_case(r#"<div class="a" style="color: red">A</div>"#, r#".a { background: url("img/a.png") }"#, r#"<div class="a" style="background: url('https://example.com/mail/img/a.png');color: red">A</div>"#; "merged with existing style")]
+#[test_case(r#"<div class="a">A</div>"#, ".a {}", r#"<div class="a">A</div>"#; "rule without declarations")]
 fn rewrite_urls_against_inlined_styles(fragment: &str, css: &str, expected: &str) {
     let result = absolute_urls_inliner()
         .inline_fragment(fragment, css)
@@ -4787,6 +4821,24 @@ fn template_code(style: &str, body: &str, expected: &str) {
     assert_eq!(templates().build().inline(&html).unwrap(), html!(expected));
 }
 
+#[test_case(false, r#"style="{{ s }}""#, r#"style="color: blue;{{ s }};margin: 0;""#; "whole value")]
+#[test_case(false, r#"style="margin-top: 9px; {{ s }};""#, r#"style="color: blue;margin-top: 9px; {{ s }};margin: 0;""#; "after declarations")]
+#[test_case(false, "style={{ s }}", r#"style="color: blue;{{ s }};margin: 0;""#; "unquoted")]
+#[test_case(false, "style='{{ s }}'", "style='color: blue;{{ s }};margin: 0;'"; "single quotes")]
+#[test_case(false, r#"style="{{ s }} --x: a\;""#, r#"style="color: blue;{{ s }} --x: a\;;margin: 0;""#; "before an escaped semicolon")]
+#[test_case(false, r#"style="{{ s }} quotes: &quot;A&quot;""#, r#"style="color: blue;{{ s }} quotes: &quot;A&quot;;margin: 0;""#; "before a character reference")]
+#[test_case(false, r#"style="{{ s }} quotes: &quot;A&quot;; top: 0;""#, r#"style="color: blue;{{ s }} quotes: &quot;A&quot;; top: 0;margin: 0;""#; "before a character reference in an earlier declaration")]
+#[test_case(true, r#"style="{{ s }}""#, r#"style="color:blue;{{ s }};margin:0""#; "minified")]
+fn keep_important_disabled_with_template_code(minify: bool, attribute: &str, expected: &str) {
+    let inliner = templates().keep_important(false).minify_css(minify).build();
+    let html = html!(
+        "p { margin: 0 !important; color: blue }",
+        format!("<p {attribute}>x</p>")
+    );
+    let inlined = inliner.inline(&html).unwrap();
+    assert_eq!(inlined, html!(format!("<p {expected}>x</p>")));
+}
+
 fn templates() -> InlineOptions<'static> {
     CssInliner::options().template_syntax([
         TemplateSyntax::Handlebars,
@@ -5198,6 +5250,8 @@ fn template_code_kept_style_tags(body: &str, expected: &str) {
 #[test_case(KeepUninlinedCss::UsedAtRules, "<style>{% if dark %}p{color:red}{% endif %}</style>", r#"<p style="color: red;">x</p>"#; "template code around inlined rules")]
 #[test_case(KeepUninlinedCss::Used, "<style><% if dark %>p{color:red}<% end %></style>", "<p>x</p>"; "template code in a selector")]
 #[test_case(KeepUninlinedCss::AtRules, "<svg><style>.a{color:red}{{ x }}</style></svg>", "<p>x</p>"; "svg style")]
+#[test_case(KeepUninlinedCss::AtRules, "<svg><style>@media print{p{color:{{ brand }}}}</style></svg>", "<p>x</p>"; "svg style with template code in a kept at-rule")]
+#[test_case(KeepUninlinedCss::AtRules, "<style>@layer a{ {% if dark %}p{color:red}{% endif %} }</style>", r#"<p style="color: red;">x</p>"#; "template code around inlined rules in a layer")]
 fn keep_uninlined_css_keeps_style_tags_with_template_code_as_written(
     kept: KeepUninlinedCss,
     style: &str,
@@ -5527,6 +5581,7 @@ fn keep_uninlined_css_with_pruned_at_rules(css: &str, head: &str) {
 #[test_case(KeepUninlinedCss::Used, "h1, .unused, p:focus { color: red; }", "p:focus { color: red; }"; "selector list without unused selectors")]
 #[test_case(KeepUninlinedCss::All, ".unused { *zoom: 1; } .empty {}", ""; "rules without declarations")]
 #[test_case(KeepUninlinedCss::All, "h1:hover { color: red", "h1:hover { color: red; }"; "block cut off by the end of the stylesheet")]
+#[test_case(KeepUninlinedCss::All, "h1:hover { --x: a\\;; color: red }", "h1:hover { --x: a\\;; color: red; }"; "value ending with an escaped semicolon")]
 #[test_case(KeepUninlinedCss::All, "h1:hover { content: 'a\nb'; background: url(a.png) }", "h1:hover { content: 'a\nb'; background: url(a.png) }"; "string after an invalid string")]
 #[test_case(KeepUninlinedCss::All, "h1:hover { content: 'abc", "h1:hover { content: 'abc"; "string cut off by the end of the stylesheet")]
 #[test_case(KeepUninlinedCss::All, "h1:hover { content: 'abc\n; color: red }", "h1:hover { content: 'abc\n; color: red; }"; "string ended by a newline")]
@@ -6004,6 +6059,23 @@ fn keep_uninlined_css_used_in_fragment(kept: KeepUninlinedCss, css: &str) {
         )
         .unwrap();
     assert_eq!(inlined, format!("<style>{css}</style><h1>a</h1>"));
+}
+
+#[test_case(KeepUninlinedCss::UsedAtRules)]
+#[test_case(KeepUninlinedCss::Used)]
+fn keep_uninlined_css_used_drops_leftovers_of_fragment_css(kept: KeepUninlinedCss) {
+    let inlined = CssInliner::options()
+        .keep_uninlined_css(kept)
+        .build()
+        .inline_fragment(
+            "<style>@layer a, b; @media print { h1 { color: red; } }</style><h1>x</h1>",
+            "@layer b { h1 { color: blue; } h1:hover { color: green; } @media print { h1 { margin: 0; } } }",
+        )
+        .unwrap();
+    assert_eq!(
+        inlined,
+        r#"<style>@media print { h1 { color: red; } }</style><h1 style="color: blue;">x</h1>"#
+    );
 }
 
 struct Unreachable;

@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-22
+
+### Fixed
+
+- An `!important` shorthand, such as `margin`, losing to an `!important` `margin-top` from a later `@layer`.
+- A later shorthand, such as `margin`, losing to an earlier `margin-top` when the shorthand is declared more than once.
+- A later shorthand, such as `margin`, losing to an earlier `margin-top` on elements with many declarations.
+- An `!important` shorthand, such as `margin`, losing to a later `margin-top` with `keep_important` set to `false`.
+- An `!important` shorthand, such as `margin`, losing to `margin-top` in a `style` attribute with `keep_important` set to `false`.
+- An `!important` `margin-top` losing to an `!important` `margin` when a `style` attribute also sets `margin`.
+- Declarations lost after a value ending with `\;` in kept rules.
+- `!important` declarations lost in a `style` attribute with template code that ends with `\;` or `&quot;`.
+
 ## [1.0.0] - 2026-12-20
 
 ### Added
@@ -208,26 +221,26 @@
 
 ## [0.22.1] - 2026-10-14
 
-### Fixed
-
-- `remove_inlined_selectors` removed `@`-rules from the `<style>` blocks it rewrites when `keep_at_rules` is enabled (it should keep them). [#815](https://github.com/Stranger6667/css-inline/issues/815)
-
-## [0.22.0] - 2026-10-02
-
 ### Changed
 
 - Update `cssparser` to `0.38`.
 - Update `html5ever` to `0.40`.
 - Update `selectors` to `0.41`.
-- Update `magnus` to `0.9`.
 
 ### Fixed
 
 - `remove_inlined_selectors` removed `@`-rules from the `<style>` blocks it rewrites (it should remove only inlined selectors).
+- `remove_inlined_selectors` removed `@`-rules from the `<style>` blocks it rewrites when `keep_at_rules` is enabled (it should keep them). [#815](https://github.com/Stranger6667/css-inline/issues/815)
 
 ### Security
 
 - `class` attribute values not HTML-escaped in the output, allowing markup injection via `"` in a class value. [GHSA-jh54-c7gc-mvcc](https://github.com/Stranger6667/css-inline/security/advisories/GHSA-jh54-c7gc-mvcc)
+
+## [0.22.0] - 2026-10-02
+
+### Changed
+
+- Update `magnus` to `0.9`.
 
 ## [0.21.3] - 2026-08-28
 
@@ -555,7 +568,8 @@
 
 - Initial public release
 
-[Unreleased]: https://github.com/Stranger6667/css-inline/compare/ruby-v1.0.0...HEAD
+[Unreleased]: https://github.com/Stranger6667/css-inline/compare/ruby-v1.0.1...HEAD
+[1.0.1]: https://github.com/Stranger6667/css-inline/compare/ruby-v1.0.0...ruby-v1.0.1
 [1.0.0]: https://github.com/Stranger6667/css-inline/compare/ruby-v0.29.1...ruby-v1.0.0
 [0.29.1]: https://github.com/Stranger6667/css-inline/compare/ruby-v0.29.0...ruby-v0.29.1
 [0.29.0]: https://github.com/Stranger6667/css-inline/compare/ruby-v0.28.0...ruby-v0.29.0

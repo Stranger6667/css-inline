@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-22
+
+### Fixed
+
+- An `!important` shorthand, such as `margin`, losing to an `!important` `margin-top` from a later `@layer`.
+- A later shorthand, such as `margin`, losing to an earlier `margin-top` when the shorthand is declared more than once.
+- A later shorthand, such as `margin`, losing to an earlier `margin-top` on elements with many declarations.
+- An `!important` shorthand, such as `margin`, losing to a later `margin-top` with `css_inliner_options_set_keep_important()` set to `false`.
+- An `!important` shorthand, such as `margin`, losing to `margin-top` in a `style` attribute with `css_inliner_options_set_keep_important()` set to `false`.
+- An `!important` `margin-top` losing to an `!important` `margin` when a `style` attribute also sets `margin`.
+- Declarations lost after a value ending with `\;` in kept rules.
+- `!important` declarations lost in a `style` attribute with template code that ends with `\;` or `&quot;`.
+
 ## [1.0.0] - 2026-12-20
 
 ### Added
@@ -409,7 +422,8 @@
 
 - Initial public release
 
-[Unreleased]: https://github.com/Stranger6667/css-inline/compare/c-v1.0.0...HEAD
+[Unreleased]: https://github.com/Stranger6667/css-inline/compare/c-v1.0.1...HEAD
+[1.0.1]: https://github.com/Stranger6667/css-inline/compare/c-v1.0.0...c-v1.0.1
 [1.0.0]: https://github.com/Stranger6667/css-inline/compare/c-v0.29.1...c-v1.0.0
 [0.29.1]: https://github.com/Stranger6667/css-inline/compare/c-v0.29.0...c-v0.29.1
 [0.29.0]: https://github.com/Stranger6667/css-inline/compare/c-v0.28.0...c-v0.29.0

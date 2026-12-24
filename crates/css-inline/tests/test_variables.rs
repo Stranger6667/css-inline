@@ -231,11 +231,29 @@ fn inline_definition_wins_over_stylesheet() {
 }
 
 #[test]
+fn important_inline_duplicate_beats_important_stylesheet_definition() {
+    assert_resolved!(
+        style = "p{--c:red !important; color:var(--c)}",
+        body = r#"<p style="--c: green; --c: blue !important">x</p>"#,
+        expected = r#"<p style="color: blue">x</p>"#
+    );
+}
+
+#[test]
 fn important_stylesheet_definition_wins_over_inline() {
     assert_resolved!(
         style = "p{--c:red !important; color:var(--c)}",
         body = r#"<p style="--c: blue">x</p>"#,
         expected = r#"<p style="color: red">x</p>"#
+    )
+}
+
+#[test]
+fn important_rules_merged_with_several_style_attributes() {
+    assert_resolved!(
+        style = "p{--c:red !important; color:var(--c) !important}",
+        body = r#"<p style="--c: blue; color: var(--c); margin: 0">x</p><p style="--c: green; padding: 1px">y</p>"#,
+        expected = r#"<p style="color: red !important;margin: 0">x</p><p style="color: red !important;padding: 1px">y</p>"#
     )
 }
 
@@ -1062,7 +1080,7 @@ fn tailwind_v4_output() {
         resolve(&html),
         r#"<html style="box-sizing: border-box;margin: 0;padding: 0;border: 0 solid;line-height: 1.5;-webkit-text-size-adjust: 100%;tab-size: 4;font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue',
       'Noto Sans', Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-      'Segoe UI Symbol', 'Noto Color Emoji';font-feature-settings: normal;font-variation-settings: normal;-webkit-tap-highlight-color: transparent;"><head style="box-sizing: border-box;margin: 0;padding: 0;border: 0 solid;"></head><body style="box-sizing: border-box;margin: 0;padding: 0;border: 0 solid;"><div class="flex p-4 text-red-500" style="box-sizing: border-box;margin: 0;border: 0 solid;padding: calc(0.25rem * 4);display: flex;color: oklch(63.7% 0.237 25.331);"><h1 style="box-sizing: border-box;margin: 0;padding: 0;border: 0 solid;font-size: inherit;font-weight: inherit;">Hello</h1><p style="box-sizing: border-box;margin: 0;padding: 0;border: 0 solid;">Use <code style="box-sizing: border-box;margin: 0;padding: 0;border: 0 solid;font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono',
+      'Segoe UI Symbol', 'Noto Color Emoji';font-feature-settings: normal;font-variation-settings: normal;-webkit-tap-highlight-color: transparent;"><head style="box-sizing: border-box;margin: 0;padding: 0;border: 0 solid;"></head><body style="box-sizing: border-box;margin: 0;padding: 0;border: 0 solid;"><div class="flex p-4 text-red-500" style="box-sizing: border-box;margin: 0;border: 0 solid;display: flex;padding: calc(0.25rem * 4);color: oklch(63.7% 0.237 25.331);"><h1 style="box-sizing: border-box;margin: 0;padding: 0;border: 0 solid;font-size: inherit;font-weight: inherit;">Hello</h1><p style="box-sizing: border-box;margin: 0;padding: 0;border: 0 solid;">Use <code style="box-sizing: border-box;margin: 0;padding: 0;border: 0 solid;font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono',
       'Courier New', monospace;font-feature-settings: normal;font-variation-settings: normal;font-size: 1em;">npm i</code> to install. <a href="https://example.com" style="box-sizing: border-box;margin: 0;padding: 0;border: 0 solid;color: inherit;-webkit-text-decoration: inherit;text-decoration: inherit;">Docs</a> <strong style="box-sizing: border-box;margin: 0;padding: 0;border: 0 solid;font-weight: bolder;">now</strong></p><hr style="box-sizing: border-box;margin: 0;padding: 0;border: 0 solid;height: 0;color: inherit;border-top-width: 1px;"><table style="box-sizing: border-box;margin: 0;padding: 0;border: 0 solid;text-indent: 0;border-color: inherit;border-collapse: collapse;"><tbody style="box-sizing: border-box;margin: 0;padding: 0;border: 0 solid;"><tr style="box-sizing: border-box;margin: 0;padding: 0;border: 0 solid;"><td style="box-sizing: border-box;margin: 0;padding: 0;border: 0 solid;">Cell</td></tr></tbody></table></div></body></html>"#
     );
 }
