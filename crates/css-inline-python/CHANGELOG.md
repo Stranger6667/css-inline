@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Linux riscv64 wheels for glibc and musl. [#1027](https://github.com/Stranger6667/css-inline/pull/1027)
+
 ## [1.0.1] - 2026-12-22
 
 ### Fixed
