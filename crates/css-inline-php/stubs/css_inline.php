@@ -7,7 +7,7 @@ namespace CssInline;
 /**
  * Library version.
  */
-const VERSION = '1.0.1';
+const VERSION = '1.0.2';
 
 /**
  * Inline CSS from a style tag into matching elements.
