@@ -159,9 +159,14 @@ jobs:
       matrix:
         include:
           - target: aarch64
+            manylinux: 2_24
             base_image: --platform=linux/arm64 arm64v8/ubuntu:24.04
           - target: armv7
+            manylinux: 2_24
             base_image: --platform=linux/arm/v7 arm32v7/ubuntu:24.04
+          - target: riscv64
+            manylinux: 2_31
+            base_image: --platform=linux/riscv64 riscv64/ubuntu:24.04
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -171,7 +176,7 @@ jobs:
         uses: messense/maturin-action@v1
         with:
           target: ${{ matrix.target }}
-          manylinux: 2_24
+          manylinux: ${{ matrix.manylinux }}
           args: --release -m crates/css-inline-python/Cargo.toml --no-default-features --out dist
       - uses: uraimo/run-on-arch-action@v3
         name: Install built wheel
@@ -183,6 +188,8 @@ jobs:
           install: |
             apt-get update
             apt-get install -y --no-install-recommends python3 python3-pip
+            # Ubuntu 24.04 ships pip 24.0, which predates manylinux_*_riscv64 wheel tag support.
+            pip3 install --ignore-installed --upgrade pip --break-system-packages
           run: |
             pip3 install ${{ env.PACKAGE_NAME }} --no-index --find-links dist/ --force-reinstall --break-system-packages
       - name: Upload wheels
@@ -234,6 +241,8 @@ jobs:
             arch: aarch64
           - target: armv7-unknown-linux-musleabihf
             arch: armv7
+          - target: riscv64gc-unknown-linux-musl
+            arch: riscv64
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7

@@ -62,7 +62,7 @@ The PyPI name is `css-inline`; `pip` accepts `css_inline` too. Import it as `css
 
 PyPI ships pre-compiled wheels for:
 
-- Linux (glibc and musl): x86_64, aarch64, armv7; glibc also i686
+- Linux (glibc and musl): x86_64, aarch64, armv7, riscv64; glibc also i686
 - macOS: x86_64, arm64
 - Windows: x64, x86, arm64
 - PyPy 3.11: Linux x86_64 and aarch64, macOS x86_64
