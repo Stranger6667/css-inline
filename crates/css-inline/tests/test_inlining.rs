@@ -3052,6 +3052,10 @@ fn keep_uninlined_css_all_invalid_identifier_with_indexes() {
 #[test_case("img { border: none }", r#"<img src="a.png">"#, r#"<img border="0" src="a.png" style="border: none;">"#; "no border on image")]
 #[test_case("table { border: 0 }", "<table><tr><td>a</td></tr></table>", r#"<table border="0" style="border: 0;">"#; "zero border on table")]
 #[test_case("img { width: 100px; height: 50px }", r#"<img src="a.png">"#, r#"<img width="100" height="50" src="a.png" style="width: 100px;height: 50px;">"#; "width and height")]
+#[test_case("td { background: none; background-color: #ff0000 }", "<table><tr><td>a</td></tr></table>", r##"<td bgcolor="#ff0000" style="background: none;background-color: #ff0000;">"##; "background color after background")]
+#[test_case("td { background-color: #ff0000 !important; background: none }", "<table><tr><td>a</td></tr></table>", r##"<td bgcolor="#ff0000" style="background-color: #ff0000 !important;background: none;">"##; "important background color before background")]
+#[test_case("img { margin: 0 auto; margin-left: AUTO }", r#"<img src="a.png">"#, r#"<img align="center" src="a.png" style="margin: 0 auto;margin-left: AUTO;">"#; "centered with an auto side")]
+#[test_case("img { margin-left: 0; margin: 0 auto }", r#"<img src="a.png">"#, r#"<img align="center" src="a.png" style="margin-left: 0;margin: 0 auto;">"#; "centered after a side")]
 fn css_to_attributes(css: &str, body: &str, expected: &str) {
     let inliner = CssInliner::options().css_to_attributes(true).build();
     let result = inliner.inline_fragment(body, css).unwrap();
@@ -3073,6 +3077,12 @@ fn css_to_attributes(css: &str, body: &str, expected: &str) {
 #[test_case("table { margin: 0 auto 0 10px }", "<table><tr><td>a</td></tr></table>"; "auto on one side")]
 #[test_case("table { border-spacing: 4px 2px }", "<table><tr><td>a</td></tr></table>"; "two border spacings")]
 #[test_case("table { border: 1px solid red }", "<table><tr><td>a</td></tr></table>"; "visible border")]
+#[test_case("td { background-color: #ff0000 } td { background: #00ff00 }", "<table><tr><td>a</td></tr></table>"; "background color before background")]
+#[test_case("td { background-color: #ff0000; background: none !important }", "<table><tr><td>a</td></tr></table>"; "background color before important background")]
+#[test_case("td { background-color: #ff0000 }", r#"<table><tr><td style="background: blue">a</td></tr></table>"#; "background in style attribute")]
+#[test_case("", r#"<table><tr><td style="background-color: red; background: blue">a</td></tr></table>"#; "background color before background in style attribute")]
+#[test_case("table { margin: 0 auto } table { margin-left: 0 }", "<table><tr><td>a</td></tr></table>"; "left margin after centering")]
+#[test_case("img { margin: 0 auto }", r#"<img src="a.png" style="margin-right: 10px">"#; "right margin in style attribute")]
 fn css_to_attributes_skipped(css: &str, body: &str) {
     let inliner = CssInliner::options().css_to_attributes(true).build();
     let result = inliner.inline_fragment(body, css).unwrap();

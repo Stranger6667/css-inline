@@ -164,6 +164,38 @@ fn effective_value<'a>(inline: Option<&'a str>, stylesheet: Option<&'a str>) -> 
     }
 }
 
+/// The cascade-effective value of `longhand`, unless `shorthand` resets it.
+fn effective_longhand_value<'a>(
+    style_attr: Option<&'a str>,
+    styles: Option<ElementStyles<'a>>,
+    longhand: &str,
+    shorthand: &str,
+) -> Option<&'a str> {
+    let mut winner: Option<(bool, bool, &'a str)> = None;
+    let mut declare = |name: &str, value: &'a str| {
+        let is_longhand = name.eq_ignore_ascii_case(longhand);
+        if is_longhand || name.eq_ignore_ascii_case(shorthand) {
+            let important = parser::strip_important(value).is_some();
+            if winner.is_none_or(|(winner_important, ..)| important >= winner_important) {
+                winner = Some((important, is_longhand, value));
+            }
+        }
+    };
+    for (name, value) in styles.into_iter().flat_map(ElementStyles::iter) {
+        declare(name, value);
+    }
+    if let Some(style) = style_attr {
+        let mut css_parser = cssparser::Parser::new(style);
+        let mut declaration_parser = parser::CSSDeclarationListParser;
+        for (name, value) in
+            cssparser::RuleBodyParser::new(&mut css_parser, &mut declaration_parser).flatten()
+        {
+            declare(&name, value);
+        }
+    }
+    winner.and_then(|(_, is_longhand, value)| is_longhand.then_some(value))
+}
+
 /// A CSS value without `!important` and surrounding whitespace.
 fn plain_value(value: &str) -> &str {
     let value = value.trim();
@@ -678,6 +710,9 @@ impl<'a, W: Write, V: VariableScope> HtmlSerializer<'a, W, V> {
                 styles.and_then(|styles| find_style_value(styles, property)),
             )
         };
+        let longhand = |longhand: &str, shorthand: &str| {
+            effective_longhand_value(style_attr, styles, longhand, shorthand)
+        };
         let is_cell = matches!(
             *name,
             local_name!("tr") | local_name!("td") | local_name!("th")
@@ -685,7 +720,9 @@ impl<'a, W: Write, V: VariableScope> HtmlSerializer<'a, W, V> {
         let is_table = *name == local_name!("table");
         let is_image = *name == local_name!("img");
         if (is_table || is_cell) && !hidden.bgcolor && !attrs.contains(local_name!("bgcolor")) {
-            if let Some(color) = value("background-color").and_then(color_attribute) {
+            if let Some(color) =
+                longhand("background-color", "background").and_then(color_attribute)
+            {
                 self.write_attribute(b"bgcolor", color.as_bytes())?;
             }
         }
@@ -694,9 +731,13 @@ impl<'a, W: Write, V: VariableScope> HtmlSerializer<'a, W, V> {
                 value("float")
                     .and_then(|float| keyword(float, &["left", "right"]))
                     .or_else(|| {
-                        value("margin")
-                            .is_some_and(centers_horizontally)
-                            .then_some("center")
+                        (value("margin").is_some_and(centers_horizontally)
+                            && ["margin-left", "margin-right"].iter().all(|side| {
+                                longhand(side, "margin").is_none_or(|margin| {
+                                    plain_value(margin).eq_ignore_ascii_case("auto")
+                                })
+                            }))
+                        .then_some("center")
                     })
             } else if is_cell || matches!(*name, local_name!("p") | local_name!("div")) {
                 value("text-align")
