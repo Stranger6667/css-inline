@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-24
+
 ### Added
 
 - Linux riscv64 wheels for glibc and musl. [#1027](https://github.com/Stranger6667/css-inline/pull/1027)
@@ -857,7 +859,8 @@
 
 - Initial public release
 
-[Unreleased]: https://github.com/Stranger6667/css-inline/compare/python-v1.0.1...HEAD
+[Unreleased]: https://github.com/Stranger6667/css-inline/compare/python-v1.0.2...HEAD
+[1.0.2]: https://github.com/Stranger6667/css-inline/compare/python-v1.0.1...python-v1.0.2
 [1.0.1]: https://github.com/Stranger6667/css-inline/compare/python-v1.0.0...python-v1.0.1
 [1.0.0]: https://github.com/Stranger6667/css-inline/compare/python-v0.29.1...python-v1.0.0
 [0.29.1]: https://github.com/Stranger6667/css-inline/compare/python-v0.29.0...python-v0.29.1
