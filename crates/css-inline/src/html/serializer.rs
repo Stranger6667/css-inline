@@ -378,7 +378,10 @@ impl<'a> Sink<'a> {
                 && element.attributes.get_css_inline() != Some("keep")
                 && !self.document.is_kept_stylesheet(node)
         } else if element.name.local == local_name!("link")
-            && element.attributes.get(local_name!("rel")) == Some("stylesheet")
+            && element
+                .attributes
+                .get(local_name!("rel"))
+                .is_some_and(|rel| rel.eq_ignore_ascii_case("stylesheet"))
         {
             !self.keep_link_tags && !self.document.is_kept_stylesheet(node)
         } else if element.name.local == local_name!("html") {
