@@ -26,7 +26,7 @@ jobs:
 
       - run: cargo codspeed build -p css-inline -m simulation -m memory
 
-      - uses: CodSpeedHQ/action@v5.8.1
+      - uses: CodSpeedHQ/action@v5.8.3
         with:
           run: cargo codspeed run -p css-inline
           mode: "simulation,memory"
