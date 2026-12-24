@@ -286,11 +286,14 @@ impl<'i> TreeSink for Sink<'i> {
                 let mut rel_stylesheet = false;
                 let mut href_non_empty = false;
                 for attr in &attrs {
-                    if attr.name.local == local_name!("rel") && &*attr.value == "stylesheet" {
+                    if attr.name.local == local_name!("rel")
+                        && attr.value.eq_ignore_ascii_case("stylesheet")
+                    {
                         rel_stylesheet = true;
                     }
-                    // Skip links with empty `href` attributes
-                    if attr.name.local == local_name!("href") && !attr.value.is_empty() {
+                    // Skip links with blank `href` attributes
+                    if attr.name.local == local_name!("href") && !attr.value.trim_ascii().is_empty()
+                    {
                         href_non_empty = true;
                     }
                     if rel_stylesheet && href_non_empty {

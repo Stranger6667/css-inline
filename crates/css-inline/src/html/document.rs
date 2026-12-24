@@ -282,6 +282,7 @@ impl<'i> Document<'i> {
             self[*node_id]
                 .as_element()
                 .and_then(|data| data.attributes.get(local_name!("href")))
+                .map(str::trim_ascii)
         })
     }
 

@@ -5750,6 +5750,51 @@ fn keep_uninlined_css_of_links_and_extra_css_goes_to_the_end_of_head(
     );
 }
 
+#[test_case(r#"rel="StyleSheet" href="a.css""#; "rel in mixed case")]
+#[test_case(r#"rel="stylesheet" href=" a.css
+""#; "whitespace around href")]
+fn link_attributes(attributes: &str) {
+    let inliner = CssInliner::options()
+        .link_tags(TagHandling::Inline)
+        .resolver(Arc::new(Stylesheets(vec![("a.css", "h1 { color: red; }")])))
+        .build();
+    assert_eq!(
+        inliner
+            .inline(&format!(
+                "<html><head><link {attributes}></head><body><h1>a</h1></body></html>"
+            ))
+            .unwrap(),
+        r#"<html><head></head><body><h1 style="color: red;">a</h1></body></html>"#
+    );
+}
+
+#[test]
+fn link_with_blank_href() {
+    let inliner = CssInliner::options()
+        .link_tags(TagHandling::Inline)
+        .resolver(Arc::new(FailingStylesheetResolver { network: false }))
+        .build();
+    assert_eq!(
+        inliner
+            .inline(r#"<html><head><link rel="stylesheet" href=" "></head><body></body></html>"#)
+            .unwrap(),
+        "<html><head></head><body></body></html>"
+    );
+}
+
+#[test]
+fn remove_link_tag_with_rel_in_mixed_case() {
+    let inliner = CssInliner::options().link_tags(TagHandling::Remove).build();
+    assert_eq!(
+        inliner
+            .inline(
+                r#"<html><head><link rel="StyleSheet" href="a.css"></head><body></body></html>"#
+            )
+            .unwrap(),
+        "<html><head></head><body></body></html>"
+    );
+}
+
 #[test]
 fn keep_uninlined_css_of_links_and_extra_css_in_application_order() {
     assert_eq!(
