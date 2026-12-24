@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-24
+
 ### Fixed
 
 - The first rule lost from a stylesheet that starts with a byte order mark.
@@ -576,7 +578,8 @@
 
 - Initial public release
 
-[Unreleased]: https://github.com/Stranger6667/css-inline/compare/ruby-v1.0.1...HEAD
+[Unreleased]: https://github.com/Stranger6667/css-inline/compare/ruby-v1.0.2...HEAD
+[1.0.2]: https://github.com/Stranger6667/css-inline/compare/ruby-v1.0.1...ruby-v1.0.2
 [1.0.1]: https://github.com/Stranger6667/css-inline/compare/ruby-v1.0.0...ruby-v1.0.1
 [1.0.0]: https://github.com/Stranger6667/css-inline/compare/ruby-v0.29.1...ruby-v1.0.0
 [0.29.1]: https://github.com/Stranger6667/css-inline/compare/ruby-v0.29.0...ruby-v0.29.1

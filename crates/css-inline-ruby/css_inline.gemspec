@@ -2,7 +2,7 @@
 
 Gem::Specification.new do |spec|
   spec.name = "css_inline"
-  spec.version = "1.0.1"
+  spec.version = "1.0.2"
   spec.summary = "Fast CSS inliner for HTML emails"
   spec.description = <<-EOF
     `css_inline` inlines CSS into HTML documents, using components from Mozilla's Servo project.
