@@ -39,9 +39,10 @@ module CSSInline
       # follows it. Parsed only to read hrefs; `css_inline` gets the original.
       def stylesheet_urls(html)
         Nokogiri::HTML(link_scope(html))
-          .css('link[rel="stylesheet"]')
+          .css("link[rel]")
+          .select { |link| link["rel"].casecmp?("stylesheet") }
           .reject { |link| link["data-css-inline"] == "ignore" }
-          .map { |link| link["href"].to_s }
+          .map { |link| link["href"].to_s.strip }
           .reject(&:empty?)
           .select { |url| web_url?(url) }
       end
