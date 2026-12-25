@@ -685,6 +685,18 @@ fn escaped_names() {
     )
 }
 
+#[test_case(r"p{--w-1\/2:50%;width:var(--w-1\/2)}", "width: 50%;"; "definition and reference")]
+#[test_case(r":root{--w-1\/2:50%} p{width:var(--w-1\2f 2)}", "width: 50%;"; "different spelling")]
+#[test_case(r#"@property --w-1\/2{syntax:"*";inherits:false;initial-value:50%} p{width:var(--w-1\/2)}"#, "width: 50%;"; "registered")]
+#[test_case(r":root{--c:red} p{\22\3e\3cimg\3e:var(--c)}", r"\22 \3e \3c img\3e : red;"; "declaration with a reference")]
+fn escaped_name_characters(style: &str, expected: &str) {
+    assert_resolved!(
+        style = style,
+        body = "<p>x</p>",
+        expected = format!(r#"<p style="{expected}">x</p>"#)
+    )
+}
+
 #[test]
 fn malformed_references_are_dropped() {
     // Chromium rejects these declarations when parsing the stylesheet, so there an earlier

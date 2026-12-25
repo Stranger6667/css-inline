@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Custom properties with escaped characters in their names, such as `--w-1\/2`, written without the escapes.
+
+### Security
+
+- Escaped characters in CSS property names, such as `\22` or `\3c`, written unescaped to the output, allowing markup injection. [GHSA-43qc-cf67-gr85](https://github.com/Stranger6667/css-inline/security/advisories/GHSA-43qc-cf67-gr85)
+- `</style` in CSS from `extra_css` or linked stylesheets written unescaped to a kept `<style>` tag, allowing markup injection. [GHSA-43qc-cf67-gr85](https://github.com/Stranger6667/css-inline/security/advisories/GHSA-43qc-cf67-gr85)
+
 ## [1.0.2] - 2026-12-24
 
 ### Added

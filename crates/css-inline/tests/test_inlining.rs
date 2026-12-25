@@ -397,6 +397,67 @@ fn important_shorthand_replaces_style_attribute(style: &str, attribute: &str, ex
     assert_eq!(inlined, html!(format!(r#"<h1 style="{expected}">T</h1>"#)));
 }
 
+#[test_case(r"p{\22\3e\3cimg\20src\3dx\3e:y}", "<p>x</p>", r#"<p style="\22 \3e \3c img\20 src\3d x\3e : y;">x</p>"#; "markup in stylesheet")]
+#[test_case("p{margin:0}", r#"<p style="\22\3e\3cimg\3e:y">x</p>"#, r#"<p style="margin: 0;\22 \3e \3c img\3e : y">x</p>"#; "markup in style attribute")]
+#[test_case(r"p{x\3a red\3b position:fixed}", "<p>x</p>", r#"<p style="x\3a red\3b position: fixed;">x</p>"#; "separators")]
+#[test_case(r"p{--w-1\/2:50%}", "<p>x</p>", r#"<p style="--w-1\2f 2: 50%;">x</p>"#; "slash")]
+#[test_case(r"p{\31 x:y;-\32 x:y;--3:y;\-:y}", "<p>x</p>", r#"<p style="\31 x: y;-\32 x: y;--3: y;\2d : y;">x</p>"#; "characters that cannot start a name")]
+#[test_case("p{\\63olor:red;--\\e9 :1;--\u{e9}\u{e9}:2}", "<p>x</p>", "<p style=\"color: red;--\u{e9}: 1;--\u{e9}\u{e9}: 2;\">x</p>"; "needless escapes")]
+#[test_case(r"p{--a\/b:1}", r#"<p style="--a\2f b:2">x</p>"#, r#"<p style="--a\2f b: 2">x</p>"#; "inline beats stylesheet")]
+#[test_case(r"p{--a\/b:1 !important}", r#"<p style="--a\/b:2">x</p>"#, r#"<p style="--a\2f b: 1 !important">x</p>"#; "important beats inline")]
+fn escaped_property_names(style: &str, body: &str, expected: &str) {
+    assert_inlined!(style = style, body = body, expected = expected);
+}
+
+#[test_case(r#"@media print{p{x:"</style><b>"}}"#, r#"@media print{p{x:"<\/style><b>"}}"#; "string")]
+#[test_case("@media print{/*</STYLE><b>*/p{y:z}}", r"@media print{/*<\/STYLE><b>*/p{y:z}}"; "comment")]
+#[test_case(r#"a[x="</style </style>"]:hover{y:z}"#, r#"a[x="<\/style <\/style>"]:hover { y: z; }"#; "selector")]
+#[test_case(r#"@media print{p{x:"</styl></p>"}}"#, r#"@media print{p{x:"</styl></p>"}}"#; "other end tags")]
+fn style_end_tag_in_extra_css(css: &str, expected: &str) {
+    let inlined = CssInliner::options()
+        .extra_css(css)
+        .keep_uninlined_css(KeepUninlinedCss::All)
+        .build()
+        .inline("<p>x</p>")
+        .unwrap();
+    assert_eq!(inlined, html!(expected, "<p>x</p>"));
+}
+
+#[test]
+fn style_end_tag_in_linked_stylesheet() {
+    #[derive(Debug)]
+    struct Resolver;
+    impl StylesheetResolver for Resolver {
+        fn retrieve(&self, _: &str) -> css_inline::Result<String> {
+            Ok(r#"@media print{p{x:"</style><b>"}}"#.to_string())
+        }
+    }
+    let inlined = CssInliner::options()
+        .link_tags(TagHandling::Inline)
+        .resolver(Arc::new(Resolver))
+        .rewrite_urls_against(Url::parse("https://example.com").unwrap())
+        .build()
+        .inline(r#"<link rel="stylesheet" href="a.css"><p>x</p>"#)
+        .unwrap();
+    assert_eq!(
+        inlined,
+        html!(r#"@media print{p{x:"<\/style><b>"}}"#, "<p>x</p>")
+    );
+}
+
+#[test]
+fn escaped_property_name_in_kept_rule() {
+    let inlined = CssInliner::options()
+        .keep_uninlined_css(KeepUninlinedCss::All)
+        .build()
+        .inline(&html!(r"a:hover{\3c\2fstyle\3e\3cimg\3e:y}", "<a>x</a>"))
+        .unwrap();
+    assert_eq!(
+        inlined,
+        html!(r"a:hover { \3c \2f style\3e \3c img\3e : y; }", "<a>x</a>")
+    );
+}
+
 #[test_case("img{width:100px !IMPORTANT}", r#"<img width="100" style="width: 100px !important;">"#; "uppercase")]
 #[test_case("img{width:100px ! important}", r#"<img width="100" style="width: 100px !important;">"#; "space after bang")]
 fn apply_width_important_spelling(style: &str, expected: &str) {

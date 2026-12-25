@@ -13,7 +13,7 @@ use crate::{html::ElementStyles, parser, InlineError, Url};
 use html5ever::{local_name, ns, tendril::StrTendril, LocalName, QualName};
 use memchr::{memchr, memchr2, memchr3, memchr3_iter, memmem};
 use smallvec::{smallvec, SmallVec};
-use std::io::Write;
+use std::{borrow::Cow, io::Write};
 
 /// Which HTML attributes are added to repeat CSS for email clients that ignore it.
 #[derive(Clone, Copy, Default)]
@@ -1103,6 +1103,7 @@ impl<'a, W: Write, V: VariableScope> HtmlSerializer<'a, W, V> {
     }
 
     fn write_at_rules_style(&mut self, at_rules: &str) -> Result<(), InlineError> {
+        let at_rules = escape_style_end_tags(at_rules);
         self.writer.write_all(b"<style>")?;
         if let Some(base) = self.rewrite_urls_against {
             write_css_with_absolute_urls(&mut self.writer, at_rules.as_bytes(), base, false)?;
@@ -1143,6 +1144,31 @@ impl<'a, W: Write, V: VariableScope> HtmlSerializer<'a, W, V> {
         self.writer.write_all(b">")?;
         Ok(())
     }
+}
+
+/// Write `</style` as `<\/style`, so that CSS from outside of a `<style>` tag cannot end one.
+///
+/// In CSS strings both mean the same.
+fn escape_style_end_tags(css: &str) -> Cow<'_, str> {
+    let bytes = css.as_bytes();
+    let mut escaped = String::new();
+    let mut last_end = 0;
+    for start in memmem::find_iter(bytes, b"</") {
+        let slash = start.saturating_add(1);
+        if bytes
+            .get(slash..slash.saturating_add(6))
+            .is_some_and(|name| name.eq_ignore_ascii_case(b"/style"))
+        {
+            escaped.push_str(&css[last_end..slash]);
+            escaped.push('\\');
+            last_end = slash;
+        }
+    }
+    if last_end == 0 {
+        return Cow::Borrowed(css);
+    }
+    escaped.push_str(&css[last_end..]);
+    Cow::Owned(escaped)
 }
 
 const STYLE_SEPARATOR: &[u8] = b": ";

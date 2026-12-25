@@ -180,7 +180,7 @@ struct VarRef {
     end: usize,
     /// `None` when the function is malformed.
     name: Option<Range<usize>>,
-    /// The name contains escapes; definitions store names unescaped.
+    /// The name contains escapes; definitions store [`parser::escape_name`] forms.
     escaped: bool,
     fallback: Option<Range<usize>>,
 }
@@ -198,7 +198,7 @@ pub(crate) struct CustomProperties {
     frames: Vec<(usize, usize, usize)>,
     /// Entries being resolved, outermost first.
     stack: Vec<usize>,
-    /// Unescaped form of the name being looked up.
+    /// [`parser::escape_name`] form of the name being looked up.
     scratch: Vec<u8>,
     /// Identifies the visible definitions: `0` is none, `n` is `transitions[n - 1]`. Equal
     /// generations come from equal definition sequences, so substituted values are reusable.
@@ -431,7 +431,7 @@ impl CustomProperties {
         let mut name: &[u8] = &data[var.name.clone()?];
         if var.escaped {
             scratch.clear();
-            unescape(name, scratch);
+            normalize_name(name, scratch);
             name = scratch;
         }
         let found = index
@@ -770,13 +770,13 @@ fn skip_escape(data: &[u8], pos: usize, end: usize) -> usize {
     pos
 }
 
-/// Append the identifier `name` to `out` with its escapes decoded, the way declaration names
-/// are parsed. `name` is a slice of a `str` ending at an ASCII byte and starts with `--`.
-fn unescape(name: &[u8], out: &mut Vec<u8>) {
+/// Append the identifier `name` to `out` with its escapes written the way declaration names are.
+/// `name` is a slice of a `str` ending at an ASCII byte and starts with `--`.
+fn normalize_name(name: &[u8], out: &mut Vec<u8>) {
     let name = std::str::from_utf8(name).expect("name is a slice of a str");
     let mut parser = cssparser::Parser::new(name);
-    let ident = parser.expect_ident().expect("name starts with `--`");
-    out.extend_from_slice(ident.as_bytes());
+    let ident = parser.expect_ident_cloned().expect("name starts with `--`");
+    out.extend_from_slice(parser::escape_name(ident).as_bytes());
 }
 
 #[allow(clippy::arithmetic_side_effects)]

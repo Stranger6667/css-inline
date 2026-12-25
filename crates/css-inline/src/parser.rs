@@ -1,6 +1,6 @@
 use crate::html::contains_var;
 use cssparser::{ParserState, Token};
-use std::{borrow::Cow, ops::Range};
+use std::{borrow::Cow, fmt::Write, ops::Range};
 
 pub(crate) struct CSSDeclarationListParser;
 
@@ -327,11 +327,11 @@ struct ParsedDeclaration {
     value: Range<usize>,
 }
 
-/// A property name as written in the source, or unescaped when it has escapes.
+/// A property name as written in the source, or its [`escape_name`] form when it has escapes.
 #[derive(Debug)]
 enum PropertyName {
     Source(Range<usize>),
-    Unescaped(Box<str>),
+    Escaped(Box<str>),
 }
 
 #[derive(Debug)]
@@ -365,7 +365,7 @@ impl ParsedStylesheet {
                     name: if source_range.contains(&name.as_ptr()) {
                         PropertyName::Source(range_in(source, name))
                     } else {
-                        PropertyName::Unescaped(Box::from(name.as_ref()))
+                        PropertyName::Escaped(Box::from(name.as_ref()))
                     },
                     value: range_in(source, value),
                 })
@@ -414,7 +414,7 @@ impl ParsedStylesheet {
         declarations.extend(self.declarations.iter().map(|declaration| {
             let name = match &declaration.name {
                 PropertyName::Source(range) => &source[range.clone()],
-                PropertyName::Unescaped(name) => name.as_ref(),
+                PropertyName::Escaped(name) => name.as_ref(),
             };
             (Name::from(name), &source[declaration.value.clone()])
         }));
@@ -749,6 +749,36 @@ impl<'i> cssparser::AtRuleParser<'i> for RuleParser<'_, 'i> {
     }
 }
 
+/// Escape the characters of an unescaped property name that cannot be written in one as they are.
+///
+/// Escapes are code points: `\"` would still end a `style` attribute, and `\:` holds a separator.
+pub(crate) fn escape_name(name: Name<'_>) -> Name<'_> {
+    let bytes = name.as_bytes();
+    // A digit cannot start a name, also after a single `-`
+    let digit = usize::from(bytes.first() == Some(&b'-'));
+    let needs_escape = |idx: usize, byte: u8| match byte {
+        b'0'..=b'9' => idx == digit,
+        b'-' => bytes.len() == 1,
+        _ => !(byte.is_ascii_alphabetic() || byte == b'_' || !byte.is_ascii()),
+    };
+    if !bytes
+        .iter()
+        .enumerate()
+        .any(|(idx, &byte)| needs_escape(idx, byte))
+    {
+        return name;
+    }
+    let mut escaped = String::with_capacity(name.len().saturating_mul(2));
+    for (idx, char) in name.char_indices() {
+        if u8::try_from(char).is_ok_and(|byte| needs_escape(idx, byte)) {
+            let _ = write!(escaped, "\\{:x} ", u32::from(char));
+        } else {
+            escaped.push(char);
+        }
+    }
+    Name::from(escaped)
+}
+
 /// Parse a declaration within {} block: `color: blue`
 impl<'i> cssparser::DeclarationParser<'i> for CSSDeclarationListParser {
     type Declaration = Declaration<'i>;
@@ -758,8 +788,15 @@ impl<'i> cssparser::DeclarationParser<'i> for CSSDeclarationListParser {
         &mut self,
         name: Name<'i>,
         input: &mut cssparser::Parser<'i>,
-        _declaration_start: &ParserState,
+        declaration_start: &ParserState,
     ) -> Result<Self::Declaration, cssparser::ParseError<Self::Error>> {
+        // A name without escapes is a slice of the source and has nothing to escape
+        let source = input.slice_from(declaration_start.position());
+        let name = if name.as_ptr() == source.as_ptr() {
+            name
+        } else {
+            escape_name(name)
+        };
         Ok((name, exhaust(input)))
     }
 }
@@ -827,7 +864,7 @@ impl<'i> cssparser::AtRuleParser<'i> for PropertyRuleParser<'_> {
         if !name.eq_ignore_ascii_case("property") {
             return Err(cssparser::ParseError::custom(()));
         }
-        let property = input.expect_ident()?.to_string();
+        let property = escape_name(input.expect_ident_cloned()?).to_string();
         input.expect_exhausted()?;
         Ok(property)
     }
