@@ -154,9 +154,9 @@ checksum = "a31eee39dddec8330830986fcd7625edb5a24ec90ea038215273bbc3adb08ac6"
 
 [[package]]
 name = "css-inline"
-version = "1.0.2"
+version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9c81740e0338b4fec000f729756a200e910c2970ae5dd369c9ef511d95294b5a"
+checksum = "7ff7188e9fe80bf1e37d315758a1399a27c6e7209cd61509206f0037885365f7"
 dependencies = [
  "cssparser",
  "hashbrown",
@@ -176,7 +176,7 @@ dependencies = [
 
 [[package]]
 name = "css-inline-ruby"
-version = "1.0.2"
+version = "1.0.3"
 dependencies = [
  "css-inline",
  "magnus",

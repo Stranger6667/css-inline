@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-27
+
 ### Fixed
 
 - Custom properties with escaped characters in their names, such as `--w-1\/2`, written without the escapes.
@@ -587,7 +589,8 @@
 
 - Initial public release
 
-[Unreleased]: https://github.com/Stranger6667/css-inline/compare/ruby-v1.0.2...HEAD
+[Unreleased]: https://github.com/Stranger6667/css-inline/compare/ruby-v1.0.3...HEAD
+[1.0.3]: https://github.com/Stranger6667/css-inline/compare/ruby-v1.0.2...ruby-v1.0.3
 [1.0.2]: https://github.com/Stranger6667/css-inline/compare/ruby-v1.0.1...ruby-v1.0.2
 [1.0.1]: https://github.com/Stranger6667/css-inline/compare/ruby-v1.0.0...ruby-v1.0.1
 [1.0.0]: https://github.com/Stranger6667/css-inline/compare/ruby-v0.29.1...ruby-v1.0.0
