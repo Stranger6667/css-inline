@@ -19,10 +19,10 @@ crate-type = ["cdylib"]
 url = "2"
 
 [target.'cfg(not(any(target_os = "linux", target_family = "wasm")))'.dependencies]
-mimalloc = "0.1"
+mimalloc = "3.7"
 
 [target.'cfg(all(target_os = "linux", not(target_arch = "arm")))'.dependencies]
-mimalloc = { version = "0.1", features = ["local_dynamic_tls"] }
+mimalloc = { version = "3.7", features = ["local_dynamic_tls"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 napi = { version = "3", features = ["napi4", "async"] }
