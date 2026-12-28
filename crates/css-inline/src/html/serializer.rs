@@ -476,7 +476,7 @@ impl<'a> Sink<'a> {
                 Ok(true)
             }
             NodeData::Document => Ok(true),
-            NodeData::Doctype { name } => serializer.write_doctype(name).map(|()| false),
+            NodeData::Doctype { content } => serializer.write_doctype(content).map(|()| false),
             NodeData::Text { text } => serializer
                 .write_text(
                     text.as_str(self.document.text_input()),
@@ -1138,9 +1138,9 @@ impl<'a, W: Write, V: VariableScope> HtmlSerializer<'a, W, V> {
         Ok(())
     }
 
-    fn write_doctype(&mut self, name: &str) -> Result<(), InlineError> {
+    fn write_doctype(&mut self, content: &str) -> Result<(), InlineError> {
         self.writer.write_all(b"<!DOCTYPE ")?;
-        self.writer.write_all(name.as_bytes())?;
+        self.writer.write_all(content.as_bytes())?;
         self.writer.write_all(b">")?;
         Ok(())
     }

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Public and system identifiers lost from `<!DOCTYPE>`, which can switch the output from quirks to standards mode.
+
 ## [1.0.3] - 2026-12-27
 
 ### Fixed

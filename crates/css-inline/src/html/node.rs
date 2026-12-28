@@ -67,7 +67,8 @@ impl NodeId {
 pub(crate) enum NodeData {
     Document,
     Doctype {
-        name: StrTendril,
+        /// The name and identifiers, as written between `<!DOCTYPE ` and `>`.
+        content: StrTendril,
     },
     Text {
         text: Text,

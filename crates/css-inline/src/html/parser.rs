@@ -194,8 +194,8 @@ impl<'i> Sink<'i> {
         self.push_node(NodeData::Comment { text })
     }
 
-    fn push_doctype(&self, name: StrTendril) -> NodeId {
-        self.push_node(NodeData::Doctype { name })
+    fn push_doctype(&self, content: StrTendril) -> NodeId {
+        self.push_node(NodeData::Doctype { content })
     }
 
     /// Append a new node or text to the document.
@@ -228,6 +228,15 @@ impl<'i> Sink<'i> {
 
         append(&mut self.document.borrow_mut(), new_node);
     }
+}
+
+/// Append a quoted `DOCTYPE` identifier. It cannot hold both kinds of quotes.
+fn push_doctype_identifier(content: &mut StrTendril, identifier: &str) {
+    let quote = if identifier.contains('"') { '\'' } else { '"' };
+    content.push_char(' ');
+    content.push_char(quote);
+    content.push_slice(identifier);
+    content.push_char(quote);
 }
 
 impl<'i> TreeSink for Sink<'i> {
@@ -359,10 +368,21 @@ impl<'i> TreeSink for Sink<'i> {
     fn append_doctype_to_document(
         &self,
         name: StrTendril,
-        _public_id: StrTendril,
-        _system_id: StrTendril,
+        public_id: StrTendril,
+        system_id: StrTendril,
     ) {
-        let node = self.push_doctype(name);
+        // The identifiers decide between standards and quirks mode, so they are kept
+        let mut content = name;
+        if !public_id.is_empty() {
+            content.push_slice(" PUBLIC");
+            push_doctype_identifier(&mut content, &public_id);
+        } else if !system_id.is_empty() {
+            content.push_slice(" SYSTEM");
+        }
+        if !system_id.is_empty() {
+            push_doctype_identifier(&mut content, &system_id);
+        }
+        let node = self.push_doctype(content);
         self.document
             .borrow_mut()
             .append(NodeId::document_id(), node);
