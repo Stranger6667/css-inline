@@ -6357,3 +6357,15 @@ fn base_url_with_inlined_link_tags() {
         r#"<html><head></head><body><h1 style="color: blue;">a</h1></body></html>"#
     );
 }
+
+#[test_case(r#"<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">"#; "public and system")]
+#[test_case(r#"<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">"#; "public only")]
+#[test_case(r#"<!DOCTYPE html SYSTEM "about:legacy-compat">"#; "system only")]
+#[test_case(r#"<!DOCTYPE html SYSTEM 'a"b'>"#; "double quote in identifier")]
+fn keeps_doctype_identifiers(doctype: &str) {
+    let inlined = css_inline::inline(&format!("{doctype}<p>Hello</p>")).expect("Inlining failed");
+    assert_eq!(
+        inlined,
+        format!("{doctype}<html><head></head><body><p>Hello</p></body></html>")
+    );
+}
